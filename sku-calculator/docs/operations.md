@@ -36,7 +36,7 @@
 | `data/cart-adds.json` | 本次加购数据（解析自鲸灵 Excel） | `parse` | 每次 parse 覆盖 |
 | `data/allocation-result.json` | 分配结果（赠品SKU 标记 isGift） | `calculate` | 每次 calculate 覆盖 |
 
-**多活动与单次人工扣除**：不同活动分别保留输入、组合、原库存、参与计算库存、结果和报告，避免默认文件覆盖另一场。用户只对本次指定商品扣除库存时，在本次计算副本按实体单品扣一次，并保留原数与扣除明细；名单及具体数量归当次归档，不变成后续默认配置。
+**多活动与当次库存调整**。不同活动分别保留输入、组合、ERP 原库存、参与计算的库存、结果和报告。指定增减量时，从本次 ERP 原库存按实体单品调整一次。指定库存总量时，直接用指定值。按修订保留原数、调整口径、计算库存和对应报告。具体数量归当次归档。
 
 **页面加购数据**：鲸灵商品数据页无法导出 Excel 时，按 `docs/page-cart-scraping.md` 读取当前 SKU 明细并直接生成 `cart-adds.json`。必须记录页面时间范围、实时商家 ID、支付剔除项，并在写入后校验总数、唯一 key 和供应商一致性；不能把上次页面快照留给下一轮。
 
@@ -68,7 +68,9 @@ parse --supplier-id <商家ID> → resolve-components → resolve-stock → calc
 
 **反向验证硬门禁**：resolve-components 后若 `matchedSkus < totalSkus`，CLI内置检查会停止并列出未匹配 SKU。进入计算前还须读回本次每个SKU的非空组合明细，确认`resolvedSkus = totalSkus`，不能只用对应表匹配成功数充当明细完整证据。
 
-原因：resolve-stock 依赖 product-columns.json 做 ERP 名→displayName 映射，而该文件由 resolve-components 动态生成。
+`resolve-stock` 依赖 `resolve-components` 生成的 `product-columns.json`，用来把 ERP 商品名映射到计算用的 `displayName`。
+
+**分配结果核验**。`calculate` 完成后，读取 `data/allocation-result.json`，从 `skuDetails` 的建议库存与单品用量复算各单品占用。复算值应等于 `totalDemand`，且均在 `_warehouseStock` 内。出现超分配时暂停交付，定位对应单品和 SKU。`reserve` 作用于预扣后的库存，Excel 的余量达标行则按计算库存总量核对。
 
 模块依赖：
 - `../product-mapping/lib/correspondence.js` + `../product-mapping/lib/archive.js` → 组合明细
