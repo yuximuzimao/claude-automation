@@ -33,7 +33,8 @@ entry: cli.js
 | `lib/check.js` | 完整核查流程编排（扫描+标记+生成结构化比较事实） | 改核查流程时 |
 | `lib/brand-scope.js` | 首次指定品牌、后续继承与冲突拦截 | 改品牌作用域时 |
 | `tasks/todo.md` | 当前仍需补齐的新品图片/识图特征、已确认标准名称与编码 | 开始任何 HEE/KGOS 新品识图或匹配前 |
-| `data/products/erp-identities.json` | 2026-09-11 ERP 商品档案 V2 的 200 条只读身份快照；仅供人工核对正式全名、简称、主/规格商家编码，不是商品目录，也不参与现有 check/match/识图运行逻辑 | 需要追溯当时 ERP 身份事实时 |
+| `data/products/erp-identities.json` | ERP 完整商品名、简称、主商家编码和实际规格商家编码，供复制套件预填及审单补全身份 | 查规格编码、核对完整商品身份时 |
+| `lib/erp-identities.js` | 读取已保存的规格编码，把 ERP 实时目录中的身份合并回同一份资料 | 改复制套件编码预填或刷新时 |
 | `lib/compare.js` | 识图结果 vs ERP 档案明细的精确比较 | 改 match/mismatch 判定时 |
 | `lib/match-one.js` | 单货号 7 步闭环编排器 | 改匹配流程/加步骤时 |
 | `lib/match.js` | 批量匹配入口 | 批量匹配时 |
@@ -68,6 +69,7 @@ entry: cli.js
 | `lib/ops/remap-single.js` | 单品 SKU 重映射 | match 流程 step match |
 | `lib/ops/read-erp-codes.js` | 重新读 ERP 编码验证 | match 流程 step read_erp |
 | `docs/matching-stability.md` | 套件状态机、故障优先级、断点恢复与回归用例 | 自动匹配或排障时 |
+| `docs/archive/README.md` | 已完成活动范围和阶段验证索引 | 追溯活动范围或读取交接明细时 |
 | `docs/chatgpt-codexpro-operations.md` | ChatGPT + CodexPro 专属运行边界与图片桥接 | 通过 CodexPro 连接本地工作区时 |
 
 ## CORE FLOWS
@@ -191,8 +193,10 @@ visible.querySelector('button.el-button--primary').click();
 
 data/products/kgos/features.json
 data/products/hee/features.json
+data/products/chuntangyupin/features.json
 data/products/hee/accessories.json
 data/products/hee/sku-map.json
+data/products/erp-identities.json
 docs/preflight-brand.md
 docs/matching-stability.md
 lib/brand-scope.js
@@ -212,6 +216,7 @@ lib/mark-suite.js
 lib/match-one.js
 lib/match.js
 lib/erp-lock.js
+lib/erp-identities.js
 lib/navigate.js
 lib/preview-match.js
 lib/remap-sku.js
@@ -233,3 +238,4 @@ lib/ops/remap-single.js
 lib/ops/verify-archive.js
 cli.js
 docs/INDEX.md
+docs/archive/README.md

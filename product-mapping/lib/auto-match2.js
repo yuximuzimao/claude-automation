@@ -15,7 +15,7 @@ const cdp = require('./cdp');
 const { sleep } = require('./wait');
 const { navigateErp } = require('./navigate');
 const { remapSku } = require('./remap-sku');
-const { addProductToDialog, confirmDialog } = require('./copy-as-suite');
+const { prepareSuiteProducts, confirmDialog } = require('./copy-as-suite');
 const { resolveItems } = require('./utils/resolve-items');
 const { requireRecordBrand, assertSameBrand } = require('./brand-scope');
 const { recordKey } = require('./sku-identity');
@@ -238,7 +238,7 @@ async function closeResidualDialogsIfOpen(erpId) {
   }
 }
 
-async function copyOneSku(erpId, shopName, productCode, platformCode, products) {
+async function copyOneSku(erpId, shopName, productCode, platformCode, products, runCatalog) {
   // 先关掉上次换绑或失败残留的弹窗（如有）
   await closeResidualDialogsIfOpen(erpId);
   await sleep(300);
@@ -309,56 +309,7 @@ async function copyOneSku(erpId, shopName, productCode, platformCode, products) 
   );
   if (!title.includes('选择商品')) throw new Error(`Expected 选择商品 dialog, got: ${title}`);
 
-  // 清空主商家编码输入框（防止残留内容干扰搜索，不点清空按钮避免触发全量刷新）
-  await cdp.eval(erpId,
-    '(function(){' +
-    '  var FIND_SELECT_DIALOG=' + JSON.stringify(
-      'Array.from(document.querySelectorAll(\'.el-dialog__wrapper\')).find(function(d){' +
-      'var t=d.querySelector(\'.el-dialog__title\');' +
-      'return t&&t.innerText.trim()===\'选择商品\'&&d.getBoundingClientRect().height>0;})'
-    ) + ';' +
-    '  var w=eval(FIND_SELECT_DIALOG);' +
-    '  if(!w)return;' +
-    '  var inputs=Array.from(w.querySelectorAll("input[type=text],input:not([type])"));' +
-    '  inputs.forEach(function(inp){' +
-    '    if(inp.getAttribute("role")==="spinbutton")return;' +
-    '    if(inp.placeholder&&inp.placeholder.includes("商品名称"))return;' +
-    '    inp.value="";' +
-    '    inp.dispatchEvent(new Event("input",{bubbles:true}));' +
-    '  });' +
-    '})()'
-  );
-  await sleep(300);
-
-  // 选择商品类型为「普通商品(包含组合/加工)」（直接设 Vue 实例值，不打开 dropdown 避免触发 close-on-click-modal）
-  await cdp.eval(erpId,
-    '(function(){' +
-    '  var ds=document.querySelectorAll(".el-dialog__wrapper");' +
-    '  for(var i=0;i<ds.length;i++){' +
-    '    if(ds[i].getBoundingClientRect().height<=0)continue;' +
-    '    var t=ds[i].querySelector(".el-dialog__title");' +
-    '    if(!t||t.innerText.trim()!=="选择商品")continue;' +
-    '    var selects=Array.from(ds[i].querySelectorAll(".el-select"));' +
-    '    for(var j=0;j<selects.length;j++){' +
-    '      var vm=selects[j].__vue__;' +
-    '      if(!vm)continue;' +
-    '      var opts=(vm.$children||[]).filter(function(c){return c.$options&&c.$options.name==="ElOption";});' +
-    '      var target=opts.find(function(o){return (o.label||"").includes("普通商品");});' +
-    '      if(target){vm.$emit("input",target.value);vm.$emit("change",target.value);}' +
-    '      return;' +
-    '    }' +
-    '    return;' +
-    '  }' +
-    '})()'
-  );
-  await sleep(300);
-
-  // 逐个添加子品
-  for (let i = 0; i < products.length; i++) {
-    const p = products[i];
-    console.error(`  [${i + 1}/${products.length}] ${p.name}×${p.qty}`);
-    await addProductToDialog(erpId, p.name, p.qty, i + 1);
-  }
+  await prepareSuiteProducts(erpId, products, runCatalog);
 
   // 确认
   await confirmDialog(erpId);
@@ -391,6 +342,7 @@ async function main(erpId, shopName = '澜泽', limit = Infinity, expectedBrand)
   }
 
   const todo = getTodo(shopName);
+  const runCatalog = {};
   const bundles = todo.filter(r => r.recognition.type === '组合装').slice(0, limit);
   const singles = todo.filter(r => r.recognition.type === '单品').slice(0, bundles.length < limit ? limit - bundles.length : 0);
 
@@ -455,7 +407,7 @@ async function main(erpId, shopName = '澜泽', limit = Infinity, expectedBrand)
       console.error(`\n── Phase 1d：复制为套件 ──`);
       try {
         await copyOneSku(erpId, shopName, r.productCode, r.platformCode,
-          resolveItems(r.platformCode, r.recognition.items, brand));
+          resolveItems(r.platformCode, r.recognition.items, brand), runCatalog);
         log.failed = log.failed.filter(f => (f.recordKey || f.platformCode) !== taskKey);
         log.done.push(taskKey);
         saveLog(log);

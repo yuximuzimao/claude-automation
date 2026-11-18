@@ -1,215 +1,67 @@
 {
   "_meta": {
     "brand": "悦希",
-    "campaign": "悦希9.22活动（2026-09-20）",
-    "lastUpdated": "2026-09-20",
-    "fullGift": "无",
-    "note": "配件来源：.ai-bridge/9.22悦希货盘.xlsx Sheet1 最后一列。按本轮蘅圆 check 的 productCode 映射到具体 platformCode；识图只记录图片中可见商品，不可见配件由此文件在 match 和 check 时临时注入（不写回 recognition）。",
-    "accessoryList": [
-      "HEE悦希印花礼袋-白",
-      "HEE悦希印花礼盒（天地盖）白色",
-      "HEE悦希雪梨纸",
-      "HEE悦希修颜礼盒(蓝色)手提袋礼袋"
-    ]
+    "campaign": "2026-11-20 悦希活动（丰瑞宁）",
+    "lastUpdated": "2026-11-18",
+    "note": "按丰瑞宁本次 ERP 商品对应表核对货号与平台规格编码。",
+    "source": "货号0509-1两个sku都是修颜礼袋*2，货号260922-11白色礼盒礼袋雪梨纸*1，货号yyzh4*白色礼盒礼袋雪梨纸*1，yyzh24*白色礼盒礼袋雪梨纸*1，yxhyzh1*白色礼盒礼袋雪梨纸*1，260922-9修颜礼袋*1，yxlhy-2*白色礼盒礼袋雪梨纸*1。"
   },
   "rules": {
-    "260922zh-2": {
-      "note": "货号260922-2：9.22货盘配件",
+    "260922zh-13": {
+      "note": "货号260922-9",
       "accessories": [
-        {
-          "erpName": "HEE悦希印花礼盒（天地盖）白色",
-          "qty": 2
-        },
-        {
-          "erpName": "HEE悦希印花礼袋-白",
-          "qty": 2
-        },
-        {
-          "erpName": "HEE悦希雪梨纸",
-          "qty": 2
-        },
         {
           "erpName": "HEE悦希修颜礼盒(蓝色)手提袋礼袋",
           "qty": 1
         }
       ]
     },
-    "260922zh-3": {
-      "note": "货号260922-3：9.22货盘配件",
+    "261120-4": {
+      "note": "货号260922-9",
       "accessories": [
         {
-          "erpName": "HEE悦希印花礼盒（天地盖）白色",
-          "qty": 4
-        },
-        {
-          "erpName": "HEE悦希印花礼袋-白",
-          "qty": 4
-        },
-        {
-          "erpName": "HEE悦希雪梨纸",
-          "qty": 4
+          "erpName": "HEE悦希修颜礼盒(蓝色)手提袋礼袋",
+          "qty": 1
         }
       ]
     },
-    "260922zh-4": {
-      "note": "货号260922-3：9.22货盘配件",
+    "260922zh-16": {
+      "note": "货号260922-11",
       "accessories": [
         {
           "erpName": "HEE悦希印花礼盒（天地盖）白色",
-          "qty": 4
+          "qty": 1
         },
         {
           "erpName": "HEE悦希印花礼袋-白",
-          "qty": 4
+          "qty": 1
         },
         {
           "erpName": "HEE悦希雪梨纸",
-          "qty": 4
+          "qty": 1
         }
       ]
     },
-    "260922zh-5": {
-      "note": "货号260922-4：9.22货盘配件",
+    "260922zh-94": {
+      "note": "货号0509-1",
       "accessories": [
-        {
-          "erpName": "HEE悦希印花礼盒（天地盖）白色",
-          "qty": 4
-        },
-        {
-          "erpName": "HEE悦希印花礼袋-白",
-          "qty": 4
-        },
-        {
-          "erpName": "HEE悦希雪梨纸",
-          "qty": 4
-        }
-      ]
-    },
-    "260922zh-6": {
-      "note": "货号260922-5：9.22货盘配件",
-      "accessories": [
-        {
-          "erpName": "HEE悦希印花礼盒（天地盖）白色",
-          "qty": 2
-        },
-        {
-          "erpName": "HEE悦希印花礼袋-白",
-          "qty": 2
-        },
-        {
-          "erpName": "HEE悦希雪梨纸",
-          "qty": 2
-        },
         {
           "erpName": "HEE悦希修颜礼盒(蓝色)手提袋礼袋",
           "qty": 2
         }
       ]
     },
-    "260922zh-7": {
-      "note": "货号260922-6：9.22货盘配件",
+    "260922zh-93": {
+      "note": "货号0509-1",
       "accessories": [
         {
-          "erpName": "HEE悦希印花礼盒（天地盖）白色",
-          "qty": 2
-        },
-        {
-          "erpName": "HEE悦希印花礼袋-白",
-          "qty": 2
-        },
-        {
-          "erpName": "HEE悦希雪梨纸",
+          "erpName": "HEE悦希修颜礼盒(蓝色)手提袋礼袋",
           "qty": 2
         }
       ]
     },
-    "260922zh-8": {
-      "note": "货号260922-6：9.22货盘配件",
-      "accessories": [
-        {
-          "erpName": "HEE悦希印花礼盒（天地盖）白色",
-          "qty": 2
-        },
-        {
-          "erpName": "HEE悦希印花礼袋-白",
-          "qty": 2
-        },
-        {
-          "erpName": "HEE悦希雪梨纸",
-          "qty": 2
-        }
-      ]
-    },
-    "260922zh-9": {
-      "note": "货号260922-7：9.22货盘配件",
-      "accessories": [
-        {
-          "erpName": "HEE悦希印花礼盒（天地盖）白色",
-          "qty": 2
-        },
-        {
-          "erpName": "HEE悦希印花礼袋-白",
-          "qty": 2
-        },
-        {
-          "erpName": "HEE悦希雪梨纸",
-          "qty": 2
-        }
-      ]
-    },
-    "260922zh-91": {
-      "note": "货号260922-12：9.22货盘配件",
-      "accessories": [
-        {
-          "erpName": "HEE悦希印花礼盒（天地盖）白色",
-          "qty": 2
-        },
-        {
-          "erpName": "HEE悦希印花礼袋-白",
-          "qty": 2
-        },
-        {
-          "erpName": "HEE悦希雪梨纸",
-          "qty": 2
-        }
-      ]
-    },
-    "260922zh-95": {
-      "note": "货号260922-12：9.22货盘配件",
-      "accessories": [
-        {
-          "erpName": "HEE悦希印花礼盒（天地盖）白色",
-          "qty": 2
-        },
-        {
-          "erpName": "HEE悦希印花礼袋-白",
-          "qty": 2
-        },
-        {
-          "erpName": "HEE悦希雪梨纸",
-          "qty": 2
-        }
-      ]
-    },
-    "260922zh-92": {
-      "note": "货号260922-12：9.22货盘配件",
-      "accessories": [
-        {
-          "erpName": "HEE悦希印花礼盒（天地盖）白色",
-          "qty": 2
-        },
-        {
-          "erpName": "HEE悦希印花礼袋-白",
-          "qty": 2
-        },
-        {
-          "erpName": "HEE悦希雪梨纸",
-          "qty": 2
-        }
-      ]
-    },
-    "260922zh-11": {
-      "note": "货号yyzh24：9.22货盘配件",
+    "261120-11": {
+      "note": "货号yxlhy-2",
       "accessories": [
         {
           "erpName": "HEE悦希印花礼盒（天地盖）白色",
@@ -225,8 +77,25 @@
         }
       ]
     },
-    "260922zh-10": {
-      "note": "货号yyzh24：9.22货盘配件",
+    "261120-8": {
+      "note": "货号yxhyzh1、yyzh24",
+      "accessories": [
+        {
+          "erpName": "HEE悦希印花礼盒（天地盖）白色",
+          "qty": 1
+        },
+        {
+          "erpName": "HEE悦希印花礼袋-白",
+          "qty": 1
+        },
+        {
+          "erpName": "HEE悦希雪梨纸",
+          "qty": 1
+        }
+      ]
+    },
+    "261120-9": {
+      "note": "货号yyzh24",
       "accessories": [
         {
           "erpName": "HEE悦希印花礼盒（天地盖）白色",
@@ -243,7 +112,7 @@
       ]
     },
     "721zh2": {
-      "note": "货号yyzh4：9.22货盘配件",
+      "note": "货号yyzh4",
       "accessories": [
         {
           "erpName": "HEE悦希印花礼盒（天地盖）白色",
@@ -256,410 +125,6 @@
         {
           "erpName": "HEE悦希雪梨纸",
           "qty": 1
-        }
-      ]
-    },
-    "260605-11": {
-      "note": "货号yxlhy-2：9.22货盘配件",
-      "accessories": [
-        {
-          "erpName": "HEE悦希印花礼盒（天地盖）白色",
-          "qty": 1
-        },
-        {
-          "erpName": "HEE悦希印花礼袋-白",
-          "qty": 1
-        },
-        {
-          "erpName": "HEE悦希雪梨纸",
-          "qty": 1
-        }
-      ]
-    },
-    "260922zh-12": {
-      "note": "货号260922-8：9.22货盘配件",
-      "accessories": [
-        {
-          "erpName": "HEE悦希印花礼盒（天地盖）白色",
-          "qty": 1
-        },
-        {
-          "erpName": "HEE悦希印花礼袋-白",
-          "qty": 1
-        },
-        {
-          "erpName": "HEE悦希雪梨纸",
-          "qty": 1
-        }
-      ]
-    },
-    "260605-13": {
-      "note": "货号0308-1：9.22货盘配件",
-      "accessories": [
-        {
-          "erpName": "HEE悦希印花礼盒（天地盖）白色",
-          "qty": 1
-        },
-        {
-          "erpName": "HEE悦希印花礼袋-白",
-          "qty": 1
-        },
-        {
-          "erpName": "HEE悦希雪梨纸",
-          "qty": 1
-        },
-        {
-          "erpName": "HEE悦希修颜礼盒(蓝色)手提袋礼袋",
-          "qty": 1
-        }
-      ]
-    },
-    "260922zh-13": {
-      "note": "货号260922-9：9.22货盘配件",
-      "accessories": [
-        {
-          "erpName": "HEE悦希修颜礼盒(蓝色)手提袋礼袋",
-          "qty": 1
-        }
-      ]
-    },
-    "260922zh-94": {
-      "note": "货号0509-1：9.22货盘配件",
-      "accessories": [
-        {
-          "erpName": "HEE悦希修颜礼盒(蓝色)手提袋礼袋",
-          "qty": 2
-        }
-      ]
-    },
-    "260922zh-93": {
-      "note": "货号0509-1：9.22货盘配件",
-      "accessories": [
-        {
-          "erpName": "HEE悦希修颜礼盒(蓝色)手提袋礼袋",
-          "qty": 2
-        }
-      ]
-    },
-    "260922zh-15": {
-      "note": "货号260922-10：9.22货盘配件",
-      "accessories": [
-        {
-          "erpName": "HEE悦希印花礼盒（天地盖）白色",
-          "qty": 1
-        },
-        {
-          "erpName": "HEE悦希印花礼袋-白",
-          "qty": 1
-        },
-        {
-          "erpName": "HEE悦希雪梨纸",
-          "qty": 1
-        }
-      ]
-    },
-    "260922zh-16": {
-      "note": "货号260922-11：9.22货盘配件",
-      "accessories": [
-        {
-          "erpName": "HEE悦希印花礼盒（天地盖）白色",
-          "qty": 1
-        },
-        {
-          "erpName": "HEE悦希印花礼袋-白",
-          "qty": 1
-        },
-        {
-          "erpName": "HEE悦希雪梨纸",
-          "qty": 1
-        }
-      ]
-    },
-    "yxhyzh1x": {
-      "note": "货号yxhyzh1：9.22货盘配件",
-      "accessories": [
-        {
-          "erpName": "HEE悦希印花礼盒（天地盖）白色",
-          "qty": 1
-        },
-        {
-          "erpName": "HEE悦希印花礼袋-白",
-          "qty": 1
-        },
-        {
-          "erpName": "HEE悦希雪梨纸",
-          "qty": 1
-        }
-      ]
-    },
-    "260922zh-70": {
-      "note": "货号yyzh22：9.22货盘配件",
-      "accessories": [
-        {
-          "erpName": "HEE悦希印花礼盒（天地盖）白色",
-          "qty": 1
-        },
-        {
-          "erpName": "HEE悦希印花礼袋-白",
-          "qty": 1
-        },
-        {
-          "erpName": "HEE悦希雪梨纸",
-          "qty": 1
-        }
-      ]
-    },
-    "260922zh-17": {
-      "note": "货号yyzh22：9.22货盘配件",
-      "accessories": [
-        {
-          "erpName": "HEE悦希印花礼盒（天地盖）白色",
-          "qty": 1
-        },
-        {
-          "erpName": "HEE悦希印花礼袋-白",
-          "qty": 1
-        },
-        {
-          "erpName": "HEE悦希雪梨纸",
-          "qty": 1
-        }
-      ]
-    },
-    "sdw-1": {
-      "note": "货号sdw260922-2：9.22货盘配件",
-      "accessories": [
-        {
-          "erpName": "HEE悦希印花礼盒（天地盖）白色",
-          "qty": 2
-        },
-        {
-          "erpName": "HEE悦希印花礼袋-白",
-          "qty": 2
-        },
-        {
-          "erpName": "HEE悦希雪梨纸",
-          "qty": 2
-        },
-        {
-          "erpName": "HEE悦希修颜礼盒(蓝色)手提袋礼袋",
-          "qty": 1
-        }
-      ]
-    },
-    "sdw-2": {
-      "note": "货号sdw260922-2：9.22货盘配件",
-      "accessories": [
-        {
-          "erpName": "HEE悦希印花礼盒（天地盖）白色",
-          "qty": 2
-        },
-        {
-          "erpName": "HEE悦希印花礼袋-白",
-          "qty": 2
-        },
-        {
-          "erpName": "HEE悦希雪梨纸",
-          "qty": 2
-        },
-        {
-          "erpName": "HEE悦希修颜礼盒(蓝色)手提袋礼袋",
-          "qty": 1
-        }
-      ]
-    },
-    "sdw-3": {
-      "note": "货号sdw260922-3：9.22货盘配件",
-      "accessories": [
-        {
-          "erpName": "HEE悦希印花礼盒（天地盖）白色",
-          "qty": 4
-        },
-        {
-          "erpName": "HEE悦希印花礼袋-白",
-          "qty": 4
-        },
-        {
-          "erpName": "HEE悦希雪梨纸",
-          "qty": 4
-        }
-      ]
-    },
-    "sdw-5": {
-      "note": "货号sdw260922-3：9.22货盘配件",
-      "accessories": [
-        {
-          "erpName": "HEE悦希印花礼盒（天地盖）白色",
-          "qty": 4
-        },
-        {
-          "erpName": "HEE悦希印花礼袋-白",
-          "qty": 4
-        },
-        {
-          "erpName": "HEE悦希雪梨纸",
-          "qty": 4
-        }
-      ]
-    },
-    "sdw-4": {
-      "note": "货号sdw260922-3：9.22货盘配件",
-      "accessories": [
-        {
-          "erpName": "HEE悦希印花礼盒（天地盖）白色",
-          "qty": 4
-        },
-        {
-          "erpName": "HEE悦希印花礼袋-白",
-          "qty": 4
-        },
-        {
-          "erpName": "HEE悦希雪梨纸",
-          "qty": 4
-        }
-      ]
-    },
-    "sdw-6": {
-      "note": "货号sdw260922-3：9.22货盘配件",
-      "accessories": [
-        {
-          "erpName": "HEE悦希印花礼盒（天地盖）白色",
-          "qty": 4
-        },
-        {
-          "erpName": "HEE悦希印花礼袋-白",
-          "qty": 4
-        },
-        {
-          "erpName": "HEE悦希雪梨纸",
-          "qty": 4
-        }
-      ]
-    },
-    "sdw-7": {
-      "note": "货号sdw260922-4：9.22货盘配件",
-      "accessories": [
-        {
-          "erpName": "HEE悦希印花礼盒（天地盖）白色",
-          "qty": 4
-        },
-        {
-          "erpName": "HEE悦希印花礼袋-白",
-          "qty": 4
-        },
-        {
-          "erpName": "HEE悦希雪梨纸",
-          "qty": 4
-        }
-      ]
-    },
-    "sdw-8": {
-      "note": "货号sdw260922-4：9.22货盘配件",
-      "accessories": [
-        {
-          "erpName": "HEE悦希印花礼盒（天地盖）白色",
-          "qty": 4
-        },
-        {
-          "erpName": "HEE悦希印花礼袋-白",
-          "qty": 4
-        },
-        {
-          "erpName": "HEE悦希雪梨纸",
-          "qty": 4
-        }
-      ]
-    },
-    "sdw-9": {
-      "note": "货号sdw260922-5：9.22货盘配件",
-      "accessories": [
-        {
-          "erpName": "HEE悦希印花礼盒（天地盖）白色",
-          "qty": 2
-        },
-        {
-          "erpName": "HEE悦希印花礼袋-白",
-          "qty": 2
-        },
-        {
-          "erpName": "HEE悦希雪梨纸",
-          "qty": 2
-        },
-        {
-          "erpName": "HEE悦希修颜礼盒(蓝色)手提袋礼袋",
-          "qty": 2
-        }
-      ]
-    },
-    "sdw-10": {
-      "note": "货号sdw260922-5：9.22货盘配件",
-      "accessories": [
-        {
-          "erpName": "HEE悦希印花礼盒（天地盖）白色",
-          "qty": 2
-        },
-        {
-          "erpName": "HEE悦希印花礼袋-白",
-          "qty": 2
-        },
-        {
-          "erpName": "HEE悦希雪梨纸",
-          "qty": 2
-        },
-        {
-          "erpName": "HEE悦希修颜礼盒(蓝色)手提袋礼袋",
-          "qty": 2
-        }
-      ]
-    },
-    "sdw-11": {
-      "note": "货号sdw260922-6：9.22货盘配件",
-      "accessories": [
-        {
-          "erpName": "HEE悦希印花礼盒（天地盖）白色",
-          "qty": 2
-        },
-        {
-          "erpName": "HEE悦希印花礼袋-白",
-          "qty": 2
-        },
-        {
-          "erpName": "HEE悦希雪梨纸",
-          "qty": 2
-        }
-      ]
-    },
-    "sdw-12": {
-      "note": "货号sdw260922-6：9.22货盘配件",
-      "accessories": [
-        {
-          "erpName": "HEE悦希印花礼盒（天地盖）白色",
-          "qty": 2
-        },
-        {
-          "erpName": "HEE悦希印花礼袋-白",
-          "qty": 2
-        },
-        {
-          "erpName": "HEE悦希雪梨纸",
-          "qty": 2
-        }
-      ]
-    },
-    "sdw-13": {
-      "note": "货号sdw260922-7：9.22货盘配件",
-      "accessories": [
-        {
-          "erpName": "HEE悦希印花礼盒（天地盖）白色",
-          "qty": 2
-        },
-        {
-          "erpName": "HEE悦希印花礼袋-白",
-          "qty": 2
-        },
-        {
-          "erpName": "HEE悦希雪梨纸",
-          "qty": 2
         }
       ]
     }

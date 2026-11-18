@@ -18,7 +18,7 @@
 | 9月22日悦希活动组合公式、SKU份数与拆出组合原文 | `../data/packing-campaign-split-notes-09-22.md`（现役原始资料，含真实 ERP 对照和活动定义） |
 | 历史回放固定问题集 | `../data/replay-problem-set.json` |
 | 悦希新品身份和视觉待补 | `../../product-mapping/tasks/todo.md`（以商品匹配当前待办为准，不在审单侧固定数量） |
-| ERP正式身份参考快照 | `../../product-mapping/data/products/erp-identities.json`（2026-09-11的200条只读快照，不定义在售目录） |
+| ERP 商品身份资料 | `../../product-mapping/data/products/erp-identities.json`（由商品匹配项目维护，装箱目录读取完整名、简称和编码） |
 | 历史阶段 | [档案索引](archive/README.md) |
 | 2026-10-30逐包复制组合公式、回归与浮窗重启 | [阶段归档](archive/2026-10-30-package-formula-copy/neat-handoff.md) |
 | 2026-10-29拆分入口修复、装箱服务关闭与单条方案删除 | [阶段归档](archive/2026-10-29-split-menu-and-case-deletion/neat-handoff.md) |

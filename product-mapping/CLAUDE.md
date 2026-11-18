@@ -47,10 +47,7 @@ node cli.js targets                                        # 检查浏览器连�
 
 ## Git 存档规则
 
-改动验证通过后立即 commit + push，不攒到 session 结束。
-暂存：`git add AGENTS.md README.md CLAUDE.md SKILL.md lib/ cli.js docs/ tasks/`
-默认不提交：`data/`（sku-records.json / imgs/ / reports/ 等）
-例外：用户明确确认“一轮商品匹配已完成，可以归档”时，`data/sku-records.json` 可单独提交；仍禁止提交 `data/imgs/`、`data/reports/` 等运行时产物。
+提交、暂存和推送遵循[工作区 Git 规则](../docs/git.md)。单次活动的核查证据按[归档索引](docs/archive/README.md)保存。运行时 SKU 记录、图片缓存和核查报告遵循工作区运行数据边界。
 
 ## 相关项目
 

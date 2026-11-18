@@ -1,6 +1,6 @@
 'use strict';
 /**
- * 复制为套件：在「选择商品」弹窗中逐一搜索子品、勾选、填数量，最后确定
+ * 复制为套件：在「选择商品」弹窗批量精确查询规格，逐行勾选、填数量，最后确定
  *
  * 调用时机：mark-suite 完成后（目标行已出现「复制为套件」按钮）
  *
@@ -9,13 +9,14 @@
  *
  * ⚠️ 红线：
  *   1. 点击「复制为套件」前必须确认目标行存在该按钮（mark-suite 已完成）
- *   2. 每加完一个子品必须读底部计数验证，不一致则报错
+ *   2. 回读每行保存的数量，提交前核对全部子品、种类数和总件数
  *   3. 确定按钮：找所有 .el-dialog__footer，取 getBoundingClientRect().height > 0 的那个
  *      不能用文字匹配（innerText 有时带空格）
  */
 const cdp = require('./cdp');
 const { navigateErp } = require('./navigate');
 const { sleep } = require('./wait');
+const { readSavedProductCatalog, updateProductIdentities } = require('./erp-identities');
 
 // JS 表达式：找标题匹配且可见（height > 0）的弹窗 wrapper
 const FIND_SELECT_DIALOG =
@@ -27,33 +28,6 @@ const FIND_REBIND_DIALOG =
   'Array.from(document.querySelectorAll(\'.el-dialog__wrapper\')).find(function(d){' +
   'var t=d.querySelector(\'.el-dialog__title\');' +
   'return t&&t.innerText.trim()===\'换对应商品\'&&d.getBoundingClientRect().height>0;})';
-
-async function clearSelectedProducts(erpId) {
-  const cleared = await cdp.eval(erpId,
-    `(function(){var w=${FIND_SELECT_DIALOG};` +
-    `if(!w)return JSON.stringify({error:'选择商品 dialog not visible'});` +
-    `var grid=w.querySelector('.el-table');` +
-    `var gridVm=grid&&grid.__vue__;` +
-    `var itemVm=gridVm&&gridVm.$parent;` +
-    `if(!itemVm||typeof itemVm.clearSelection!=='function'||typeof itemVm.updateCheckRows!=='function')` +
-    `return JSON.stringify({error:'商品选择表组件不可用'});` +
-    `itemVm.clearSelection();` +
-    `itemVm.updateCheckRows([]);` +
-    `return JSON.stringify({cleared:true});})()`,
-  );
-  if (!cleared || cleared.error) throw new Error(cleared ? cleared.error : '清空商品选择失败');
-
-  await sleep(300);
-  const verified = await cdp.eval(erpId,
-    `(function(){var w=${FIND_SELECT_DIALOG};` +
-    `if(!w)return JSON.stringify({error:'选择商品 dialog not visible'});` +
-    `var m=w.innerText.match(/已选择商品：\\s*(\\d+)/);` +
-    `return JSON.stringify({kinds:m?parseInt(m[1]):-1});})()`,
-  );
-  if (!verified || verified.kinds !== 0) {
-    throw new Error(`清空商品选择失败：期望 0，实际 ${verified ? verified.kinds : 'N/A'}`);
-  }
-}
 
 async function clickCopyAsSuite(erpId, platformCode) {
   const r = await cdp.eval(erpId, `(function(){
@@ -76,104 +50,294 @@ async function clickCopyAsSuite(erpId, platformCode) {
   return r;
 }
 
-async function addProductToDialog(erpId, productName, amount, expectedCount) {
-  // 前置验证：弹窗必须可见
-  const r0 = await cdp.eval(erpId,
-    `(function(){var w=${FIND_SELECT_DIALOG};` +
-    `if(!w)return JSON.stringify({error:'选择商品 dialog not visible'});` +
-    `return JSON.stringify({ok:true});})()`,
-  );
-  if (r0 && r0.error) throw new Error(`操作前验证失败：${r0.error}`);
+function isVisible(element) {
+  const { width, height } = element.getBoundingClientRect();
+  return width > 0 && height > 0;
+}
 
-  // 搜索商品名称（限定在弹窗内，只发 input + Enter）
-  const r1 = await cdp.eval(erpId, `(function(){
-    var w = ${FIND_SELECT_DIALOG};
-    if(!w) return JSON.stringify({error:'dialog gone'});
-    var inp = w.querySelector('input[placeholder="商品名称"]');
-    if(!inp) return JSON.stringify({error:'商品名称 input not found'});
-    inp.value = ${JSON.stringify(productName)};
-    inp.dispatchEvent(new Event('input', {bubbles:true}));
-    inp.dispatchEvent(new KeyboardEvent('keydown', {key:'Enter', keyCode:13, bubbles:true}));
-    inp.dispatchEvent(new KeyboardEvent('keyup', {key:'Enter', keyCode:13, bubbles:true}));
-    return JSON.stringify({searched: ${JSON.stringify(productName)}});
-  })()`);
-  if (r1 && r1.error) throw new Error(r1.error);
+function pickerRow(item) {
+  return {
+    key: item.key,
+    name: item.title?.trim(),
+    code: String(item.skuOuterId || item.outerId || '').trim(),
+    outerId: String(item.outerId ?? ''),
+    mainCode: String(item.mainOuterId || item.outerId || '').trim(),
+    shortName: item.shortTitle?.trim() || '',
+    createdAt: item.created,
+    type: String(item.type),
+    qty: item.num,
+  };
+}
 
-  // 等待搜索结果刷新为目标商品（最多等 10s，每 1s 检查一次）
-  // 用完整商品名验证，防止相近名称误判
-  let r2;
-  for (let attempt = 0; attempt < 10; attempt++) {
-    await sleep(1000);
-    r2 = await cdp.eval(erpId,
-      `(function(){var w=${FIND_SELECT_DIALOG};` +
-      `if(!w)return JSON.stringify({error:'dialog gone'});` +
-      `var pName=${JSON.stringify(productName)};` +
-      `var rows=Array.from(w.querySelectorAll('tbody tr'));` +
-      `var first=rows[0]?rows[0].innerText.replace(/\\t+/g,' ').trim().substring(0,120):'';` +
-      `var hasExact=rows.some(function(r){` +
-      `  return Array.from(r.querySelectorAll('td')).some(function(td){return td.innerText.trim()===pName;});` +
-      `});` +
-      `return JSON.stringify({count:rows.length,first:first,hasExact:hasExact});` +
-      `})()`,
-    );
-    if (!r2 || r2.error) throw new Error(r2 ? r2.error : '读取结果失败');
-    if ((r2.count === 1 && r2.first.includes(productName)) || r2.hasExact) break;
-    r2 = null; // 结果未就绪，继续等
+function setInput(input, value) {
+  input.value = value;
+  input.dispatchEvent(new Event('input', { bubbles: true }));
+  input.dispatchEvent(new Event('change', { bubbles: true }));
+}
+
+function setSelect(select, value) {
+  select.$emit('input', value);
+  select.$emit('change', value);
+  return select.$nextTick();
+}
+
+async function waitInPicker(read, label) {
+  const end = Date.now() + 12000;
+  while (Date.now() < end) {
+    const result = read();
+    if (result) return result;
+    await new Promise(resolve => setTimeout(resolve, 100));
   }
-  if (!r2) throw new Error(`搜索「${productName}」超时`);
-  if (r2.count === 0) throw new Error(`搜索「${productName}」无结果`);
-  if (r2.count !== 1 && !r2.hasExact) throw new Error(`搜索「${productName}」返回 ${r2.count} 条结果，无精确匹配行，请修正名称后重试`);
-  console.log(`  搜索结果 ${r2.count} 条，首行: ${r2.first}`);
-  await sleep(500); // 结果已刷新，等 UI 稳定再操作
+  throw new Error(label);
+}
 
-  // 初始列表 watcher 会异步恢复上次选择；必须等首个搜索结果稳定后再清空
-  if (expectedCount === 1) await clearSelectedProducts(erpId);
-
-  // 找精确匹配商品名的行（防止多结果时误选套件），无精确匹配才退化到第一行
-  const r3 = await cdp.eval(erpId,
-    `(function(){var w=${FIND_SELECT_DIALOG};` +
-    `var pName=${JSON.stringify(productName)};` +
-    `var rows=Array.from(w.querySelectorAll('tbody tr'));` +
-    `var target=rows.find(function(r){` +
-    `  var tds=Array.from(r.querySelectorAll('td'));` +
-    `  return tds.some(function(td){return td.innerText.trim()===pName;});` +
-    `})||rows[0];` +
-    `if(!target)return JSON.stringify({error:'no rows'});` +
-    `var cb=target.querySelector('input[type=checkbox]');` +
-    `if(!cb)return JSON.stringify({error:'checkbox not found'});` +
-    `cb.click();return JSON.stringify({checked:cb.checked});` +
-    `})()`,
-  );
-  if (r3 && r3.error) throw new Error(r3.error);
-  await sleep(500);
-
-  // 填数量（限定在弹窗内的 spinbutton）
-  const r4 = await cdp.eval(erpId, `(function(){
-    var w = ${FIND_SELECT_DIALOG};
-    if(!w) return JSON.stringify({error:'dialog gone'});
-    var qtyEl = w.querySelector('input[role=spinbutton]');
-    if(!qtyEl) return JSON.stringify({error:'spinbutton not found'});
-    qtyEl.focus();
-    qtyEl.value = ${JSON.stringify(String(amount))};
-    qtyEl.dispatchEvent(new Event('input', {bubbles:true}));
-    qtyEl.dispatchEvent(new Event('change', {bubbles:true}));
-    return JSON.stringify({ok:true, value:qtyEl.value});
+async function inProductPicker(erpId, action, ...args) {
+  const helpers = [isVisible, pickerRow, setInput, setSelect, waitInPicker]
+    .map(helper => helper.toString()).join('\n');
+  const result = await cdp.eval(erpId, `(async function(){
+    ${helpers}
+    try {
+      const dialog = ${FIND_SELECT_DIALOG};
+      if (!dialog) throw new Error('选择商品弹窗不可见');
+      const table = [...dialog.querySelectorAll('.el-table')].find(isVisible);
+      const body = table && [...table.querySelectorAll('.el-table__body-wrapper')]
+        .find(wrapper => isVisible(wrapper) && wrapper.closest('.el-table') === table);
+      const pager = [...dialog.querySelectorAll('.el-pagination')].find(isVisible);
+      const store = table?.__vue__?.store?.states;
+      const item = table?.__vue__?.$parent;
+      if (!store || !body || !pager?.__vue__ || !item) throw new Error('选择商品表格或分页控件未就绪');
+      const value = await (${action.toString()})(
+        {dialog, body, pager, store, item}, ...${JSON.stringify(args)}
+      );
+      return JSON.stringify({value});
+    } catch (error) {
+      return JSON.stringify({error: error.message});
+    }
   })()`);
-  if (r4 && r4.error) throw new Error(r4.error);
-  console.log(`  [qty] ${r4 && r4.value}`);
-  await sleep(300);
+  if (!result || result.error) throw new Error(result?.error || '操作选择商品弹窗失败');
+  return result.value;
+}
 
-  // 读底部计数验证（已选种类数必须 = expectedCount）
-  const r5 = await cdp.eval(erpId,
-    `(function(){var w=${FIND_SELECT_DIALOG};` +
-    `var m=w.innerText.match(/已选择商品：\\s*(\\d+)/);` +
-    `return JSON.stringify({kinds:m?parseInt(m[1]):-1});` +
-    `})()`,
-  );
-  if (!r5 || r5.kinds !== expectedCount) {
-    throw new Error(`已选商品数验证失败：期望 ${expectedCount}，实际 ${r5 ? r5.kinds : 'N/A'}`);
+function fetchPickerPage(erpId, operation, codes = []) {
+  return inProductPicker(erpId, async ({dialog, pager, store}, operation, codes) => {
+    const pagination = pager.__vue__;
+    const previousPage = pagination.internalCurrentPage;
+    const previousRows = store.data;
+    const queryButton = label => [...dialog.querySelectorAll('button')]
+      .find(button => isVisible(button) && button.innerText.trim() === label);
+    let control;
+    if (operation === 'query') {
+      const input = label => [...dialog.querySelectorAll('input')]
+        .find(field => isVisible(field) && field.placeholder === label);
+      const type = input('商品类型')?.closest('.el-select')?.__vue__;
+      const spec = input('规格商家编码');
+      const widget = spec?.closest('.common-query-widget');
+      const exact = [...widget?.querySelectorAll('.el-select') || []].find(isVisible)?.__vue__;
+      const ordinary = type?.options.find(option =>
+        ['普通商品', '普通商品(包含组合/加工)'].includes(option.label)
+      );
+      const precise = exact?.options.find(option => ['精准搜索', '精确搜索'].includes(option.label));
+      const main = input('主商家编码');
+      const name = input('商品名称');
+      if (!ordinary || !precise || !main || !name) throw new Error('普通商品或规格商家编码查询控件缺失');
+      if (type.value !== ordinary.value) await setSelect(type, ordinary.value);
+      if (exact.value !== precise.value) await setSelect(exact, precise.value);
+      if (type.value !== ordinary.value || exact.value !== precise.value) {
+        throw new Error('普通商品或规格精准筛选未生效');
+      }
+      if (pagination.internalPageSize < codes.length) {
+        const size = [...pager.querySelectorAll('.el-select')].find(isVisible)?.__vue__;
+        const capacity = size?.options.map(option => Number(option.value)).sort((a, b) => a - b)
+          .find(value => value >= codes.length);
+        if (!capacity) throw new Error('当前每页可显示的最大规格数不足：' + codes.length);
+        await setSelect(size, capacity);
+        await waitInPicker(() => pagination.internalPageSize >= codes.length
+          && store.data !== previousRows
+          && ![...dialog.querySelectorAll('.el-loading-mask')].some(isVisible), '修改每页显示数量后，商品列表未完成刷新');
+      }
+      if (main.value) setInput(main, '');
+      if (name.value) setInput(name, '');
+      setInput(spec, codes.join(','));
+      control = queryButton('查询');
+    } else if (operation === 'next') {
+      control = [...pager.querySelectorAll('button.btn-next')].find(isVisible);
+    } else {
+      control = queryButton('清空条件');
+    }
+    if (!control || control.disabled) throw new Error('商品列表查询或翻页按钮不可用');
+    const beforeClick = store.data;
+    control.click();
+    const expectedPage = operation === 'next' ? previousPage + 1 : 1;
+    return waitInPicker(() => {
+      const { internalPageSize: size, internalCurrentPage: page, total } = pagination;
+      const busy = [...dialog.querySelectorAll('.el-loading-mask')].some(isVisible);
+      if (busy || store.data === beforeClick || page !== expectedPage) return null;
+      if (store.data.length !== Math.min(size, Math.max(0, total - (page - 1) * size))) return null;
+      return { page, size, total, items: store.data.map(pickerRow) };
+    }, '商品查询或翻页未完成：第 ' + expectedPage + ' 页');
+  }, operation, codes);
+}
+
+async function loadProductCatalog(erpId) {
+  await fetchPickerPage(erpId, 'clear');
+  let page = await fetchPickerPage(erpId, 'query');
+  const { total, size } = page;
+  const products = page.items.slice();
+  while (products.length < total) {
+    page = await fetchPickerPage(erpId, 'next');
+    if (page.total !== total || page.size !== size) throw new Error('商品目录分页总数发生变化');
+    products.push(...page.items);
   }
-  return { productName, amount, kinds: r5.kinds };
+  if (products.length !== total || new Set(products.map(product => product.key)).size !== total) {
+    throw new Error('ERP 商品目录存在缺页或重复的规格');
+  }
+  const catalog = new Map();
+  for (const product of products) {
+    if (product.type !== '0' || !product.name || !product.key || !product.code) continue;
+    if (!catalog.has(product.name)) catalog.set(product.name, []);
+    catalog.get(product.name).push(product);
+  }
+  return catalog;
+}
+
+async function refreshSuiteProductCatalog(erpId) {
+  const catalog = await loadProductCatalog(erpId);
+  const { read, added, updated } = updateProductIdentities([...catalog.values()].flat());
+  console.log(`  ERP 商品目录已回读：${read} 种，身份资料新增 ${added} 条、更新 ${updated} 条`);
+  return catalog;
+}
+
+async function fillProductRow(erpId, product, index) {
+  return inProductPicker(erpId, async ({body, store, item}, product, index) => {
+    const fresh = pickerRow(store.data[index] || {});
+    if (fresh.key !== product.key || fresh.code !== product.code || fresh.name !== product.name || fresh.type !== '0') {
+      throw new Error('规格结果已变化：' + product.name);
+    }
+    const readRow = () => {
+      const rows = [...body.querySelectorAll('tr.el-table__row[data-row="' + index + '"]')].filter(isVisible);
+      if (rows.length !== 1) return null;
+      const row = rows[0];
+      const cells = [...row.cells].filter(isVisible).map(cell => cell.innerText.trim());
+      if (!cells.includes(product.name) || !cells.includes(fresh.outerId)) {
+        throw new Error('显示行的完整商品名或商家编码不符：' + product.name);
+      }
+      const region = body.getBoundingClientRect();
+      const rect = row.getBoundingClientRect();
+      return rect.top >= region.top - 1 && rect.bottom <= region.bottom + 1 ? row : null;
+    };
+    if (!readRow()) {
+      const rowHeight = body.scrollHeight / store.data.length;
+      body.scrollTop = (index + 0.5) * rowHeight - body.clientHeight / 2;
+      body.dispatchEvent(new Event('scroll', { bubbles: true }));
+    }
+    const row = await waitInPicker(readRow, '滚动后未找到目标规格行：' + product.code);
+    const checkbox = [...row.querySelectorAll('input[type=checkbox]')]
+      .find(input => !input.disabled && isVisible(input.closest('label') || input));
+    if (!checkbox) throw new Error('目标规格不能勾选：' + product.name);
+    if (!checkbox.checked) checkbox.click();
+    const amount = await waitInPicker(() => {
+      const selectedRow = readRow();
+      return selectedRow && [...selectedRow.querySelectorAll('input[role=spinbutton]')].find(isVisible);
+    }, '未找到目标规格自己的数量框：' + product.name);
+    amount.focus();
+    setInput(amount, String(product.qty));
+    amount.blur();
+    await waitInPicker(() => item.multipleSelection.some(row => {
+      const selected = pickerRow(row);
+      return selected.key === product.key && selected.name === product.name
+        && selected.code === product.code && Number(selected.qty) === product.qty;
+    }), '选中规格的数量未写入：' + product.name);
+  }, product, index);
+}
+
+function readSelection(erpId) {
+  return inProductPicker(erpId, ({dialog, item}) => {
+    const counts = dialog.innerText.match(/已选择商品[：:]\s*(\d+)\s*已选择商品总数[：:]\s*(\d+)/);
+    if (!counts) throw new Error('未找到已选择商品的种类数和总件数');
+    return {
+      kinds: Number(counts[1]),
+      total: Number(counts[2]),
+      items: item.multipleSelection.map(pickerRow),
+    };
+  });
+}
+
+function planSuiteProducts(products, catalog) {
+  const planned = new Map();
+  const unresolved = [];
+  for (const item of products) {
+    const candidates = catalog.get(item.name) || [];
+    const product = candidates[0];
+    if (candidates.length !== 1 || product.code.includes(',') || planned.has(product.code)) {
+      unresolved.push(item.name);
+    } else {
+      planned.set(product.code, { ...product, qty: item.qty });
+    }
+  }
+  return { planned, unresolved };
+}
+
+async function querySuiteProducts(erpId, planned) {
+  const codes = [...planned.keys()];
+  const results = await fetchPickerPage(erpId, 'query', codes);
+  if (results.total !== codes.length || results.items.length !== codes.length
+    || new Set(results.items.map(row => row.code)).size !== codes.length
+    || results.items.some(row => {
+      const product = planned.get(row.code);
+      return !product || row.type !== '0' || row.name !== product.name
+        || (product.mainCode && row.mainCode !== product.mainCode)
+        || (product.key && row.key !== product.key);
+    })) {
+    return null;
+  }
+  return results.items.map(row => ({ ...row, qty: planned.get(row.code).qty }));
+}
+
+async function prepareSuiteProducts(erpId, products, runCatalog = {}) {
+  if (!products.length || products.some(item => !item.name || !Number.isSafeInteger(item.qty) || item.qty <= 0)) {
+    throw new Error('套件缺少商品或正整数数量');
+  }
+  runCatalog.products ??= readSavedProductCatalog();
+  let { planned, unresolved } = planSuiteProducts(products, runCatalog.products);
+  let matches = unresolved.length ? null : await querySuiteProducts(erpId, planned);
+  if (!matches) {
+    const reason = unresolved.length
+      ? '缺少唯一的已保存商品规格：' + unresolved.join('、')
+      : '已保存规格的查询结果与商品明细不一致';
+    console.log(`  ${reason}，回读 ERP 商品目录`);
+    runCatalog.products = await refreshSuiteProductCatalog(erpId);
+    ({ planned, unresolved } = planSuiteProducts(products, runCatalog.products));
+    if (unresolved.length) throw new Error('ERP 目录未找到唯一普通商品规格：' + unresolved.join('、'));
+    matches = await querySuiteProducts(erpId, planned);
+    if (!matches) throw new Error('刷新目录后的精准查询结果仍与待选明细不一致');
+  }
+  const expectedByCode = new Map(matches.map(row => [row.code, row]));
+
+  // 列表 watcher 完成后清空历史勾选，底部计数和选择数据必须同时归零。
+  await inProductPicker(erpId, async ({item}) => {
+    item.clearSelection();
+    item.updateCheckRows([]);
+    await item.$nextTick();
+  });
+  const cleared = await readSelection(erpId);
+  if (cleared.kinds || cleared.total || cleared.items.length) throw new Error('清空商品选择失败');
+  for (const [index, product] of matches.entries()) {
+    await fillProductRow(erpId, product, index);
+    console.log(`  规格 ${product.code} ${product.name}×${product.qty}，已回读数量`);
+  }
+
+  const selected = await readSelection(erpId);
+  const total = products.reduce((sum, item) => sum + item.qty, 0);
+  if (selected.kinds !== matches.length || selected.total !== total || selected.items.length !== matches.length
+    || new Set(selected.items.map(row => row.code)).size !== matches.length
+    || selected.items.some(row => {
+      const product = expectedByCode.get(row.code);
+      return !product || row.type !== '0' || row.name !== product.name
+        || row.key !== product.key || Number(row.qty) !== product.qty;
+    })) {
+    throw new Error(`已选套件明细不一致：种类 ${selected.kinds}/${matches.length}，总件数 ${selected.total}/${total}`);
+  }
+  return { kinds: selected.kinds, total: selected.total, items: selected.items };
 }
 
 async function confirmDialog(erpId) {
@@ -320,13 +484,8 @@ async function main(erpId, shopName, productCode, platformCode, products) {
   if (r4 && r4.error) throw new Error(r4.error);
   await sleep(1500);
 
-  // Step6: 逐一添加子品
-  for (let i = 0; i < products.length; i++) {
-    const p = products[i];
-    console.log(`[product ${i + 1}/${products.length}] 添加 ${p.name} × ${p.qty}`);
-    const result = await addProductToDialog(erpId, p.name, p.qty, i + 1);
-    console.log(`[product ${i + 1}] 已选种类=${result.kinds} ✓`);
-  }
+  // Step6: 批量查询规格，逐行填写并核对总数
+  await prepareSuiteProducts(erpId, products);
 
   // Step7: 点确定（可见 footer 的 primary 按钮）
   await confirmDialog(erpId);
@@ -334,4 +493,4 @@ async function main(erpId, shopName, productCode, platformCode, products) {
 }
 
 if (require.main === module) { main().catch(e => { console.error('[ERROR]', e.message); process.exit(1); }); }
-module.exports = { main, addProductToDialog, confirmDialog, clearSelectedProducts };
+module.exports = { main, prepareSuiteProducts, confirmDialog, refreshSuiteProductCatalog };

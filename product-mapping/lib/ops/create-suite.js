@@ -18,7 +18,7 @@ const { navigateErp } = require('../navigate');
 
 const SESSION_CACHE_PATH = path.join(__dirname, '../../data/erp-session-cache.json');
 const { markOneSuite } = require('../mark-suite');
-const { addProductToDialog, confirmDialog } = require('../copy-as-suite');
+const { prepareSuiteProducts, confirmDialog } = require('../copy-as-suite');
 const { safeWriteJson } = require('../utils/safe-write');
 
 const SKU_RECORDS_PATH = path.join(__dirname, '../../data/sku-records.json');
@@ -213,12 +213,7 @@ async function createSuite(erpId, sku) {
   // 点击「复制为套件」
   await _clickCopyAsSuite(erpId, platformCode);
 
-  // 逐一添加子品（来自 recognition.items）
-  for (let i = 0; i < recognition.items.length; i++) {
-    const item = recognition.items[i];
-    console.error(`[create-suite] 添加子品 [${i + 1}/${recognition.items.length}]: ${item.name} × ${item.qty}`);
-    await addProductToDialog(erpId, item.name, item.qty, i + 1);
-  }
+  await prepareSuiteProducts(erpId, recognition.items);
 
   // 确认弹窗
   await confirmDialog(erpId);

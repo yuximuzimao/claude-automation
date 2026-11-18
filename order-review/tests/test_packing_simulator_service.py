@@ -105,13 +105,17 @@ def test_catalog_view_keeps_full_brand_skeleton_and_pending_records(tmp_path):
     assert directory["肉桂可可咖啡七条装"]["fullName"] == "KGOS甘油二酯咖啡固体饮料(肉桂可可味) 8g*7袋/盒"
     assert directory["肉桂可可咖啡七条装"]["mainMerchantCode"] == "6980632720009"
     assert directory["肉桂可可咖啡七条装"]["missingCode"] is False
-    assert {
-        short_name
-        for short_name, item in directory.items()
-        if item["missingCode"]
-    } == {
-        "HEE悦希冻龄提拉紧塑三相精华油 5ml （新品首发体验）",
+    expected_yuexi_codes = {
+        "HEE悦希冻龄提拉紧塑三相精华油 30ml": "sxy",
+        "HEE悦希冻龄提拉紧塑三相精华油 5ml （新品首发体验）": "yxdltljssxjhy",
+        "HEE悦希砭石按摩仪": "heebsamy",
     }
+    by_full_name = {item["fullName"]: item for item in directory.values()}
+    for full_name, code in expected_yuexi_codes.items():
+        identity = by_full_name[full_name]
+        assert identity["mainMerchantCode"] == code
+        assert identity["specMerchantCodes"] == [code]
+        assert identity["missingCode"] is False
     assert not any("印花礼盒一盒装" in item["shortName"] for item in directory.values())
 
 

@@ -987,7 +987,7 @@ class PackingSimulatorService:
     def _product_directory_view(self) -> list[dict[str, Any]]:
         """Build the simulator directory from ERP identity facts only.
 
-        ``features.json`` contributes only confirmed ERP full names. ERP snapshot
+        ``features.json`` contributes only confirmed ERP full names. ERP identity
         data supplies formal short names and merchant codes. Packing dimensions,
         zero-space accessories and warehouse exclusions are joined by ERP full
         name or merchant code; visual labels, aliases and activity SKU records are

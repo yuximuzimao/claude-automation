@@ -1,5 +1,7 @@
 # 商品匹配核查 — 操作规则
 
+单次活动明细和脚本维护证据见 [商品匹配归档索引](archive/README.md)。
+
 ---
 
 ## §1 角色与红线
@@ -187,6 +189,10 @@ data/products/
     accessories.json ← 不可见配件规则（每次活动更新）
     悦颜霜.jpg
     ...
+  chuntangyupin/   ← 春堂御品
+    features.json
+    苹果饮.jpg
+    黄精饮.jpg
 ```
 
 ### 图片维护规范
@@ -200,11 +206,11 @@ data/products/
 - 视觉特征记录在 `data/products/{brand}/features.json`，字段：`erpName`（必填）、`颜色`、`特征`、`别名`
 - `erpName` 必须与 ERP 档案V2 精确一致，脚本做 Set 等值比对
 
-### erp-identities.json — ERP 身份时间点快照
+### erp-identities.json — ERP 商品身份资料
 
-- `data/products/erp-identities.json` 是 2026-09-11 对 ERP 商品档案 V2 当前页做的 200 条只读快照，保存当时的完整名称、正式简称、主商家编码及少量规格商家编码事实。
-- 它只用于人工核对或追溯“当时 ERP 身份是什么”，不是当前在售目录，也不是 `features.json` 或 `sku-records.json` 的替代品。
-- 现有 `check`、识图、`match` 流程不得因为这份快照存在而增加、删除或自动启用商品；有没有这份文件都不应改变商品匹配的运行结果。
+- `data/products/erp-identities.json` 保存完整商品名、正式简称、ERP 主商家编码及已读回的实际规格商家编码。首次采集来自 ERP 商品档案 V2，后续从“选择商品”弹窗的实时目录按主商家编码合并。当前未读到的已有记录保留，未确认的规格编码留空。
+- 复制套件使用已保存的规格编码预填精准查询，再与 ERP 返回的完整商品名核对。遇到缺失、歧义或查询结果不一致，按 [匹配稳定性手册 §3.6](matching-stability.md#36-按规格编码批量选择套件子品) 回读并更新这份资料。
+- 活动范围以当轮商品列表和 `sku-records.json` 为准，视觉判定使用 `features.json` 和 SKU 原图。审单按其身份加载规则从此文件补全商品身份。
 
 ### 新品视觉待办
 
