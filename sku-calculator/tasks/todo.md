@@ -2,7 +2,8 @@
 
 ## 当前批次
 
-当前没有进行中的库存批次；已完成活动及报告指纹见 `docs/archive/README.md`。
+- [ ] **丰瑞宁悦希 2026-11-20 活动库存计算**。商品匹配已核对 29 个货号、45 条 SKU。新会话从[本次范围明细](../../product-mapping/docs/archive/2026-11-18-fengruining-hee-1120/scope.md)接手，按[操作手册](../docs/operations.md)确认加购统计口径和满赠配置，读取本次加购、ERP 组合明细及实时库存。
+  - 上次读取的鲸灵商家 ID 为 `42012`，开工时按页面回读。共享店铺映射的丰瑞宁 `supplierId` 待登记。如果开工时仍为空，可用 `node cli.js resolve-components --shop 丰瑞宁` 显式指定店铺。
 
 ## 按需实现
 

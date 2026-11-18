@@ -32,7 +32,7 @@
   - 对应表读取：`../product-mapping/lib/correspondence.js`
   - 档案V2查询：`../product-mapping/lib/archive.js`
   - CDP通信：`../product-mapping/lib/cdp.js`
-  - 单品目录：`../product-mapping/data/products/kgos/features.json`
+  - 计算用单品目录由本次 ERP 组合明细生成，见 [操作手册](docs/operations.md#5-erp-接入run-full-流程)
 - `../aftersales-automation/` — 共享同一套 ERP + 鲸灵系统
 
 ## 目录说明
