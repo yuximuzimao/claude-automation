@@ -54,3 +54,48 @@ def test_open_failure_preserves_child_reason(monkeypatch,capsys,child_error):
     result=json.loads(capsys.readouterr().out)
     assert result['reason']==child_error and result['child_returncode']==2
     assert result['child_stderr']==child_error
+
+
+@pytest.mark.parametrize("appears_at, expected_code, expected_status", [
+    (8, 0, "farm_opened"),
+    (None, 2, "stopped"),
+])
+def test_open_waits_for_standard_window_without_clicking_again(
+    monkeypatch, capsys, appears_at, expected_code, expected_status,
+):
+    import sys
+    monkeypatch.syspath_prepend(str(ROOT / "scripts"))
+    import farm_window
+
+    elapsed = 0
+    entry_calls = 0
+
+    def advance(seconds):
+        nonlocal elapsed
+        elapsed += seconds
+
+    def run(command, **kwargs):
+        nonlocal entry_calls
+        if command[0] == "/usr/bin/swift":
+            entry_calls += 1
+            return subprocess.CompletedProcess(command, 0, "", "")
+        windows = []
+        if entry_calls and appears_at is not None and elapsed >= appears_at:
+            windows = [{"title": "QQ经典农场", "width": 603, "height": 1111}]
+        return subprocess.CompletedProcess(command, 0, json.dumps({
+            "platform": "qq",
+            "windows": windows,
+        }), "")
+
+    monkeypatch.setattr(sys, "argv", ["window", "open", "--platform", "qq", "--execute"])
+    monkeypatch.setattr(farm_window, "monotonic", lambda: elapsed)
+    monkeypatch.setattr(farm_window, "sleep", advance)
+    monkeypatch.setattr(farm_window.subprocess, "run", run)
+
+    assert farm_window.main() == expected_code
+    result = json.loads(capsys.readouterr().out)
+    assert result["status"] == expected_status
+    assert entry_calls == 1
+    assert elapsed == pytest.approx(appears_at or 12, abs=0.11)
+    if appears_at is None:
+        assert result["reason"] == "STANDARD_FARM_WINDOW_NOT_FOUND"

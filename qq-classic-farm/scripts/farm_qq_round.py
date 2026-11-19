@@ -80,6 +80,7 @@ def main():
         return 0
 
     completed = []
+    harvest_level_up_dismissals = None
     for step in steps:
         if isinstance(step, tuple):
             sleep(step[1])
@@ -100,9 +101,18 @@ def main():
                 "detail": result.stdout.strip() or result.stderr.strip(),
             }, ensure_ascii=False))
             return 2
+        if name == "farm_harvest_once.py":
+            try:
+                harvest_level_up_dismissals = json.loads(result.stdout)["level_up_dismissals"]
+            except (ValueError, KeyError, TypeError) as exc:
+                print(json.dumps({"status": "stopped", "failed_stage": name,
+                                  "completed_stages": completed, "reason": str(exc),
+                                  "detail": result.stdout.strip()}, ensure_ascii=False))
+                return 2
         completed.append(name)
 
-    print(json.dumps({"status": "qq_round_actions_sent", "completed_stages": completed}, ensure_ascii=False))
+    print(json.dumps({"status": "qq_round_actions_sent", "completed_stages": completed,
+                      "harvest_level_up_dismissals": harvest_level_up_dismissals}, ensure_ascii=False))
     return 0
 
 

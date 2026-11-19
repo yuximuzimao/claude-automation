@@ -78,5 +78,5 @@
 - archive/neat/2026-11-12-daily-zero-review-closeout.md：日常灰零与取消修正、Review范围收敛、库存核对及连续试跑授权。
 
 - archive/neat/2026-11-12-continuous-farm-trial.md：本阶段有限续排、库存入口及收尾纠偏记录。
-- archive/README.md：阶段归档索引。
+- [归档索引](archive/README.md)：阶段记录与开窗、收种、升级现场证据。
 - archive/：已退出当前工作流的历史阶段。

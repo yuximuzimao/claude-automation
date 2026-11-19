@@ -6,7 +6,7 @@ import argparse
 import json
 from pathlib import Path
 import subprocess
-from time import sleep
+from time import monotonic, sleep
 
 from farm_capture import FarmCapture
 from farm_daily_clicks import farm_target
@@ -19,6 +19,8 @@ from farm_vision import match_anchor
 
 ROOT = Path(__file__).resolve().parents[1]
 HARVEST_SETTLE_SECONDS = 2.8
+LEVEL_UP_WAIT_SECONDS = 5
+LEVEL_UP_POLL_SECONDS = 0.5
 
 
 def special_points(plots, recognition):
@@ -74,6 +76,16 @@ def hand_point(capture, frame, rect, spec, scales):
     return (x + x0, y + y0), hand["score"]
 
 
+def wait_for_level_up(check):
+    deadline = monotonic() + LEVEL_UP_WAIT_SECONDS
+    while not check():
+        remaining = deadline - monotonic()
+        if remaining <= 0:
+            return False
+        sleep(min(LEVEL_UP_POLL_SECONDS, remaining))
+    return True
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--platform", choices=("qq", "wechat"), required=True)
@@ -87,6 +99,7 @@ def main() -> int:
     args = parser.parse_args()
     special_clicks = 0
     ordinary_click_sent = False
+    level_up_dismissals = 0
 
     try:
         platform = args.platform
@@ -122,9 +135,8 @@ def main() -> int:
             return {"x": point[0], "y": point[1], "delay_ms": delay}
 
         def check_level_up():
-            if platform == 'qq':
-                dismiss_level_up(capture, lambda point, delay: click_batch(
-                    args.click_helper, '--execute', target, [action(point, delay)]))
+            return dismiss_level_up(capture, lambda point, delay: click_batch(
+                args.click_helper, '--execute', target, [action(point, delay)]))
 
         hand, score = locate_hand()
         result = {"status": "preflight_ok_no_click", "button_score": round(score, 3), "special_plots": plots}
@@ -132,15 +144,18 @@ def main() -> int:
             for star in stars:
                 click_batch(args.click_helper, "--execute", target, [action(star, 220)])
                 special_clicks += 1
-                check_level_up()
+                if platform == "qq":
+                    level_up_dismissals += wait_for_level_up(check_level_up)
             if stars:
                 hand, score = locate_hand()
             click_batch(args.click_helper, "--execute", target, [action(hand)])
             ordinary_click_sent = True
             sleep(HARVEST_SETTLE_SECONDS)
-            check_level_up()
+            if platform == "qq":
+                level_up_dismissals += wait_for_level_up(check_level_up)
             result.update(status="harvest_click_sent_unverified", button_score=round(score, 3),
-                          special_clicks_sent=special_clicks, settle_seconds=HARVEST_SETTLE_SECONDS)
+                          special_clicks_sent=special_clicks, settle_seconds=HARVEST_SETTLE_SECONDS,
+                          level_up_dismissals=level_up_dismissals)
         else:
             click_batch(args.click_helper, "--preflight", target, [action(point) for point in (*stars, hand)])
         print(json.dumps(result))

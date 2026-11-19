@@ -75,7 +75,7 @@ def test_valid_record_offline_without_window(record, monkeypatch, capsys):
     assert json.loads(capsys.readouterr().out)['special_points']==[[338,535]]
 
 
-def test_fixed_star_click_only_after_maturity_then_hand(record, monkeypatch):
+def test_fixed_star_click_only_after_maturity_then_hand(record, monkeypatch, capsys):
     argv=['harvest','--platform','qq','--planted-plan',str(record),'--execute']
     monkeypatch.setattr(sys,'argv',argv)
     monkeypatch.setattr(harvest,'farm_target',lambda *a: pytest.fail('missing maturity accessed window'))
@@ -84,14 +84,41 @@ def test_fixed_star_click_only_after_maturity_then_hand(record, monkeypatch):
     monkeypatch.setattr(harvest,'farm_target',lambda *a:(None,{'frame':{}}))
     monkeypatch.setattr(harvest,'capture_region',lambda *a: pytest.fail('star image captured'))
     level_checks = []
-    monkeypatch.setattr(harvest, 'dismiss_level_up', lambda *a: level_checks.append(len(clicks)))
+    def dismiss(*args):
+        level_checks.append(len(clicks))
+        return len(clicks) == 2
+    monkeypatch.setattr(harvest, 'dismiss_level_up', dismiss)
     monkeypatch.setattr(harvest,'hand_point',lambda *a:((297,825),.95))
     clicks=[]
     monkeypatch.setattr(harvest,'click_batch',lambda helper,mode,target,actions:clicks.extend(actions))
     monkeypatch.setattr(harvest,'sleep',lambda _:None)
+    monkeypatch.setattr(harvest, "wait_for_level_up", lambda check: check())
     assert harvest.main()==0
+    assert json.loads(capsys.readouterr().out.splitlines()[-1])["level_up_dismissals"] == 1
     assert level_checks == [1, 2]
     assert [(a['x'],a['y']) for a in clicks]==[(338,535),(297,825)]
+
+
+@pytest.mark.parametrize("overlay_at, expected_checks", [
+    (2.0, [0, .5, 1, 1.5, 2]),
+    (None, [0, .5, 1, 1.5, 2, 2.5, 3, 3.5, 4, 4.5, 5]),
+])
+def test_post_harvest_wait_handles_late_upgrade(overlay_at, expected_checks, monkeypatch):
+    elapsed = 0
+    checks = []
+
+    def advance(seconds):
+        nonlocal elapsed
+        elapsed += seconds
+
+    def check():
+        checks.append(elapsed)
+        return elapsed == overlay_at
+
+    monkeypatch.setattr(harvest, "monotonic", lambda: elapsed)
+    monkeypatch.setattr(harvest, "sleep", advance)
+    assert harvest.wait_for_level_up(check) is (overlay_at is not None)
+    assert checks == expected_checks
 
 
 def test_failed_fertilizer_never_reaches_fixed_harvest(record, monkeypatch):
@@ -105,17 +132,21 @@ def test_failed_fertilizer_never_reaches_fixed_harvest(record, monkeypatch):
     assert len(calls)==1 and 'farm_fertilize_once.py' in calls[0][1]
 
 
-def test_successful_tail_waits_then_harvests(record,monkeypatch):
+def test_successful_tail_waits_then_harvests(record,monkeypatch,capsys):
     monkeypatch.setattr(sys,'argv',['round','--field-state','tail','--harvest-plan',str(record),'--execute'])
     events=[]
     def success(command, **kw):
         events.append(Path(command[1]).name)
-        if 'farm_harvest_once.py' in command[1]: assert '--mature-confirmed' in command
+        if 'farm_harvest_once.py' in command[1]:
+            assert '--mature-confirmed' in command
+            return SimpleNamespace(returncode=0, stdout='{"level_up_dismissals": 1}', stderr='')
         return SimpleNamespace(returncode=0,stdout='ok',stderr='')
     monkeypatch.setattr(round_script,'run_action',success)
     monkeypatch.setattr(round_script,'sleep',lambda seconds:events.append(seconds))
     assert round_script.main()==0
     assert events==['farm_fertilize_once.py',2.2,'farm_harvest_once.py','farm_plant_once.py']
+    receipt = json.loads(capsys.readouterr().out)
+    assert receipt['harvest_level_up_dismissals'] == 1
 
 
 def test_write_time_check_rejects_incomplete_full_field(record, monkeypatch, capsys):

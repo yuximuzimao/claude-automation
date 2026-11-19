@@ -17,6 +17,7 @@ from farm_fertilize_once import (
 ROOT = Path(__file__).resolve().parents[1]
 TEMPLATES = ROOT / "assets/ui/window"
 FARM_TITLE = "QQ经典农场"
+QQ_OPEN_WAIT_SECONDS = 12
 WECHAT_TITLES = {"微信", "WeChat"}
 FRAME_KEYS = ("x", "y", "width", "height")
 
@@ -58,8 +59,8 @@ def main():
             raise ValueError("WINDOW_NOT_UNIQUE")
         return matches[0] if matches else None
 
-    def wait_for(find, reason):
-        end = monotonic() + 4
+    def wait_for(find, reason, *, wait_seconds=4):
+        end = monotonic() + wait_seconds
         while monotonic() < end:
             window = find()
             if window:
@@ -107,7 +108,8 @@ def main():
             if args.execute:
                 subprocess.run(["/usr/bin/swift", str(ROOT / "scripts/open_qq_farm.swift")],
                                capture_output=True, text=True, check=True, timeout=20)
-                wait_for(find_farm, "STANDARD_FARM_WINDOW_NOT_FOUND")
+                wait_for(find_farm, "STANDARD_FARM_WINDOW_NOT_FOUND",
+                         wait_seconds=QQ_OPEN_WAIT_SECONDS)
                 status = "farm_opened"
         else:
             def find_main():

@@ -135,8 +135,5 @@ let candidates = visibleWindows().filter { $0.owner == "QQ" && $0.pid == pid && 
 if candidates.count > 1 { stop("QQ_MAIN_WINDOW_NOT_UNIQUE") }
 guard let target = candidates.first else { stop("QQ_MAIN_WINDOW_NOT_AT_BASELINE") }
 click(target, CGPoint(x: target.x + center[0], y: target.y + center[1]))
-for _ in 0..<12 {
-    usleep(250_000)
-    if fullFarm().count == 1 { print("已通过受保护QQ入口打开农场"); exit(0) }
-}
-stop("FARM_NOT_OPEN_AFTER_SINGLE_CLICK")
+// farm_window.py owns the read-only wait for the standard farm window.
+print("已点击QQ农场入口，交窗口登记检查")
