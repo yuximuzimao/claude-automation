@@ -18,6 +18,7 @@ description: 审单项目导航：装箱辅助、日常浮窗、活动资料核�
 |---|---|
 | 项目分类与下一入口 | 总SOP `docs/OPERATING-SOP.md` |
 | 活动资料、历史核对与批量脚本 | `docs/rules/activity-batch.md`；具体任务见 `tasks/todo.md` |
+| 固定清单批量转异常 | `docs/rules/activity-batch.md` 的「固定清单批量转异常」；入口 `scripts/batch-order-exception.cjs` |
 | 装箱辅助与结果解释 | `docs/rules/packing-assistance.md`；算法/页面技术细节按该owner继续分流 |
 | 接手装箱实验/算法 | `docs/OPERATING-SOP.md` → `docs/CURRENT.md` → 按需读 `docs/2026-09-12-packing-algorithm-research.md` / `docs/2026-09-08-packing-simulator-plan.md` |
 | 包裹业务规则 | `docs/rules/README.md` → `docs/2026-07-23-package-rule-foundation.md` |
@@ -54,6 +55,7 @@ description: 审单项目导航：装箱辅助、日常浮窗、活动资料核�
 - `docs/rules/README.md`、`docs/rules/erp-execution.md`
 - `docs/OPERATING-SOP.md`
 - `docs/rules/activity-batch.md`、`docs/rules/packing-assistance.md`
+- `scripts/batch-order-exception.cjs`
 - `docs/2026-07-23-package-rule-foundation.md`
 - `docs/2026-09-08-packing-simulator-plan.md`、`docs/2026-09-12-packing-algorithm-research.md`
 - `docs/archive/README.md`、`docs/archive/2026-09-27-yuexi-carton-capacities-and-service-stop/`、`docs/archive/2026-09-25-package-history-identity-and-data-audit/`

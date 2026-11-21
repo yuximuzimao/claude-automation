@@ -6,6 +6,7 @@
 |---|---|
 | 项目整体流程、三种工具分工、活动资料核对/准备/执行与逐环节脚本 | [项目总SOP](OPERATING-SOP.md) |
 | 活动批量 owner | [activity-batch](rules/activity-batch.md) |
+| 固定清单批量转异常 | [操作说明](rules/activity-batch.md#固定清单批量转异常) · [脚本](../scripts/batch-order-exception.cjs) |
 | 装箱辅助 owner | [packing-assistance](rules/packing-assistance.md) |
 | 单箱内核与可选1～N箱技术研究 | [算法研究](2026-09-12-packing-algorithm-research.md) |
 | 装箱实验现状与阶段边界 | [CURRENT](CURRENT.md)；[完整计划](2026-09-08-packing-simulator-plan.md) |

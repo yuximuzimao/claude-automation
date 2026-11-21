@@ -4,6 +4,10 @@
 
 当前状态：`../CURRENT.md`；使用入口：`../../README.md`。长期业务约束：`../2026-07-23-package-rule-foundation.md`。
 
+## 2026-11-22 固定清单批量转异常
+
+- [实跑记录](2026-11-22-batch-order-exception/README.md)记录清单对账、真实 ERP 页面行为和脚本迁移。
+
 ## 2026-10-30 逐包复制商品组合公式
 
 - [阶段归档](2026-10-30-package-formula-copy/neat-handoff.md)：每个拆分包裹独立复制公式的最终需求、348项回归和浮窗单实例重启记录。
