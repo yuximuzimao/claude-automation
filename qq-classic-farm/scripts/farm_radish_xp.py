@@ -23,7 +23,21 @@ PROGRESS_PATH = ROOT / "data/qq-radish-progress.json"
 POST_FERTILIZER_WAIT_SECONDS = 2.2
 
 
-def radish_plan(catalog_path=ROOT / "data/seed-catalog.json"):
+class RadishActionStopped(RuntimeError):
+    def __init__(self, script, detail):
+        super().__init__(f"{script}: {detail}")
+        self.level_up_dismissals = 0
+        try:
+            reply = json.loads(detail)
+        except ValueError:
+            return
+        if isinstance(reply, dict):
+            count = reply.get("level_up_dismissals")
+            if type(count) is int and count >= 0:
+                self.level_up_dismissals = count
+
+
+def radish_plan(catalog_path=ROOT / "data/seed-catalog.json", *, rounds=1):
     catalog = json.loads(catalog_path.read_text())
     entries = [seed for seed in catalog["seeds"]
                if seed.get("observations", {}).get("qq", {}).get("quantity_latest_known", 0) > 0]
@@ -34,11 +48,17 @@ def radish_plan(catalog_path=ROOT / "data/seed-catalog.json"):
     index = next((i for i, seed in enumerate(entries) if seed["name"] == "白萝卜种子"), None)
     if index is None:
         raise ValueError("RADISH_NOT_IN_KNOWN_INVENTORY")
+    available = entries[index]["observations"]["qq"]["quantity_latest_known"]
+    if available < rounds * RADISH_BATCH:
+        raise ValueError(f"RADISH_KNOWN_INVENTORY_INSUFFICIENT: {available} < {rounds * RADISH_BATCH}")
     page, slot = index // 5 + 1, index % 5 + 1
     page_items = min(5, len(entries) - (page - 1) * 5)
     return {
         "qq": {
-            "planting": {"special": [], "ordinary": {"page": page, "slot": slot, "page_items": page_items}},
+            "planting": {"special": [], "ordinary": {
+                "page": page, "slot": slot, "page_items": page_items,
+                "seed_name": "白萝卜种子", "quantity": RADISH_BATCH,
+            }},
             "daily": {"tasks": False, "fertilizer_reward": False, "share": False},
         },
         "wechat": {
@@ -55,14 +75,31 @@ def run_script(script, *arguments):
     )
     if result.returncode:
         detail = result.stdout.strip() or result.stderr.strip() or f"exit={result.returncode}"
-        raise RuntimeError(f"{script}: {detail}")
+        raise RadishActionStopped(script, detail)
     return result.stdout.strip()
+
+
+def radish_fertilized(kind):
+    output = run_script("farm_fertilize_once.py", "--platform", "qq", "--kind", kind, "--radish", "--execute")
+    reply = json.loads(output)
+    if (not isinstance(reply, dict) or reply.get("kind") != kind
+            or reply.get("status") not in ("fertilizer_click_sent", "radish_toolbar_dismissed")):
+        raise ValueError(f"UNEXPECTED_RADISH_FERTILIZER_RESULT: {output}")
+    count = reply.get("level_up_dismissals", 0)
+    if type(count) is not int or count < 0:
+        raise ValueError(f"UNEXPECTED_RADISH_FERTILIZER_RESULT: {output}")
+    fertilized = reply["status"] == "fertilizer_click_sent"
+    if fertilized:
+        sleep(POST_FERTILIZER_WAIT_SECONDS)
+    return fertilized, count
 
 
 def load_progress(path, date):
     if not path.exists():
         return {"date": date, "completed_rounds": 0}
     value = json.loads(path.read_text())
+    if not isinstance(value, dict):
+        raise ValueError("INVALID_RADISH_PROGRESS")
     if value.get("date") != date:
         return {"date": date, "completed_rounds": 0}
     count = value.get("completed_rounds")
@@ -113,6 +150,8 @@ def main():
         return 0
 
     completed = []
+    level_up_dismissals = 0
+    natural_maturity_rounds = []
     stage = "preflight"
     number = 0
     progress = None
@@ -122,18 +161,36 @@ def main():
         rounds = min(args.rounds, DEFAULT_ROUNDS - progress["completed_rounds"])
         with tempfile.TemporaryDirectory(prefix="farm-radish-plan-") as directory:
             plan = Path(directory) / "operation-plan.json"
-            plan.write_text(json.dumps(radish_plan(), ensure_ascii=False), encoding="utf-8")
+            if rounds:
+                planting_plan = radish_plan(rounds=rounds)
+                plan.write_text(json.dumps(planting_plan, ensure_ascii=False), encoding="utf-8")
             for number in range(1, rounds + 1):
                 stage = "plant"
-                run_script("farm_plant_once.py", "--platform", "qq", "--plan", str(plan), "--execute")
+                reuse = ("--reuse-radish-position",) if number > 1 else ()
+                output = run_script("farm_plant_once.py", "--platform", "qq", "--plan", str(plan), "--execute", *reuse)
+                reply = json.loads(output)
+                selection, = reply["seed_selections"]
+                if (reply["status"] != "planting_clicks_sent_unverified"
+                        or selection["seed_name"] != "白萝卜种子" or selection["actions_sent"] is not True):
+                    raise ValueError("UNEXPECTED_RADISH_PLANTING_RESULT")
+                if number == 1 and rounds > 1:
+                    entry = planting_plan["qq"]["planting"]["ordinary"]
+                    entry.update({key: selection[key] for key in ("page", "slot", "page_items")})
+                    plan.write_text(json.dumps(planting_plan, ensure_ascii=False), encoding="utf-8")
                 stage = "ordinary_fertilizer"
-                run_script("farm_fertilize_once.py", "--platform", "qq", "--execute")
-                sleep(POST_FERTILIZER_WAIT_SECONDS)
-                stage = "organic_fertilizer"
-                run_script("farm_fertilize_once.py", "--platform", "qq", "--kind", "organic", "--execute")
-                sleep(POST_FERTILIZER_WAIT_SECONDS)
+                fertilized, dismissals = radish_fertilized("ordinary")
+                level_up_dismissals += dismissals
+                if fertilized:
+                    stage = "organic_fertilizer"
+                    fertilized, dismissals = radish_fertilized("organic")
+                    level_up_dismissals += dismissals
+                harvest_options = ()
+                if not fertilized:
+                    natural_maturity_rounds.append(number)
+                    harvest_options = ("--wait-for-radish",)
                 stage = "harvest"
-                run_script("farm_harvest_once.py", "--platform", "qq", "--ordinary-only", "--execute")
+                harvest = run_script("farm_harvest_once.py", "--platform", "qq", "--ordinary-only",
+                                     *harvest_options, "--execute")
                 stage = "save_progress"
                 # Count only a harvest that returned success. An ambiguous round
                 # stays uncounted; never infer success from a timeout or screenshot.
@@ -144,14 +201,22 @@ def main():
                 progress["updated_at"] = datetime.now(ZoneInfo("Asia/Shanghai")).isoformat()
                 save_progress(args.progress_file, progress)
                 completed.append(number)
+                stage = "read_harvest_level_up"
+                level_up_dismissals += json.loads(harvest)["level_up_dismissals"]
         print(json.dumps({**summary, "status": "radish_rounds_sent", "completed_rounds": completed,
+                          "natural_maturity_rounds": natural_maturity_rounds,
                           "rounds": len(completed), "seeds_consumed": len(completed) * RADISH_BATCH,
                           "planting_exp": len(completed) * RADISH_BATCH * 10,
-                          "daily_completed_rounds": progress["completed_rounds"]}))
+                          "daily_completed_rounds": progress["completed_rounds"],
+                          "level_up_dismissals": level_up_dismissals}))
         return 0
     except (OSError, ValueError, KeyError, TypeError, RuntimeError, subprocess.SubprocessError) as exc:
+        if isinstance(exc, RadishActionStopped):
+            level_up_dismissals += exc.level_up_dismissals
         print(json.dumps({"status": "stopped", "reason": str(exc),
                           "completed_rounds": completed, "failed_round": number, "failed_stage": stage,
+                          "natural_maturity_rounds": natural_maturity_rounds,
+                          "level_up_dismissals": level_up_dismissals,
                           "progress_file": str(args.progress_file),
                           "unconfirmed_round_counts": False}, ensure_ascii=False))
         return 2

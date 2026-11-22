@@ -12,12 +12,17 @@ from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[1]
 CONFIG = ROOT / 'data/home-recognition.json'
+CLICK_HELPER = ROOT / '_sandbox/farm_click_batch'
 
 
 class HomeRecognizer:
     def __init__(self):
         self.config = json.loads(CONFIG.read_text())
-        self.templates = [(s, np.asarray(Image.open(ROOT / s['path']).convert('RGB'))) for s in self.config['templates']]
+        self.templates = []
+        for spec in self.config['templates']:
+            with Image.open(ROOT / spec['path']) as source:
+                patch = source.crop(spec['source_rect']) if spec.get('crop_from_reference') else source
+                self.templates.append((spec, np.asarray(patch.convert('RGB'))))
 
     def classify(self, image):
         if image.size not in ((603,1111), (1206,2222)):
@@ -43,7 +48,11 @@ class HomeRecognizer:
                       and max(abs(a-b) for a,b in zip(results[s['id']]['position'],s['source_rect'][:2]))>s['alignment_tolerance']]
         missing = [s['id'] for s,_ in self.templates if s['kind']=='home' and not results[s['id']]['matched']]
         blockers = hits('overlay')
-        if blockers:
+        announcement = [s['id'] for s,_ in self.templates if s['kind']=='update_announcement']
+        if (results['title']['matched'] and announcement
+                and all(results[key]['matched'] for key in announcement)):
+            state = 'update_announcement'
+        elif blockers:
             state = 'overlay'
         elif hits('friend'):
             state = 'friend_farm'
@@ -61,7 +70,7 @@ class HomeRecognizer:
                 'blockers':blockers,'misaligned':misaligned,'features':results}
 
 
-def live_check(recognizer, helper, prepare=False):
+def live_check(recognizer, helper, prepare=False, click_helper=CLICK_HELPER):
     from farm_capture import capture_window
     from farm_geometry import WindowFrame
     def probe(mode):
@@ -73,12 +82,31 @@ def live_check(recognizer, helper, prepare=False):
     before = probe('--prepare' if prepare else '--check')
     frame = WindowFrame(before['owner'],before['title'],**before['frame'])
     layout = json.loads((ROOT/'data/ui-layout.json').read_text())
-    capture = capture_window(frame,'qq',layout)
-    after = probe('--check')
-    if before != after:
-        raise ValueError('window_changed_during_capture')
-    result = recognizer.classify(Image.fromarray(capture.rgb))
-    return {'mode':'live','ready_for_input':result['visual_ready'],**result}
+    def check_identity(reason):
+        if probe('--check') != before:
+            raise ValueError(reason)
+
+    def classify_capture():
+        capture = capture_window(frame,'qq',layout)
+        check_identity('window_changed_during_capture')
+        return recognizer.classify(Image.fromarray(capture.rgb))
+
+    result = classify_capture()
+    announcement_click_sent = False
+    if prepare and result['state'] == 'update_announcement':
+        from farm_fertilize_once import FertilizerStop, click_batch
+        x, y = recognizer.config['update_announcement_dismiss_point']
+        target = {key: before[key] for key in ('window_id', 'pid', 'owner', 'title', 'frame')}
+        check_identity('window_changed_before_announcement_click')
+        try:
+            click_batch(click_helper, '--execute', target, [{'x': x, 'y': y, 'delay_ms': 800}])
+        except (FertilizerStop, OSError, ValueError, TypeError, subprocess.SubprocessError) as exc:
+            raise ValueError(f'update_announcement_click_failed: {exc}') from exc
+        announcement_click_sent = True
+        check_identity('window_changed_after_announcement_click')
+        result = classify_capture()
+    return {'mode':'live','ready_for_input':result['visual_ready'],
+            'announcement_click_sent':announcement_click_sent,**result}
 
 
 def main():
@@ -86,15 +114,17 @@ def main():
     mode=parser.add_mutually_exclusive_group(required=True)
     mode.add_argument('--image',type=Path)
     mode.add_argument('--live',action='store_true',help='Read current window and capture once; no game input.')
-    parser.add_argument('--prepare',action='store_true',help='With --live, activate the existing farm and wait 5 seconds.')
+    parser.add_argument('--prepare',action='store_true',
+                        help='Activate the existing farm, wait 5 seconds and dismiss a recognized update announcement once.')
     parser.add_argument('--window-helper',type=Path,default=ROOT/'_sandbox/farm_home_window')
+    parser.add_argument('--click-helper',type=Path,default=CLICK_HELPER)
     args=parser.parse_args()
     if args.prepare and not args.live:
         parser.error('--prepare requires --live')
     try:
         recognizer=HomeRecognizer()
         if args.live:
-            result=live_check(recognizer,args.window_helper,args.prepare)
+            result=live_check(recognizer,args.window_helper,args.prepare,args.click_helper)
         else:
             with Image.open(args.image) as im:
                 result={'mode':'offline','ready_for_input':False,**recognizer.classify(im)}

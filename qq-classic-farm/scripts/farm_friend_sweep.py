@@ -59,6 +59,7 @@ def main():
     parser.add_argument("--click-helper", type=Path, default=ROOT / "_sandbox/farm_click_batch")
     args = parser.parse_args()
     clicks = 0
+    level_up_dismissals = 0
 
     try:
         platform = args.platform
@@ -95,16 +96,19 @@ def main():
             return 0
 
         def after_interaction():
+            nonlocal level_up_dismissals
             if platform == 'qq':
-                dismiss_level_up(lambda rect: capture_region(target['frame'], rect), click)
+                level_up_dismissals += dismiss_level_up(lambda rect: capture_region(target['frame'], rect), click)
 
         reason, interactions = sweep(click, read_action, go_home, entry, first_visit, next_points,
                                      after_interaction=after_interaction)
         status = "return_home_click_sent" if reason == "no_action" else "stopped_return_home_click_sent"
-        print(json.dumps({"status": status, "reason": reason, "interaction_clicks": interactions, "clicks_sent": clicks}))
+        print(json.dumps({"status": status, "reason": reason, "interaction_clicks": interactions,
+                          "clicks_sent": clicks, "level_up_dismissals": level_up_dismissals}))
         return 0 if reason == "no_action" else 2
     except (FertilizerStop, OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError) as exc:
-        print(json.dumps({"status": "stopped", "reason": str(exc), "clicks_sent": clicks}, ensure_ascii=False))
+        print(json.dumps({"status": "stopped", "reason": str(exc), "clicks_sent": clicks,
+                          "level_up_dismissals": level_up_dismissals}, ensure_ascii=False))
         return 2
 
 

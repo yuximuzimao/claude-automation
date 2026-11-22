@@ -1,6 +1,6 @@
 # QQ种子库存核对
 
-现役入口：`scripts/farm_inventory.py`。脚本负责受保护的仓库导航、带重叠截图、边界确认、退出与文件校验回写；**AI负责读取名称/数量、去重和明确确认读全**。不是自动OCR，不得只看脚本退出0就猜库存。
+现役入口为 `scripts/farm_inventory.py`。脚本负责仓库截图、离线读取种子顺序和校验回写。库存数量及正式入账仍按第 3 节读图核对。
 
 所有命令在`/Users/chat/claude/qq-classic-farm`运行，通过Agent终端工具执行；图片用`functions.exec → tools.view_image`逐张读取输出的绝对路径，不使用通用cua.getState作前置。当前只处理QQ；仓库读取不收获、种植、出售或购买。
 
@@ -23,11 +23,23 @@ python3.13 scripts/farm_inventory.py capture --execute
 
 只有当前确实已经在种子页的开发/人工恢复场景才用`capture --already-open --execute`；这不是绕过页面检查的开关。`--output-dir`可指定新的空目录，已有目录拒绝覆盖。没有`--execute`仅返回计划，不查询窗口。
 
+### 离线读取种子顺序
+
+```sh
+python3.13 scripts/farm_inventory.py recognize --manifest /本次绝对路径/manifest.json
+```
+
+- 输入为一批 `capture` 的完整截图清单，可以回放历史批次。命令校验截图指纹和首尾，然后自动定位格子，按彩色图标核对相邻截图的重叠行并去重，使用 `assets/ui/warehouse/seed-icons/` 的 QQ 仓库实拍模板识别名称。图标文件名与种子档案对应，裁图来源和坐标见模板目录的 `sources.json`。
+- `entries` 按仓库顺序返回种植栏的 `page`、`slot`、`page_items`，附带原截图序号和裁图范围。全部确认时返回 0 和 `warehouse_order_confirmed`。遇到低分、接近的候选或重复身份时，原格仍保留，`name=null`，附原因及前两个候选，返回 2 和 `warehouse_order_needs_review`。重叠关系无法唯一确定或底部确认不符时返回 2 和 `stopped`，不输出推测的页槽。
+- 输出只供离线核对种子顺序。正式库存的数量读取和写回按第 3、4 节执行。
+
+单独排查裁图时，用 `python3.13 scripts/farm_inventory.py locate --image <截图路径>`。接受 603×1111 截图或其 2 倍截图，输出格子中心、图标裁剪范围 `icon_rect` 和检测到的截断边缘 `clipped_edges`。滚动边缘截断的图标应从相邻视图补齐。
+
 ## 3. AI读图与观察文件
 
-1. 逐张调用图片查看工具读取manifest.views中所有图片及bottom_confirmation。顶部/底部由脚本确认，但条目名称和数量仍由AI读取；先确认种子页及各数字清楚。
+1. 逐张调用图片查看工具读取manifest.views中所有图片及bottom_confirmation。顶部/底部由脚本确认，名称与数量以本批画面为准，可以用离线顺序结果辅助核对。
 2. 按仓库从上到下、从左到右排序。相邻截图重复行只计一次；最后一屏继续滚动的重复确认不重复加数量。空格不是数量0条目。参考`seed-catalog.json`的名称/图片匹配身份，但数量必须从本次截图取得，不能把旧数量复制为新观察。
-3. 图片不能唯一识别名称、数字或重叠关系时停止，不写complete=true。新获得但已在catalog建档的种子（此前数量0）可正常记入；**真正未建档名称会被apply拒绝**，需要在明确读到名称/图标/资料后按种子建档流程补齐再重新捕获，不能套用相似种子。不把这种异常说成整链自动识别已支持。
+3. 图片不能唯一识别名称、数字或重叠关系时停止，不写 `complete=true`。已建档但此前库存为 0 的种子可正常记入。未建档或缺少 QQ 仓库模板时，人工核对当前种子页和目标格，选中该格读取下方详情并保存真机原图。格子位置可用 §2 的 `locate` 从本次截图辅助核对。确认完整名称和身份后，按[种子档案的字段口径](seed-catalog.md#字段口径)登记资料。用 `icon_rect` 裁出 QQ 仓库模板，存入 `assets/ui/warehouse/seed-icons/`，文件名与种子档案中的 `image` 文件名一致，裁图来源登记在 `sources.json`。更新档案后重新捕获并识别，使用新清单写回。
 4. 用终端Python/json或文件编辑工具在本次输出目录写`observations.json`。格式如下，entries必须填完整有库存条目，不是只列差额：
 
 ```json

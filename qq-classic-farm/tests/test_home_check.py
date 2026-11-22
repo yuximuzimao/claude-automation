@@ -13,6 +13,7 @@ ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/'scripts'))
 import farm_home_check as home
 import farm_capture
+import farm_fertilize_once
 
 
 @pytest.mark.parametrize('size',[(43,132),(603,1100),(625,1155),(2560,1440)])
@@ -26,6 +27,37 @@ def test_blank_cannot_pass_as_home():
     r=home.HomeRecognizer().classify(Image.new('RGB',(603,1111),'white'))
     assert r['state']=='loading_or_blank'
     assert r['visual_ready'] is False
+
+
+def test_scene_sign_absence_is_allowed_but_confirmed_displacement_is_blocked():
+    recognizer = home.HomeRecognizer()
+    image = Image.new('RGB', (603, 1111), 'white')
+    for spec, patch in recognizer.templates:
+        if spec['kind'] == 'home':
+            image.paste(Image.fromarray(patch), tuple(spec['source_rect'][:2]))
+    result = recognizer.classify(image)
+    assert result['state'] == 'home'
+    assert not result['features']['scene-sign']['matched']
+    spec, patch = next((s, p) for s, p in recognizer.templates if s['id'] == 'scene-sign')
+    x, y = spec['source_rect'][:2]
+    image.paste(Image.fromarray(patch), (x + 5, y))
+    result = recognizer.classify(image)
+    assert result['state'] == 'scene_misaligned'
+    assert result['misaligned'] == ['scene-sign']
+
+
+def test_update_announcement_requires_the_dismiss_hint():
+    recognizer = home.HomeRecognizer()
+    with Image.open(ROOT/'assets/ui/home/qq-update-announcement-reference.png') as reference:
+        for image in (reference, reference.resize((1206, 2222), Image.Resampling.LANCZOS)):
+            result = recognizer.classify(image)
+            assert result['state'] == 'update_announcement'
+            assert result['visual_ready'] is False
+        without_hint = reference.copy()
+        without_hint.paste((35, 30, 17), (222, 1026, 381, 1060))
+        result = recognizer.classify(without_hint)
+        assert result['state'] != 'update_announcement'
+        assert result['visual_ready'] is False
 
 
 def window(x=100):
@@ -77,3 +109,43 @@ def test_offline_never_sets_live_permission(monkeypatch,tmp_path,capsys):
     monkeypatch.setattr(home.subprocess,'run',lambda *a,**k:pytest.fail('offline must not touch native tools'))
     assert home.main()==0
     assert json.loads(capsys.readouterr().out)['ready_for_input'] is False
+
+
+@pytest.mark.parametrize(('prepare', 'next_state'), [
+    (False, None), (True, 'home'), (True, 'update_announcement'), (True, 'scene_misaligned'),
+])
+def test_update_announcement_click_is_prepare_only_and_requires_fresh_home(monkeypatch, prepare, next_state):
+    install_probe(monkeypatch, [window()] * (5 if prepare else 2))
+    capture = Mock(return_value=SimpleNamespace(rgb=np.zeros((1111,603,3),dtype=np.uint8)))
+    monkeypatch.setattr(farm_capture, 'capture_window', capture)
+    click = Mock()
+    monkeypatch.setattr(farm_fertilize_once, 'click_batch', click)
+    recognizer = Mock(config=home.HomeRecognizer().config)
+    recognizer.classify.side_effect = [
+        {'state': state, 'visual_ready': state == 'home'}
+        for state in ('update_announcement', next_state)
+    ]
+    result = home.live_check(recognizer, 'helper', prepare=prepare, click_helper='click-helper')
+    assert result['state'] == (next_state or 'update_announcement')
+    assert result['ready_for_input'] is (next_state == 'home')
+    assert result['announcement_click_sent'] is prepare
+    assert capture.call_count == (2 if prepare else 1)
+    if prepare:
+        target = {key: value for key, value in window().items() if key != 'state'}
+        click.assert_called_once_with('click-helper', '--execute', target,
+                                      [{'x': 301, 'y': 1088, 'delay_ms': 800}])
+    else:
+        click.assert_not_called()
+
+
+def test_window_change_after_announcement_recognition_prevents_click(monkeypatch):
+    install_probe(monkeypatch, [window(), window(), window(101)])
+    monkeypatch.setattr(farm_capture, 'capture_window',
+                        lambda *a: SimpleNamespace(rgb=np.zeros((1111,603,3),dtype=np.uint8)))
+    click = Mock()
+    monkeypatch.setattr(farm_fertilize_once, 'click_batch', click)
+    recognizer = Mock(config=home.HomeRecognizer().config)
+    recognizer.classify.return_value = {'state': 'update_announcement', 'visual_ready': False}
+    with pytest.raises(ValueError, match='window_changed_before_announcement_click'):
+        home.live_check(recognizer, 'helper', prepare=True)
+    click.assert_not_called()

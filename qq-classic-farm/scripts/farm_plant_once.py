@@ -6,6 +6,7 @@ import argparse
 import json
 from pathlib import Path
 import subprocess
+import tempfile
 from time import sleep
 
 import numpy as np
@@ -74,12 +75,41 @@ def seed_slot_offset(picker, slot, page_items=5):
 
 def plan_page_sizes(path, platform):
     planting = json.loads(path.read_text())[platform]["planting"]
-    entries = planting["special"] + ([planting["ordinary"]] if planting["ordinary"] else []) + planting.get("ordinary_after_exhaustion", [])
-    return [entry.get("page_items", 5) for entry in entries]
+    return [entry.get("page_items", 5) for entry in plan_seed_entries(planting)]
 
 
-def plant(click, capture, steps, lands, picker, prompt, confirm, templates, page_sizes=None):
+def plan_seed_entries(planting):
+    ordinary = [planting["ordinary"]] if planting["ordinary"] is not None else []
+    return planting["special"] + ordinary + planting.get("ordinary_after_exhaustion", [])
+
+
+def read_qq_warehouse_order(folder):
+    from farm_inventory import capture_inventory, recognize_inventory
+
+    captured = capture_inventory(folder, prepare=False)
+    return recognize_inventory(Path(captured["manifest"]))
+
+
+def resolve_qq_seed_position(order, remaining_seeds, exhausted_seed=None):
+    if order["status"] != "warehouse_order_confirmed":
+        slots = [f'{entry["page"]}:{entry["slot"]}' for entry in order["entries"] if entry["name"] is None]
+        raise ValueError(f"QQ_WAREHOUSE_ORDER_NEEDS_REVIEW: {', '.join(slots)}")
+    by_name = {entry["name"]: entry for entry in order["entries"]}
+    if exhausted_seed is not None and exhausted_seed in by_name:
+        raise ValueError(f"QQ_PREVIOUS_SEED_NOT_EXHAUSTED: {exhausted_seed}")
+    missing = list(dict.fromkeys(name for name in remaining_seeds if name not in by_name))
+    if missing:
+        raise ValueError(f"QQ_PLANNED_SEED_NOT_IN_WAREHOUSE: {', '.join(missing)}")
+    target = by_name[remaining_seeds[0]]
+    return target["page"], target["slot"], target["page_items"]
+
+
+def plant(click, capture, steps, lands, picker, prompt, confirm, templates, page_sizes=None,
+          *, resolve_position=None, on_planted=None):
     for index, (plot, page, slot, group) in enumerate(steps):
+        page_items = page_sizes[index] if page_sizes else 5
+        if resolve_position is not None:
+            page, slot, page_items = resolve_position(index)
         click(lands[plot], PICKER_DELAY_MS)
         image = capture()
         anchor = picker_anchor(image, templates["page-prefix"], picker)
@@ -102,8 +132,10 @@ def plant(click, capture, steps, lands, picker, prompt, confirm, templates, page
 
         for _ in range(page - 1):
             click(shifted(anchor, picker["next_page_offset"]), PAGE_DELAY_MS)
-        click(shifted(anchor, seed_slot_offset(picker, slot, page_sizes[index] if page_sizes else 5)), PREVIEW_DELAY_MS if group else 0)
+        click(shifted(anchor, seed_slot_offset(picker, slot, page_items)), PREVIEW_DELAY_MS if group else 0)
         if not group:
+            if on_planted is not None:
+                on_planted(index)
             sleep(ORDINARY_SETTLE_SECONDS)
             continue
 
@@ -119,6 +151,8 @@ def plant(click, capture, steps, lands, picker, prompt, confirm, templates, page
         if score < MATCH_THRESHOLD:
             raise ValueError(f"SPECIAL_CONFIRM_NOT_FOUND_AT_PLOT_{plot:02}")
         click(shifted(point, (half_w, half_h)), CONFIRM_DELAY_MS)
+        if on_planted is not None:
+            on_planted(index)
 
 
 def planting_steps(special, ordinary, policy, followups=()):
@@ -169,8 +203,13 @@ def seed_position(value, keys, name):
     return tuple(position[key] for key in keys)
 
 
-def read_plan(path, platform, policy):
-    plan = plan_object(json.loads(path.read_text(encoding="utf-8")), ("qq", "wechat"), "plan")
+def read_plan(path, platform, policy, *, require_seed_names=False):
+    plan = json.loads(path.read_text(encoding="utf-8"))
+    return parse_plan(plan, platform, policy, require_seed_names=require_seed_names)
+
+
+def parse_plan(plan, platform, policy, *, require_seed_names=False):
+    plan = plan_object(plan, ("qq", "wechat"), "plan")
     selected = plan_object(plan[platform], ("planting", "daily"), platform)
     planting = selected["planting"]
     keys = ("special", "ordinary", "ordinary_after_exhaustion") if isinstance(planting, dict) and "ordinary_after_exhaustion" in planting else ("special", "ordinary")
@@ -199,6 +238,12 @@ def read_plan(path, platform, policy):
         capacity = 24 - sum(len(group) for _, _, _, group in steps if group)
         if any(type(q) is not int or q <= 0 for q in quantities) or sum(quantities) != capacity:
             raise ValueError("EXHAUSTION_QUANTITIES_MUST_FILL_REMAINING_FIELD")
+    if require_seed_names and platform == "qq":
+        names = [entry.get("seed_name") for entry in plan_seed_entries(planting)]
+        if any(not isinstance(name, str) or not name.strip() for name in names):
+            raise ValueError("QQ_PLANNED_SEED_NAME_REQUIRED")
+        if followups and len(set(names[len(special):])) != 1 + len(followups):
+            raise ValueError("QQ_EXHAUSTION_FOLLOWUP_REPEATS_SEED")
     return steps, daily
 
 
@@ -211,13 +256,25 @@ def main():
     mode.add_argument("--execute", action="store_true", help="Post clicks. Default is a no-click preflight.")
     parser.add_argument("--registry", type=Path, default=ROOT / "_sandbox/farm_window_registry")
     parser.add_argument("--click-helper", type=Path, default=ROOT / "_sandbox/farm_click_batch")
+    parser.add_argument("--reuse-radish-position", action="store_true",
+                        help="Use the position verified earlier in this white-radish loop.")
     args = parser.parse_args()
 
+    seed_selections = []
     try:
         platform = args.platform
         layout = json.loads((ROOT / "data/ui-layout.json").read_text())
-        steps, daily = read_plan(args.plan, platform, layout["plot_policy"])
-        page_sizes = plan_page_sizes(args.plan, platform)
+        plan = json.loads(args.plan.read_text(encoding="utf-8"))
+        steps, daily = parse_plan(plan, platform, layout["plot_policy"],
+                                  require_seed_names=args.execute or args.check_plan)
+        entries = plan_seed_entries(plan[platform]["planting"])
+        if args.reuse_radish_position and (
+            not args.execute or platform != "qq" or len(entries) != 1
+            or entries[0]["seed_name"] != "白萝卜种子" or entries[0].get("quantity") != 24
+            or len(steps) != 1 or steps[0][3]
+        ):
+            raise ValueError("REUSE_REQUIRES_FULL_FIELD_QQ_WHITE_RADISH")
+        page_sizes = [entry.get("page_items", 5) for entry in entries]
         result = {
             "platform": platform,
             "steps": [step[:3] for step in steps],
@@ -268,7 +325,40 @@ def main():
             return gray
 
         if args.execute:
-            plant(click, capture, steps, lands, picker, prompt, confirm, templates, page_sizes)
+            if platform == "qq":
+                if not args.reuse_radish_position:
+                    evidence = ROOT.parent / "_sandbox"
+                    evidence.mkdir(parents=True, exist_ok=True)
+                    directory = Path(tempfile.mkdtemp(prefix="qq-planting-warehouse-", dir=evidence))
+                names = [entry["seed_name"] for entry in entries]
+
+                def resolve_position(index):
+                    if args.reuse_radish_position:
+                        page, slot, page_items = (entries[index][key] for key in ("page", "slot", "page_items"))
+                        seed_selections.append({"seed_name": names[index], "plot": steps[index][0],
+                                                "page": page, "slot": slot, "page_items": page_items,
+                                                "actions_sent": False})
+                        return page, slot, page_items
+                    folder = directory / f"stage-{index + 1:02}"
+                    record = {"seed_name": names[index], "plot": steps[index][0],
+                              "warehouse_manifest": str(folder / "manifest.json"), "actions_sent": False}
+                    seed_selections.append(record)
+                    order = read_qq_warehouse_order(folder)
+                    exhausted = names[index - 1] if index and not steps[index - 1][3] else None
+                    page, slot, page_items = resolve_qq_seed_position(order, names[index:], exhausted)
+                    record.update(page=page, slot=slot, page_items=page_items)
+                    return page, slot, page_items
+
+                def on_planted(index):
+                    seed_selections[index]["actions_sent"] = True
+
+                plant(click, capture, steps, lands, picker, prompt, confirm, templates, page_sizes,
+                      resolve_position=resolve_position, on_planted=on_planted)
+                result["seed_selections"] = seed_selections
+                result["steps"] = [[entry["plot"], entry["page"], entry["slot"]]
+                                   for entry in seed_selections]
+            else:
+                plant(click, capture, steps, lands, picker, prompt, confirm, templates, page_sizes)
             status = "planting_clicks_sent_unverified"
         else:
             click_batch(args.click_helper, "--preflight", target,
@@ -277,7 +367,10 @@ def main():
         print(json.dumps({"status": status, **result}))
         return 0
     except (FertilizerStop, OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError) as exc:
-        print(json.dumps({"status": "stopped", "reason": str(exc)}, ensure_ascii=False))
+        result = {"status": "stopped", "reason": str(exc)}
+        if seed_selections:
+            result["seed_selections"] = seed_selections
+        print(json.dumps(result, ensure_ascii=False))
         return 2
 
 

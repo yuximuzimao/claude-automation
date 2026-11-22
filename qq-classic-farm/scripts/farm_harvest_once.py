@@ -21,6 +21,12 @@ ROOT = Path(__file__).resolve().parents[1]
 HARVEST_SETTLE_SECONDS = 2.8
 LEVEL_UP_WAIT_SECONDS = 5
 LEVEL_UP_POLL_SECONDS = 0.5
+RADISH_POLL_SECONDS = 2
+RADISH_WAIT_SECONDS = 60
+
+
+class HarvestButtonNotFound(ValueError):
+    pass
 
 
 def special_points(plots, recognition):
@@ -71,9 +77,21 @@ def hand_point(capture, frame, rect, spec, scales):
     local_frame = WindowFrame(frame.owner, frame.title, frame.x + x0, frame.y + y0, x1 - x0, y1 - y0)
     hand = match_anchor(FarmCapture(local_frame, capture(rect)), {**spec, "roi_normalized": [0, 0, 1, 1]}, scales)
     if not hand["matched"]:
-        raise ValueError("HARVEST_BUTTON_NOT_FOUND")
+        raise HarvestButtonNotFound("HARVEST_BUTTON_NOT_FOUND")
     x, y = hand["local_center"]
     return (x + x0, y + y0), hand["score"]
+
+
+def wait_for_radish_hand(locate_hand, check_window):
+    deadline = monotonic() + RADISH_WAIT_SECONDS
+    while monotonic() < deadline:
+        sleep(RADISH_POLL_SECONDS)
+        check_window()
+        try:
+            return locate_hand()
+        except HarvestButtonNotFound:
+            pass
+    raise ValueError("RADISH_NATURAL_HARVEST_TIMEOUT")
 
 
 def wait_for_level_up(check):
@@ -91,6 +109,8 @@ def main() -> int:
     parser.add_argument("--platform", choices=("qq", "wechat"), required=True)
     parser.add_argument("--planted-plan", type=Path, help="Plan verified as planted on this field, for four-plot harvest.")
     parser.add_argument("--ordinary-only", action="store_true", help="Explicitly confirm no four-plot crops (e.g. radish cycle).")
+    parser.add_argument("--wait-for-radish", action="store_true",
+                        help="QQ radish only: wait for harvest after the fertilizer toolbar was dismissed.")
     parser.add_argument("--mature-confirmed", action="store_true", help="Natural maturity reached, or last-stage fertilizer completed successfully.")
     parser.add_argument("--check-plan", action="store_true", help="Offline planted-record validation; no window or input.")
     parser.add_argument("--execute", action="store_true", help="Post clicks. Default is a no-click preflight.")
@@ -114,6 +134,8 @@ def main() -> int:
             raise ValueError("CHECK_PLAN_CANNOT_EXECUTE")
         if bool(args.planted_plan) == args.ordinary_only:
             raise ValueError("CHOOSE_PLANTED_RECORD_OR_EXPLICIT_ORDINARY_ONLY")
+        if args.wait_for_radish and not (platform == "qq" and args.ordinary_only and args.execute):
+            raise ValueError("RADISH_WAIT_REQUIRES_QQ_ORDINARY_EXECUTE")
         plots, stars = (validate_planted_plan(args.planted_plan, platform, layout, anchors, full_field=args.check_plan)
                         if args.planted_plan else ([], []))
         if args.check_plan:
@@ -138,7 +160,14 @@ def main() -> int:
             return dismiss_level_up(capture, lambda point, delay: click_batch(
                 args.click_helper, '--execute', target, [action(point, delay)]))
 
-        hand, score = locate_hand()
+        if args.wait_for_radish:
+            point = anchors["fixed_points"]["scenes"]["fertilizer-switch"]["recognition"]["qq"]["radish_three_button"]["dismiss_point"]
+            hand, score = wait_for_radish_hand(
+                locate_hand,
+                lambda: click_batch(args.click_helper, "--preflight", target, [action(point)]),
+            )
+        else:
+            hand, score = locate_hand()
         result = {"status": "preflight_ok_no_click", "button_score": round(score, 3), "special_plots": plots}
         if args.execute:
             for star in stars:

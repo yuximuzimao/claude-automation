@@ -134,6 +134,10 @@ let candidates = visibleWindows().filter { $0.owner == "QQ" && $0.pid == pid && 
     && abs($0.width - baseline[0]) <= 40 && abs($0.height - baseline[1]) <= 40 }
 if candidates.count > 1 { stop("QQ_MAIN_WINDOW_NOT_UNIQUE") }
 guard let target = candidates.first else { stop("QQ_MAIN_WINDOW_NOT_AT_BASELINE") }
+// Raise the selected QQ main window before targeting the farm entry.
+// This is the blank title-bar area indicated by the user; click() keeps the
+// same identity, foreground, and occlusion checks for this focus click.
+click(target, CGPoint(x: target.x + target.width / 2, y: target.y + 16))
 click(target, CGPoint(x: target.x + center[0], y: target.y + center[1]))
 // farm_window.py owns the read-only wait for the standard farm window.
 print("已点击QQ农场入口，交窗口登记检查")

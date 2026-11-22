@@ -23,6 +23,10 @@ class FertilizerStop(RuntimeError):
     pass
 
 
+class RadishThreeButtonToolbar(Exception):
+    """Both fertilizer buckets are visible in their shifted positions."""
+
+
 def require_wechat_live():
     try:
         status = (ROOT / "data/wechat-live-status.txt").read_text(encoding="utf-8").strip()
@@ -63,10 +67,11 @@ def fertilize_once(click, locate, land, after_work=lambda: None):
     return work is not None
 
 
-def fertilizer_locator(capture, platform, spec, kind="ordinary"):
+def fertilizer_locator(capture, platform, spec, kind="ordinary", *, radish=False):
+    shifted = spec["radish_three_button"] if radish else None
     templates = {name: load_gray(UI / "fertilizer" / f"{platform}-{name}.png")
                  for name in ("ordinary", "checkbox-off", "enable-prompt")}
-    if kind == "organic":
+    if kind == "organic" or shifted:
         templates["organic"] = load_gray(UI / "fertilizer" / f"{platform}-organic.png")
     templates["tick"] = load_gray(UI / f"{platform}-fertilizer-onekey-tick.png")
     if platform == "qq":
@@ -78,8 +83,11 @@ def fertilizer_locator(capture, platform, spec, kind="ordinary"):
     prompt_rect = spec["prompt_rect"]
     bucket_rect = spec["organic_bucket_rect"] if kind == "organic" else spec["bucket_rect"]
     checkbox_rect = spec["checkbox_rect"]
-    panel_rect = (min(bucket_rect[0], checkbox_rect[0]), min(bucket_rect[1], checkbox_rect[1]),
-                  max(bucket_rect[2], checkbox_rect[2]), max(bucket_rect[3], checkbox_rect[3]))
+    rects = [bucket_rect, checkbox_rect]
+    if shifted:
+        rects.extend([shifted["ordinary_rect"], shifted["organic_rect"]])
+    panel_rect = (min(r[0] for r in rects), min(r[1] for r in rects),
+                  max(r[2] for r in rects), max(r[3] for r in rects))
 
     def panel_match(image, rect, name, threshold):
         x0, y0, x1, y1 = rect
@@ -96,6 +104,10 @@ def fertilizer_locator(capture, platform, spec, kind="ordinary"):
         image = capture(panel_rect)
         fertilizer = panel_match(image, bucket_rect, kind, 0.90)
         if fertilizer is None:
+            if (shifted
+                    and panel_match(image, shifted["ordinary_rect"], "ordinary", 0.90) is not None
+                    and panel_match(image, shifted["organic_rect"], "organic", 0.90) is not None):
+                raise RadishThreeButtonToolbar
             raise FertilizerStop(f"{kind.upper()}_FERTILIZER_NOT_FOUND")
         tick = panel_match(image, checkbox_rect, "tick", 0.92)
         unchecked = panel_match(image, checkbox_rect, "checkbox-off", 0.90)
@@ -170,13 +182,17 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--platform", choices=("qq", "wechat"), required=True)
     parser.add_argument("--kind", choices=("ordinary", "organic"), default="ordinary")
+    parser.add_argument("--radish", action="store_true", help="QQ radish only: dismiss a recognized three-button toolbar.")
     parser.add_argument("--execute", action="store_true", help="Post clicks. Default is a no-click preflight.")
     parser.add_argument("--registry", type=Path, default=ROOT / "_sandbox/farm_window_registry")
     parser.add_argument("--click-helper", type=Path, default=ROOT / "_sandbox/farm_click_batch")
     args = parser.parse_args()
+    level_up_dismissals = 0
 
     try:
         platform = args.platform
+        if args.radish and (platform != "qq" or not args.execute):
+            raise FertilizerStop("RADISH_FERTILIZER_REQUIRES_QQ_EXECUTE")
         if args.kind == "organic" and platform != "qq":
             raise FertilizerStop("ORGANIC_TEMPLATE_NOT_VERIFIED_FOR_PLATFORM")
         layout = json.loads((ROOT / "data/ui-layout.json").read_text())
@@ -209,13 +225,24 @@ def main():
             ])
 
         if args.execute:
-            locate = fertilizer_locator(lambda rect: capture_region(canvas, rect), platform, scene["recognition"][platform], args.kind)
-            def after_work():
-                if platform == "qq":
-                    dismiss_level_up(lambda rect: capture_region(canvas, rect), click)
+            spec = scene["recognition"][platform]
+            locate = fertilizer_locator(lambda rect: capture_region(canvas, rect), platform, spec, args.kind,
+                                        radish=args.radish)
 
-            worked = fertilize_once(click, locate, land, after_work)
-            result = {"status": "fertilizer_click_sent", "onekey_work_clicked": worked, "kind": args.kind}
+            def after_work():
+                nonlocal level_up_dismissals
+                if platform == "qq":
+                    level_up_dismissals += int(dismiss_level_up(lambda rect: capture_region(canvas, rect), click))
+
+            try:
+                worked = fertilize_once(click, locate, land, after_work)
+            except RadishThreeButtonToolbar:
+                click(spec["radish_three_button"]["dismiss_point"], 0)
+                result = {"status": "radish_toolbar_dismissed", "kind": args.kind}
+            else:
+                result = {"status": "fertilizer_click_sent", "onekey_work_clicked": worked, "kind": args.kind}
+            if platform == "qq":
+                result["level_up_dismissals"] = level_up_dismissals
         else:
             click_batch(args.click_helper, "--preflight", target, [
                 {"x": x, "y": y, "delay_ms": 0} for x, y in (land, checkbox, fertilizer)
@@ -224,7 +251,10 @@ def main():
         print(json.dumps(result))
         return 0
     except (FertilizerStop, OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError) as exc:
-        print(json.dumps({"status": "stopped", "reason": str(exc)}, ensure_ascii=False))
+        result = {"status": "stopped", "reason": str(exc)}
+        if args.execute and args.platform == "qq":
+            result["level_up_dismissals"] = level_up_dismissals
+        print(json.dumps(result, ensure_ascii=False))
         return 2
 
 

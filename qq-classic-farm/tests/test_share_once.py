@@ -2,6 +2,7 @@
 import json
 from pathlib import Path
 import sys
+from types import SimpleNamespace
 
 import pytest
 
@@ -86,23 +87,26 @@ def test_restore_rebinds_geometry_but_rejects_different_farm(monkeypatch):
     calls=[]
     def prepare(*a, **k):
         calls.append(a)
-        from types import SimpleNamespace
-        return SimpleNamespace(stdout=json.dumps({'state':'window_ready', **original}))
+        return SimpleNamespace(returncode=0, stdout=json.dumps({'state':'window_ready', **original}), stderr='')
     monkeypatch.setattr(share.subprocess,'run',prepare)
     monkeypatch.setattr(share,'farm_target',lambda *a:(None,moved))
-    assert share.restore_farm(original,'registry',{})==moved
+    assert share.restore_farm(original,'registry',{},{})==moved
     assert calls[0][0][-1]=='--prepare'
     monkeypatch.setattr(share,'farm_target',lambda *a:(None,{**moved,'pid':999}))
     with pytest.raises(ValueError,match='IDENTITY_CHANGED'):
-        share.restore_farm(original,'registry',{})
+        share.restore_farm(original,'registry',{},{})
 
 
-def test_claim_only_never_sends(monkeypatch, capsys):
-    monkeypatch.setattr(sys, 'argv', ['share', '--claim-only'])
+@pytest.mark.parametrize(('flag', 'expected'), [
+    ('--claim-only', ['open_share', 'claim', 'dismiss_reward', 'close_share']),
+    ('--claim-open-panel', ['claim', 'dismiss_reward', 'close_share']),
+])
+def test_claim_recovery_never_sends(monkeypatch, capsys, flag, expected):
+    monkeypatch.setattr(sys, 'argv', ['share', flag])
     monkeypatch.setattr(share.subprocess, 'run', lambda *a, **k: pytest.fail('no window access'))
     assert share.main() == 0
     steps = json.loads(capsys.readouterr().out)['steps']
-    assert [s[0] for s in steps] == ['open_share', 'claim', 'dismiss_reward', 'close_share']
+    assert [s[0] for s in steps] == expected
 
 
 def test_missing_claim_button_rejected_before_click(monkeypatch):
@@ -113,9 +117,20 @@ def test_missing_claim_button_rejected_before_click(monkeypatch):
 
 
 def test_restore_rejects_wrong_identity_before_geometry_read(monkeypatch):
-    from types import SimpleNamespace
-    monkeypatch.setattr(share.subprocess, 'run', lambda *a, **k: SimpleNamespace(stdout=json.dumps(
-        {'state':'window_ready','pid':999,'window_id':1,'owner':'QQ小程序','title':'QQ经典农场'})))
+    monkeypatch.setattr(share.subprocess, 'run', lambda *a, **k: SimpleNamespace(returncode=0, stderr='',
+        stdout=json.dumps({'state':'window_ready','pid':999,'window_id':1,'owner':'QQ小程序','title':'QQ经典农场'})))
     monkeypatch.setattr(share, 'farm_target', lambda *a: pytest.fail('wrong farm must stop'))
     with pytest.raises(ValueError, match='IDENTITY_CHANGED'):
-        share.restore_farm({'pid':123,'window_id':1,'owner':'QQ小程序','title':'QQ经典农场'}, 'registry', {})
+        share.restore_farm({'pid':123,'window_id':1,'owner':'QQ小程序','title':'QQ经典农场'}, 'registry', {}, {})
+
+
+def test_restore_keeps_failed_probe_and_overlap_details(monkeypatch):
+    payload = {'state': 'window_occluded', 'overlapping_window': {'owner': 'QQ小程序', 'layer': 103},
+               'overlap_frame': {'x': 1107, 'y': 1199, 'width': 57, 'height': 18}}
+    monkeypatch.setattr(share.subprocess, 'run', lambda *a, **k: SimpleNamespace(
+        returncode=2, stdout=json.dumps(payload), stderr=''))
+    monkeypatch.setattr(share, 'farm_target', lambda *a: pytest.fail('failed window check must stop'))
+    progress = {}
+    with pytest.raises(ValueError, match='FARM_WINDOW_NOT_READY_AFTER_SHARE: window_occluded'):
+        share.restore_farm({}, 'registry', {}, progress)
+    assert progress['return_window_probe'] == {'mode': 'prepare', 'exit_code': 2, 'result': payload}

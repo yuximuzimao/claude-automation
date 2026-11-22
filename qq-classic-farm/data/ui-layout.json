@@ -224,14 +224,14 @@
           [
             1,
             2
+          ],
+          [
+            1,
+            3
           ]
         ],
         "gold_cells": [
           [
-            1,
-            3
-          ],
-          [
             2,
             0
           ],
@@ -296,18 +296,18 @@
             3
           ]
         ],
-        "verified_from": "2026-11-09 user confirmation: plot upgrades are sequential; plot 07 is [u=1,v=2] using confirmed numbering formula 4*u+v+1.",
+        "verified_from": "2026-11-09 user confirmation: plot upgrades are sequential; plot 07 is [u=1,v=2] using confirmed numbering formula 4*u+v+1. 2026-11-22: user confirmed plot 08 [u=1,v=3] was already upgraded to purple.",
         "last_confirmed_upgrade": {
-          "reported_at": "2026-11-09",
+          "reported_at": "2026-11-22",
           "change": "One QQ gold plot was upgraded to purple crystal.",
-          "plot_number": 7,
+          "plot_number": 8,
           "cell": [
             1,
-            2
+            3
           ],
           "map_update_status": "confirmed_and_mapped",
           "numbering_formula": "plot = 4*u + v + 1",
-          "note": "User confirmed plot upgrades are sequential; plot 07 is [u=1,v=2]."
+          "note": "User confirmed plot 08 was already purple."
         }
       },
       "planting": {
@@ -755,7 +755,7 @@
           "05": "purple",
           "06": "purple",
           "07": "gold",
-          "08": "gold",
+          "08": "purple",
           "09": "gold",
           "10": "gold",
           "11": "gold",

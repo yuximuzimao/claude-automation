@@ -1,11 +1,14 @@
 #!/usr/bin/env python3
-"""Guarded QQ inventory capture; Agent reads images, then applies explicit observations."""
+"""Guarded QQ inventory capture, offline seed recognition and explicit observation writeback."""
 from __future__ import annotations
 import argparse, copy, fcntl, hashlib, json, re, subprocess, tempfile
+from collections import Counter
 from datetime import datetime
+from io import BytesIO
 from pathlib import Path
 from time import sleep
 from zoneinfo import ZoneInfo
+import cv2
 import numpy as np
 from PIL import Image
 from farm_capture import capture_window
@@ -15,6 +18,14 @@ from farm_home_check import HomeRecognizer, live_check
 ROOT=Path(__file__).resolve().parents[1]
 GRID=(24,294,580,738)
 REGIONS={'qq-title.png':(230,100,375,155),'qq-seed-tab.png':(310,175,430,226)}
+WAREHOUSE_SIZE = (603, 1111)
+SEED_COLUMNS = (85, 193, 301, 409, 517)
+CARD_FILL = (254, 244, 220)
+ICON_HALF_SIZE = (28, 24)
+SEED_MATCH_MIN = 0.92
+SEED_MATCH_MARGIN = 0.10
+OVERLAP_MATCH_MIN = 0.93
+MAX_COLOR_ERROR = 16
 
 def digest(path):return hashlib.sha256(path.read_bytes()).hexdigest()
 def now():return datetime.now(ZoneInfo('Asia/Shanghai')).isoformat()
@@ -31,6 +42,189 @@ def same_grid(a,b):
     delta=np.abs(np.asarray(a.crop(GRID),dtype=np.int16)-np.asarray(b.crop(GRID),dtype=np.int16))
     return float(delta.mean())<2 and float((delta.max(axis=2)>18).mean())<.02
 
+def confirm_seed_page(image):
+    for name, rect in REGIONS.items():
+        expected = np.asarray(Image.open(ROOT / 'assets/ui/warehouse' / name).convert('RGB'), dtype=np.int16)
+        actual = np.asarray(image.crop(rect), dtype=np.int16)
+        if actual.shape != expected.shape or np.abs(actual - expected).mean() > 8:
+            raise ValueError('WAREHOUSE_SEED_PAGE_NOT_CONFIRMED: ' + name)
+
+
+def locate_seed_cells(image):
+    """Find full icon crops in one warehouse screenshot, in logical pixels."""
+    if image.size not in (WAREHOUSE_SIZE, (1206, 2222)):
+        raise ValueError('INVALID_WAREHOUSE_IMAGE_SIZE')
+    image = image.convert('RGB').resize(WAREHOUSE_SIZE, Image.Resampling.LANCZOS)
+    confirm_seed_page(image)
+    rgb = np.asarray(image, dtype=np.int16)
+    top, bottom = GRID[1], GRID[3]
+    half_width, half_height = ICON_HALF_SIZE
+    cells = []
+    clipped = set()
+    for column, x in enumerate(SEED_COLUMNS, start=1):
+        # Blank inner left strip of each card. It avoids the icon, inventory count
+        # and selection border. Empty spaces have the darker grid background.
+        strip = rgb[top:bottom, x-42:x-37]
+        fill = np.max(np.abs(strip - CARD_FILL), axis=2) <= 4
+        edges = np.flatnonzero(np.diff(np.r_[False, fill.sum(axis=1) >= 3, False])) + top
+        for start, end in zip(edges[::2], edges[1::2]):
+            height = end - start
+            if height < 25:
+                continue
+            # At the lower viewport edge, use the visible top of the fill.
+            if end >= bottom - 3 and start > top + 1:
+                y = int(start + 46)
+            elif height >= 70 or start <= top + 1:
+                # The bottom edge remains stable when a grade badge interrupts
+                # the top of the strip.
+                y = int(end - 44)
+            else:
+                continue
+            if y - half_height < top or y + half_height > bottom:
+                clipped.add('top' if y - half_height < top else 'bottom')
+                continue
+            cells.append((y, column, x))
+
+    rows = []
+    for y, column, x in sorted(cells):
+        if not rows or y - rows[-1][0] > 2:
+            rows.append((y, []))
+        rows[-1][1].append({
+            'column': column, 'center': [x, y],
+            'icon_rect': [x-half_width, y-half_height, x+half_width, y+half_height],
+        })
+    if not rows:
+        raise ValueError('WAREHOUSE_SEED_CELLS_NOT_FOUND')
+    for index, (y, row) in enumerate(rows):
+        row.sort(key=lambda cell: cell['column'])
+        expected_columns = list(range(1, len(row) + 1))
+        if ([cell['column'] for cell in row] != expected_columns
+                or (index < len(rows) - 1 and len(row) != len(SEED_COLUMNS))
+                or (index and not 109 <= y - rows[index-1][0] <= 115)):
+            raise ValueError('WAREHOUSE_SEED_GRID_INCONSISTENT')
+    return {'size': list(WAREHOUSE_SIZE), 'rows': [row for _, row in rows],
+            'clipped_edges': sorted(clipped)}
+
+
+def icon_match(image, reference):
+    # Match the colored center while allowing a few pixels of capture/scroll drift.
+    template = reference[5:-5, 5:-5]
+    _, score, _, (x, y) = cv2.minMaxLoc(cv2.matchTemplate(image, template, cv2.TM_CCOEFF_NORMED))
+    h, w = template.shape[:2]
+    color_error = np.abs(image[y:y+h, x:x+w].astype(np.int16) - template).mean()
+    return score, float(color_error)
+
+
+def load_warehouse_icons():
+    catalog = json.loads((ROOT / 'data/seed-catalog.json').read_text())
+    names = {Path(seed['image']).name: seed['name'] for seed in catalog['seeds'] if seed.get('image')}
+    icons = {}
+    for path in sorted((ROOT / 'assets/ui/warehouse/seed-icons').glob('*.png')):
+        with Image.open(path) as image:
+            if image.size != tuple(2 * half for half in ICON_HALF_SIZE):
+                raise ValueError(f'INVALID_WAREHOUSE_ICON_SIZE: {path.name}')
+            icons[names[path.name]] = np.asarray(image.convert('RGB'))
+    if len(icons) < 2:
+        raise ValueError('WAREHOUSE_ICON_TEMPLATES_MISSING')
+    return icons
+
+
+def identify_seed(image, icons):
+    ranked = sorted(((icon_match(image, icon), name) for name, icon in icons.items()),
+                    key=lambda row: row[0][0], reverse=True)
+    (score, error), name = ranked[0]
+    margin = score - ranked[1][0][0]
+    reason = None
+    if score < SEED_MATCH_MIN or error > MAX_COLOR_ERROR:
+        reason = 'weak_match'
+    elif margin < SEED_MATCH_MARGIN:
+        reason = 'close_candidates'
+    return {
+        'name': name if reason is None else None,
+        'reason': reason,
+        'margin': round(margin, 4),
+        'candidates': [{'name': candidate, 'score': round(s, 4), 'color_error': round(e, 2)}
+                       for (s, e), candidate in ranked[:2]],
+    }
+
+
+def read_capture_view(directory, record):
+    path = directory / record['path']
+    data = path.read_bytes()
+    if hashlib.sha256(data).hexdigest() != record['sha256']:
+        raise ValueError(f'CAPTURE_IMAGE_CHANGED: {path}')
+    with Image.open(BytesIO(data)) as image:
+        layout = locate_seed_cells(image)
+        normalized = image.convert('RGB').resize(WAREHOUSE_SIZE, Image.Resampling.LANCZOS)
+    rows = [[(cell['icon_rect'], np.asarray(normalized.crop(cell['icon_rect'])))
+             for cell in row] for row in layout['rows']]
+    return rows, layout['clipped_edges']
+
+
+def same_icon_row(previous, current):
+    if len(previous) != len(current):
+        return False
+    for (_, reference), (_, observed) in zip(previous, current):
+        score, error = icon_match(observed, reference)
+        if score < OVERLAP_MATCH_MIN or error > MAX_COLOR_ERROR:
+            return False
+    return True
+
+
+def recognize_inventory(manifest_path):
+    manifest = json.loads(manifest_path.read_text())
+    if (manifest.get('platform') != 'qq'
+            or not all(manifest.get(k) is True for k in ('top_confirmed', 'bottom_confirmed', 'warehouse_closed'))):
+        raise ValueError('INCOMPLETE_CAPTURE_MANIFEST')
+    views = manifest['views']
+    if not views or [v['index'] for v in views] != list(range(len(views))):
+        raise ValueError('INVALID_CAPTURE_VIEW_ORDER')
+
+    stitched = []
+    overlaps = []
+    previous = []
+    for index, view in enumerate(views):
+        rows, clipped = read_capture_view(manifest_path.parent, view)
+        if index == 0 and 'top' in clipped:
+            raise ValueError('CAPTURE_TOP_ROW_CLIPPED')
+        if index == len(views) - 1 and 'bottom' in clipped:
+            raise ValueError('CAPTURE_BOTTOM_ROW_CLIPPED')
+        overlap = 0
+        if index:
+            # Compare image rows before naming icons so an unknown seed can still align.
+            matches = [n for n in range(1, min(len(previous), len(rows)) + 1)
+                       if all(same_icon_row(a, b) for a, b in zip(previous[-n:], rows[:n]))]
+            if len(matches) != 1:
+                raise ValueError(f'CAPTURE_ROW_OVERLAP_NOT_UNIQUE: views {index-1}, {index}; candidates={matches}')
+            overlap = matches[0]
+            overlaps.append(overlap)
+        stitched.extend((index, row) for row in rows[overlap:])
+        previous = rows
+
+    bottom, clipped = read_capture_view(manifest_path.parent, manifest['bottom_confirmation'])
+    if ('bottom' in clipped or len(previous) != len(bottom)
+            or not all(same_icon_row(a, b) for a, b in zip(previous, bottom))):
+        raise ValueError('CAPTURE_BOTTOM_CONFIRMATION_MISMATCH')
+    if any(len(row) != len(SEED_COLUMNS) for _, row in stitched[:-1]):
+        raise ValueError('CAPTURE_PARTIAL_ROW_BEFORE_LAST_PAGE')
+
+    icons = load_warehouse_icons()
+    entries = [
+        {'page': page, 'slot': slot, 'page_items': len(row), 'view_index': view_index,
+         'icon_rect': rect, **identify_seed(icon, icons)}
+        for page, (view_index, row) in enumerate(stitched, start=1)
+        for slot, (rect, icon) in enumerate(row, start=1)
+    ]
+    counts = Counter(entry['name'] for entry in entries if entry['name'] is not None)
+    for entry in entries:
+        if counts[entry['name']] > 1:
+            entry.update(name=None, reason='duplicate_identity')
+    unresolved = sum(entry['name'] is None for entry in entries)
+    return {'status': 'warehouse_order_needs_review' if unresolved else 'warehouse_order_confirmed',
+            'manifest': str(manifest_path.resolve()), 'overlap_rows': overlaps,
+            'unresolved_count': unresolved, 'entries': entries}
+
+
 def checked_image(layout):
     def probe():
         p=subprocess.run([str(ROOT/'_sandbox/farm_home_window'),'--check'],capture_output=True,text=True,timeout=10,check=True)
@@ -38,12 +232,8 @@ def checked_image(layout):
     before=probe();frame,target=farm_target(ROOT/'_sandbox/farm_window_registry','qq',layout)
     shot=capture_window(frame,'qq',layout)
     if probe()!=before:raise ValueError('WINDOW_CHANGED_DURING_CAPTURE')
-    image=Image.fromarray(shot.rgb).resize((603,1111))
-    for name,rect in REGIONS.items():
-        expected=np.asarray(Image.open(ROOT/'assets/ui/warehouse'/name).convert('RGB'),dtype=np.int16)
-        actual=np.asarray(image.crop(rect),dtype=np.int16)
-        if actual.shape!=expected.shape or np.abs(actual-expected).mean()>8:
-            raise ValueError('WAREHOUSE_SEED_PAGE_NOT_CONFIRMED: '+name)
+    image=Image.fromarray(shot.rgb).resize(WAREHOUSE_SIZE)
+    confirm_seed_page(image)
     return image,target
 
 def click_point(target,point):
@@ -57,13 +247,13 @@ def scroll(target,direction):
         raise ValueError('WAREHOUSE_SCROLL_FAILED: '+(p.stdout or p.stderr))
     sleep(.8)
 
-def capture_inventory(folder,already_open=False):
+def capture_inventory(folder,already_open=False,*,prepare=True):
     folder.mkdir(parents=True,exist_ok=False)
     layout=json.loads((ROOT/'data/ui-layout.json').read_text())
     fixed=json.loads((ROOT/'data/ui-anchors.json').read_text())['fixed_points']
     before_hash=digest(ROOT/'data/seed-catalog.json')
     if not already_open:
-        if not live_check(HomeRecognizer(),ROOT/'_sandbox/farm_home_window',prepare=True)['ready_for_input']:
+        if not live_check(HomeRecognizer(),ROOT/'_sandbox/farm_home_window',prepare=prepare)['ready_for_input']:
             raise ValueError('HOME_NOT_READY')
         _,target=farm_target(ROOT/'_sandbox/farm_window_registry','qq',layout)
         click_point(target,find_point(fixed['home']['points'],'qq','warehouse'))
@@ -177,7 +367,8 @@ def _apply_inventory(manifest_path,observations_path,after_reopen=False):
 
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('action',choices=('capture','apply'))
+    parser.add_argument('action',choices=('capture','apply','locate','recognize'))
+    parser.add_argument('--image',type=Path,help='Saved warehouse screenshot for read-only cell location.')
     parser.add_argument('--execute',action='store_true')
     parser.add_argument('--already-open',action='store_true',help='Explicitly start from the verified seed warehouse.')
     parser.add_argument('--output-dir',type=Path)
@@ -185,15 +376,26 @@ def main():
     parser.add_argument('--observations',type=Path)
     parser.add_argument('--after-reopen',action='store_true',help='Caller confirms capture followed a fresh mini-program open.')
     args=parser.parse_args()
-    if not args.execute:print(json.dumps({'status':'plan_ok_no_input','action':args.action}));return 0
     try:
-        if args.action=='capture':
+        if args.action=='locate':
+            if args.image is None or args.execute:
+                raise ValueError('LOCATE_REQUIRES_IMAGE_WITHOUT_EXECUTE')
+            with Image.open(args.image) as image:
+                result = {'status': 'warehouse_seed_cells_located', **locate_seed_cells(image)}
+        elif args.action=='recognize':
+            if args.manifest is None or args.execute:
+                raise ValueError('RECOGNIZE_REQUIRES_MANIFEST_WITHOUT_EXECUTE')
+            result = recognize_inventory(args.manifest)
+        elif not args.execute:
+            result = {'status': 'plan_ok_no_input', 'action': args.action}
+        elif args.action=='capture':
             folder=args.output_dir or ROOT.parent/'_sandbox'/('qq-inventory-'+datetime.now().strftime('%Y%m%d-%H%M%S-%f'))
             result=capture_inventory(folder,args.already_open)
         else:
             if args.manifest is None or args.observations is None:raise ValueError('MANIFEST_AND_OBSERVATIONS_REQUIRED')
             result=apply_inventory(args.manifest,args.observations,args.after_reopen)
-        print(json.dumps(result,ensure_ascii=False));return 0
+        print(json.dumps(result,ensure_ascii=False))
+        return 2 if result['status'] == 'warehouse_order_needs_review' else 0
     except (OSError,ValueError,KeyError,TypeError,subprocess.SubprocessError,FertilizerStop) as exc:
         print(json.dumps({'status':'stopped','action':args.action,'reason':str(exc)},ensure_ascii=False));return 2
 

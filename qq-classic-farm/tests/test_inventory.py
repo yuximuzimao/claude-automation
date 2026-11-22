@@ -46,6 +46,42 @@ def test_scroll_endpoint_ignores_detail_panel_but_not_grid():
     b.paste((255,255,255),(30,300,550,700))
     assert not inv.same_grid(a,b)
 
+
+def test_recognition_keeps_an_unresolved_slot_in_an_overlapping_row(tmp_path, monkeypatch):
+    all_icons = inv.load_warehouse_icons()
+    names = list(all_icons)[:11]
+    unknown = names[6]
+    cards = [(None, all_icons[name]) for name in names]
+    first, shared, last = cards[:5], cards[5:10], cards[10:]
+    manifest = tmp_path/'manifest.json'
+    inv.write_json(manifest, {
+        'platform': 'qq', 'top_confirmed': True, 'bottom_confirmed': True, 'warehouse_closed': True,
+        'views': [{'index': 0}, {'index': 1}], 'bottom_confirmation': {'index': 2},
+    })
+    screens = [[first, shared], [shared, last], [shared, last]]
+    monkeypatch.setattr(inv, 'read_capture_view', lambda _, record: (screens[record['index']], []))
+    monkeypatch.setattr(inv, 'load_warehouse_icons', lambda: {n: v for n, v in all_icons.items() if n != unknown})
+
+    report = inv.recognize_inventory(manifest)
+    assert report['status'] == 'warehouse_order_needs_review'
+    assert report['overlap_rows'] == [1]
+    assert [e['name'] for e in report['entries']] == names[:6] + [None] + names[7:]
+    assert [(e['page'], e['slot'], e['page_items']) for e in report['entries'][6:]] == [
+        (2, 2, 5), (2, 3, 5), (2, 4, 5), (2, 5, 5), (3, 1, 1),
+    ]
+
+    screens[1] = [first[::-1], last]
+    with pytest.raises(ValueError, match='CAPTURE_ROW_OVERLAP_NOT_UNIQUE'):
+        inv.recognize_inventory(manifest)
+
+
+def test_recognition_reports_two_equally_good_names():
+    icon = next(iter(inv.load_warehouse_icons().values()))
+    result = inv.identify_seed(icon, {'甲': icon, '乙': icon})
+    assert result['name'] is None and result['reason'] == 'close_candidates'
+    assert {c['name'] for c in result['candidates']} == {'甲', '乙'}
+
+
 @pytest.fixture
 def files(tmp_path,catalog,monkeypatch):
     monkeypatch.setattr(inv,'ROOT',tmp_path)

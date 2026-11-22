@@ -11,6 +11,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'scripts'))
 import farm_harvest_once as harvest
 import farm_qq_round as round_script
+import farm_radish_xp as radish
 
 
 @pytest.fixture
@@ -140,13 +141,22 @@ def test_successful_tail_waits_then_harvests(record,monkeypatch,capsys):
         if 'farm_harvest_once.py' in command[1]:
             assert '--mature-confirmed' in command
             return SimpleNamespace(returncode=0, stdout='{"level_up_dismissals": 1}', stderr='')
-        return SimpleNamespace(returncode=0,stdout='ok',stderr='')
+        if 'farm_plant_once.py' in command[1]:
+            return SimpleNamespace(returncode=0, stdout=json.dumps({
+                'status': 'planting_clicks_sent_unverified',
+                'seed_selections': [{'plot': 24, 'page': 3, 'slot': 2, 'actions_sent': True}],
+            }), stderr='')
+        return SimpleNamespace(returncode=0, stdout=json.dumps({
+            'status': 'fertilizer_click_sent', 'level_up_dismissals': 1,
+        }), stderr='')
     monkeypatch.setattr(round_script,'run_action',success)
     monkeypatch.setattr(round_script,'sleep',lambda seconds:events.append(seconds))
     assert round_script.main()==0
     assert events==['farm_fertilize_once.py',2.2,'farm_harvest_once.py','farm_plant_once.py']
     receipt = json.loads(capsys.readouterr().out)
+    assert receipt['seed_selections'][0]['slot']==2
     assert receipt['harvest_level_up_dismissals'] == 1
+    assert receipt['level_up_dismissals'] == 2
 
 
 def test_write_time_check_rejects_incomplete_full_field(record, monkeypatch, capsys):
@@ -157,3 +167,81 @@ def test_write_time_check_rejects_incomplete_full_field(record, monkeypatch, cap
     monkeypatch.setattr(harvest,'farm_target',lambda *a:pytest.fail('write-time validation accessed window'))
     assert harvest.main()==2
     assert json.loads(capsys.readouterr().out)['status']=='rejected_rewrite_required'
+
+
+@pytest.mark.parametrize("ready_after", [2, 4, None])
+def test_radish_harvest_poll_starts_after_dismissal_and_is_bounded(ready_after, monkeypatch):
+    elapsed = 0
+    checks = []
+
+    def advance(seconds):
+        nonlocal elapsed
+        assert seconds == 2
+        elapsed += seconds
+
+    def locate():
+        assert checks[-1] == elapsed
+        if ready_after is not None and elapsed >= ready_after:
+            return (297, 820), .95
+        raise harvest.HarvestButtonNotFound
+
+    monkeypatch.setattr(harvest, "monotonic", lambda: elapsed)
+    monkeypatch.setattr(harvest, "sleep", advance)
+    args = (locate, lambda: checks.append(elapsed))
+    if ready_after is None:
+        with pytest.raises(ValueError, match="RADISH_NATURAL_HARVEST_TIMEOUT"):
+            harvest.wait_for_radish_hand(*args)
+        assert elapsed == 60
+    else:
+        assert harvest.wait_for_radish_hand(*args) == ((297, 820), .95)
+        assert elapsed == ready_after
+    assert checks == list(range(2, elapsed + 1, 2))
+
+
+@pytest.mark.parametrize(("kind", "reason", "recover"), [
+    ("ordinary", "ORDINARY_FERTILIZER_NOT_FOUND", False),
+    ("ordinary", "radish_toolbar_dismissed", True),
+    ("organic", "radish_toolbar_dismissed", True),
+    ("organic", "WRONG_FRONTMOST_APP", False),
+])
+def test_radish_only_falls_back_for_confirmed_shifted_toolbar(kind, reason, recover, tmp_path, monkeypatch, capsys):
+    progress = tmp_path / "progress.json"
+    monkeypatch.setattr(sys, "argv", ["radish", "--rounds", "1", "--execute", "--progress-file", str(progress)])
+    monkeypatch.setattr(radish, "sleep", lambda _: None)
+    calls = []
+
+    def run(command, **kwargs):
+        script = Path(command[1]).name
+        calls.append(command[1:])
+        if script == "farm_plant_once.py":
+            return SimpleNamespace(returncode=0, stderr="", stdout=json.dumps({
+                "status": "planting_clicks_sent_unverified",
+                "seed_selections": [{"seed_name": "白萝卜种子", "actions_sent": True}],
+            }))
+        if script == "farm_fertilize_once.py":
+            active_kind = command[command.index("--kind") + 1]
+            assert "--radish" in command
+            if active_kind == kind:
+                if not recover:
+                    return SimpleNamespace(returncode=2, stdout=json.dumps({
+                        "status": "stopped", "reason": reason, "level_up_dismissals": 1,
+                    }), stderr="")
+                return SimpleNamespace(returncode=0, stdout=json.dumps({
+                    "status": reason, "kind": active_kind, "level_up_dismissals": 1,
+                }), stderr="")
+            return SimpleNamespace(returncode=0, stdout=json.dumps({"status": "fertilizer_click_sent", "kind": active_kind}), stderr="")
+        return SimpleNamespace(returncode=0, stdout=json.dumps({
+            "status": "harvest_click_sent_unverified", "level_up_dismissals": 0,
+        }), stderr="")
+
+    monkeypatch.setattr(radish.subprocess, "run", run)
+    assert radish.main() == (0 if recover else 2)
+    assert json.loads(capsys.readouterr().out)["level_up_dismissals"] == 1
+    if recover:
+        assert calls[-1][0].endswith("farm_harvest_once.py")
+        assert "--wait-for-radish" in calls[-1]
+        assert json.loads(progress.read_text())["completed_rounds"] == 1
+        assert len(calls) == (3 if kind == "ordinary" else 4)
+    else:
+        assert all(not call[0].endswith("farm_harvest_once.py") for call in calls)
+        assert not progress.exists()

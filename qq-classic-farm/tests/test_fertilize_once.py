@@ -1,5 +1,7 @@
+import json
 from pathlib import Path
 import sys
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
@@ -37,6 +39,33 @@ def test_work_precedes_plot_and_waits_one_second():
     events = []
     assert run_fertilize([WORK, (True, None, FERTILIZER)], events) is True
     assert events == ["work", (WORK, 1000), (LAND, 350), "panel", (FERTILIZER, 0)]
+
+
+@pytest.mark.parametrize("kind", ["ordinary", "organic"])
+@pytest.mark.parametrize("stop_after_work", [False, True])
+def test_qq_fertilizer_receipt_keeps_work_level_up(kind, stop_after_work, monkeypatch, capsys):
+    import farm_fertilize_once as farm
+
+    monkeypatch.setattr(sys, "argv", ["fertilizer", "--platform", "qq", "--kind", kind, "--execute"])
+    window = {"title": "QQ经典农场", "owner": "QQ小程序", "pid": 1, "window_id": 2,
+              "x": 0, "y": 0, "height": 1111, "width": 603}
+    monkeypatch.setattr(farm.subprocess, "run", lambda *a, **kw: SimpleNamespace(
+        stdout=json.dumps({"windows": [window]})))
+    monkeypatch.setattr(farm, "click_batch", lambda *a, **kw: None)
+    monkeypatch.setattr(farm, "dismiss_level_up", lambda *a: True)
+
+    def locate(request):
+        if request == "work":
+            return WORK
+        if stop_after_work:
+            raise FertilizerStop("FERTILIZER_NOT_CONFIRMED")
+        return True, CHECKBOX, FERTILIZER
+
+    monkeypatch.setattr(farm, "fertilizer_locator", lambda *a, **kw: locate)
+    assert farm.main() == (2 if stop_after_work else 0)
+    receipt = json.loads(capsys.readouterr().out)
+    assert receipt["status"] == ("stopped" if stop_after_work else "fertilizer_click_sent")
+    assert receipt["level_up_dismissals"] == 1
 
 
 def test_unchecked_toggles_confirms_and_reads_back_before_dosing():
@@ -87,7 +116,7 @@ def test_embedded_wechat_clicks_use_right_farm_canvas():
 
 
 @pytest.mark.parametrize('kind', ['ordinary', 'organic'])
-def test_panel_request_keeps_selected_fertilizer_kind(kind):
+def test_radish_two_button_panel_uses_one_capture(kind):
     import json
     from farm_fertilize_once import ROOT, UI, fertilizer_locator
     from anchor_locator import load_gray
@@ -98,6 +127,31 @@ def test_panel_request_keeps_selected_fertilizer_kind(kind):
         template=load_gray(path)
         h,w=template.shape
         image[y:y+h,x:x+w]=template
-    locate=fertilizer_locator(lambda r:image[r[1]:r[3],r[0]:r[2]],'qq',spec,kind)
+    rectangles = []
+    def capture(rect):
+        rectangles.append(rect)
+        x0, y0, x1, y1 = rect
+        return image[y0:y1,x0:x1]
+    locate=fertilizer_locator(capture,'qq',spec,kind,radish=True)
     checked,_,point=locate('panel')
     assert checked and bucket_rect[0] <= point[0] < bucket_rect[2]
+    assert len(rectangles) == 1
+
+
+@pytest.mark.parametrize("kind", ["ordinary", "organic"])
+def test_radish_recognizes_shifted_buckets_without_dosing(kind):
+    import json
+    from anchor_locator import load_gray
+    from farm_fertilize_once import ROOT, UI, RadishThreeButtonToolbar, fertilizer_locator
+    spec = json.loads((ROOT / "data/ui-anchors.json").read_text())["fixed_points"]["scenes"]["fertilizer-switch"]["recognition"]["qq"]
+    image = np.full((1111, 603), 230, dtype=np.float32)
+    for name, x, y in [("ordinary", 319, 654), ("organic", 398, 650)]:
+        template = load_gray(UI / "fertilizer" / f"qq-{name}.png")
+        h, w = template.shape
+        image[y:y+h, x:x+w] = template
+    locate = fertilizer_locator(lambda r: image[r[1]:r[3], r[0]:r[2]], "qq", spec, kind, radish=True)
+    with pytest.raises(RadishThreeButtonToolbar):
+        locate("panel")
+    image[650:700, 398:474] = 230
+    with pytest.raises(FertilizerStop, match=f"{kind.upper()}_FERTILIZER_NOT_FOUND"):
+        locate("panel")

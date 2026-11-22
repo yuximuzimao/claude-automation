@@ -22,6 +22,7 @@
 - 用户确认的土地中心、四格映射与坐标层：`data/ui-layout.json`
 - 用户确认的 UI 点、版本限定样本与候选点：`data/ui-anchors.json`
 - 操作分支与收尾：`docs/operation-sop.md`
+- 定时收种、接种后补日常与单次续排：[定时流程](docs/automation-trial.md)
 - 具体命令、返回值和未实现能力：`docs/execution-tools.md`
 - 稳定玩法事实：`docs/gameplay-rules.md`
 - 种子资料与已知库存：`docs/seed-catalog.md` / `data/seed-catalog.json`
@@ -41,14 +42,15 @@ QQ / 微信坐标必须区分 `scene`、`fixed_ui` 和未分类的场景内 UI�
 田内脚本从已打开、无遮挡、土地无偏移的标准农场首页出发。
 
 - `scripts/farm_inventory.py`：QQ仓库捕获与库存校验回写，AI负责逐张读图，见[库存SOP](docs/inventory-sop.md)。
+- `scripts/farm_sell_crops.py`：QQ 果实批量出售和本地 OCR，调用见[执行工具](docs/execution-tools.md#6-卖作物与升地读数)。
 - `scripts/farm_window.py`：打开或关闭小程序。QQ 打开复用现有 Swift 入口。
 - `scripts/farm_fertilize_once.py`：检查一键务农和施肥勾选状态，再点普通肥一次；QQ 可选 `--kind organic` 识别有机肥。
 - `scripts/farm_harvest_once.py`：识别手形「一键收获」；混种时使用 `--planted-plan`，通过记录校验和成熟前置确认后，按固定点逐个收四格，再点手形按钮。
 - `scripts/farm_plant_once.py`：读取唯一计划 `data/operation-plan.json`，逐颗种四格，再按计划补普通种子。
 - `scripts/farm_radish_restock.py`：QQ 白萝卜月度补货。按 [白萝卜补货规则](docs/gameplay-rules.md#白萝卜补货) 翻动并识别首格，命中后使用 MAX=99，连续购买 37 次并关闭商店；一次补 3,663 颗，按每天 120 颗可覆盖 30 天并余 63 颗。
-- `scripts/farm_radish_xp.py`：QQ 白萝卜种植经验循环。默认 5 轮，每轮固定 `种 24 → 普通肥 → 有机肥 → 收获`，合计消耗 120 颗，理论种植经验1,200（实际受当天游戏上限影响）；不再每轮进商店，也不等待自然成熟。
-- `scripts/farm_qq_round.py`：QQ 小程序已经打开后的薄串联入口。根据显式 `--field-state`、`--radish-rounds` 与日常开关组合步骤，默认萝卜0轮、日常不执行；选择条件见操作SOP。它不负责打开/关闭小程序，也不做 Agent 视觉复核。
-- `scripts/farm_share_once.py`：QQ固定联系人分享、领奖并回土地；默认只打印计划，`--execute`执行。发送后按原进程返回农场，流程及验收要求见[玩法规则](docs/gameplay-rules.md#每日首次分享)，尚未接入整轮。
+- `scripts/farm_radish_xp.py`：QQ 白萝卜种植经验循环。默认 5 轮，每轮种 24 颗，通常施普通肥和有机肥后收获。遇到三按钮工具栏时，按[操作 SOP](docs/operation-sop.md#7-白萝卜成功计数)改等自然成熟。
+- `scripts/farm_qq_round.py`：QQ 农场首页就绪后串行执行田内步骤。定时收净后补当日萝卜用 `--daily-radish`，手动指定轮数用 `--radish-rounds`。分支和收尾见[操作 SOP](docs/operation-sop.md#5-脚本组合与收尾)。
+- `scripts/farm_share_once.py`：QQ固定联系人分享、领奖并回土地；默认只打印计划，`--execute`执行。发送后按原进程返回农场，流程及验收要求见[玩法规则](docs/gameplay-rules.md#每日首次分享)。定时任务按上述定时流程单独调用。
 - `scripts/farm_daily_task_once.py`：独立每日任务领奖工具；仅明确单独请求时使用，例行选择见操作SOP。
 - `scripts/farm_daily_fertilizer_reward.py`：领取礼包商城每日免费化肥。
 - `scripts/farm_mischief_once.py`：好友种草/放虫，按共享余额结束；默认无输入，`--execute`连续处理至确认共享余额归零，见[专项流程](docs/mischief.md)。
@@ -69,6 +71,7 @@ swiftc scripts/farm_drag.swift -o _sandbox/farm_drag
 swiftc scripts/farm_home_window.swift -o _sandbox/farm_home_window
 swiftc scripts/farm_path_drag.swift -o _sandbox/farm_path_drag
 swiftc scripts/farm_release_input.swift -o _sandbox/farm_release_input
+swiftc scripts/farm_ocr.swift -o _sandbox/farm_ocr
 ```
 
 按日期与土地状态选择脚本见 [按次操作决策](docs/operation-sop.md)。

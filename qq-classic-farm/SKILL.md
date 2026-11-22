@@ -5,12 +5,14 @@
 1. 先读 `docs/CURRENT.md`，确认 QQ / 微信当前运行边界和最近现场状态。
 2. 读 `tasks/todo.md` 与 `docs/INDEX.md`，确认现有功能和待办；用户发起开发或继续开发时，按 Todo 的当前优先事项进入，不先重做已验收流程。
 3. 用户发起“操作农场／收菜／跑一轮”时先读 `docs/operation-sop.md`，使用上轮收尾时已校验的实种记录，根据当天已完成动作和田内状态选脚本；再按需读 `docs/gameplay-rules.md`。当前 Chat 的操作请求即为对应例行范围授权，不要求用户逐项点名脚本。
-4. 选种、库存或种植计划问题读 `docs/seed-catalog.md`、`data/seed-catalog.json`；收益、经验和生长时间计算再读 `docs/farm-planning-reference.md` 与对应 JSON。
+4. 盘点仓库、处理待核种子时读 [库存 SOP](docs/inventory-sop.md)；选种与已知库存读 `docs/seed-catalog.md` 和 `data/seed-catalog.json`；收益、经验与阶段计算读 `docs/farm-planning-reference.md`。
 5. 任何种植后的提醒操作，先读工作区根目录 `docs/reminders.md`，复用现有快捷指令。
 
 具体工具、完整参数、成功返回值、异常截图/关闭和未实现入口，统一见 `docs/execution-tools.md`。进入实际操作前按该页区分已具备能力与缺口，不临时选择通用桌面工具替代缺失流程。
 
-用户明确要求定时收种、定时日常或自动安排下一轮时，先读 `docs/automation-trial.md` 的有界试验规则；通用时间转换与排期读回唯一 owner 见工作区根 `docs/scheduling.md`；当前轮次只见CURRENT。
+出售果实或读取余额走[工具 §6](docs/execution-tools.md#6-卖作物与升地读数)。定时轮检测升级后的调用条件见[操作 SOP](docs/operation-sop.md#检测到升级后卖作物与核对升地)，启用状态见 CURRENT。
+
+用户明确要求定时收种或自动安排下一轮时，先读 `docs/automation-trial.md` 的有界试验规则；通用时间转换与排期读回唯一 owner 见工作区根 `docs/scheduling.md`；当前轮次只见CURRENT。
 
 ## 当前运行边界
 
@@ -54,12 +56,11 @@
 | --- | --- |
 | `docs/inventory-sop.md` | 仓库捕获、AI读图、库存回写与待核标记处理 |
 | `data/.inventory-apply.lock` | 库存文件读改写的本地提交锁；不承担桌面互斥 |
-| `scripts/farm_inventory.py` / `tests/test_inventory.py` | QQ完整库存捕获和校验回写入口及无输入测试 |
-| `assets/ui/warehouse/` | 仓库标题/种子页模板及真实截图来源 |
+| `scripts/farm_inventory.py` / `tests/test_inventory.py` | QQ完整库存捕获、离线识别仓库顺序和校验回写入口及无输入测试 |
+| `scripts/farm_sell_crops.py` / `scripts/farm_ocr.swift` / `tests/test_sell_crops.py` | QQ 两页批量出售、Vision OCR 和无输入回归，见执行工具 §6 |
+| `assets/ui/warehouse/` / `assets/ui/warehouse/seed-icons/` | 仓库标题、种子页签、种子图标模板及截图来源 |
 | `docs/execution-tools.md` | 具体工具调用、返回判据、诊断/退出与缺失能力 |
-| `docs/automation-trial.md` | 收种与日常的有限续排规则 |
-| `docs/archive/neat/2026-11-12-continuous-farm-trial.md` | 本阶段收种、库存入口和有限续排试验归档 |
-| `docs/archive/neat/2026-11-12-daily-zero-review-closeout.md` | 日常灰零、Review收敛及连续试跑阶段归档 |
+| `docs/automation-trial.md` | 收种单次续排与接种后补日常 |
 | `docs/CURRENT.md` | 当前平台状态、最近现场与现行计划 |
 | `data/wechat-live-status.txt` | 微信真机封存开关 |
 | `tasks/todo.md` | QQ 可按需开发的功能与条件性补采 |
@@ -82,7 +83,7 @@
 | `tests/test_harvest_record.py` | 实种记录前置拒绝、成熟条件及固定点收获的无输入测试 |
 | `scripts/farm_plant_once.py` | 普通种植与四格混种 |
 | `scripts/farm_radish_restock.py` / `assets/ui/shop/qq-white-radish.png` | QQ 白萝卜月度补货及商店首格识图模板；流程见 `docs/gameplay-rules.md`「白萝卜补货」 |
-| `scripts/farm_radish_xp.py` | QQ 白萝卜 5 轮种植→普通肥→有机肥→收获循环 |
+| `scripts/farm_radish_xp.py` | QQ 白萝卜经验循环与三按钮恢复，见操作SOP §7 |
 | `scripts/farm_release_input.swift` | 异常停止后仅释放左键；正常流程不调用 |
 | `scripts/farm_process.py` / `tests/test_process_cleanup.py` | 动作进程组清理与售后扫描启动避让 |
 | `tests/test_open_qq_farm.py` | 开窗入口身份、遮挡和焦点无输入验证 |

@@ -72,15 +72,25 @@ def run_share(steps, nickname, farm, windows, click, type_text, return_farm, pro
             click(farm if kind == 'farm' else selector, point, delay, kind == 'selector')
         progress['completed_steps'].append(name)
 
-
-
-def restore_farm(original, registry, layout):
+def restore_farm(original, registry, layout, progress):
     # Activate only the original farm process; Stage Manager may have reduced its window.
+    probe = {'mode': 'prepare'}
+    progress['return_window_probe'] = probe
     result = subprocess.run([str(ROOT / '_sandbox/farm_home_window'), '--prepare'],
-                            capture_output=True, text=True, check=True, timeout=15)
-    prepared = json.loads(result.stdout)
-    if prepared.get('state') != 'window_ready':
-        raise ValueError('FARM_WINDOW_NOT_READY_AFTER_SHARE')
+                            capture_output=True, text=True, timeout=15)
+    probe['exit_code'] = result.returncode
+    if result.stderr.strip():
+        probe['stderr'] = result.stderr.strip()
+    try:
+        prepared = json.loads(result.stdout)
+        if not isinstance(prepared, dict) or not isinstance(prepared.get('state'), str):
+            raise ValueError('INVALID_HELPER_REPLY')
+    except ValueError:
+        probe['stdout'] = result.stdout.strip()
+        raise ValueError('INVALID_SHARE_RETURN_WINDOW_PROBE') from None
+    probe['result'] = prepared
+    if result.returncode or prepared['state'] != 'window_ready':
+        raise ValueError(f"FARM_WINDOW_NOT_READY_AFTER_SHARE: {prepared['state']}")
     if any(prepared.get(key) != original[key] for key in ('window_id', 'pid', 'owner', 'title')):
         raise ValueError('FARM_IDENTITY_CHANGED_AFTER_SHARE')
     _, current = farm_target(registry, 'qq', layout)
@@ -100,7 +110,11 @@ def require_claim_button(shot):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--execute', action='store_true', help='Send one share. Default prints the plan without input or window access.')
-    parser.add_argument('--claim-only', action='store_true', help='Recover an already sent share; never opens the contact selector.')
+    recovery = parser.add_mutually_exclusive_group()
+    recovery.add_argument('--claim-only', action='store_true',
+                          help='Recover an already sent share from the home page.')
+    recovery.add_argument('--claim-open-panel', action='store_true',
+                          help='Claim an already sent share from the currently open share panel.')
     parser.add_argument('--registry', type=Path, default=ROOT / '_sandbox/farm_window_registry')
     parser.add_argument('--click-helper', type=Path, default=ROOT / '_sandbox/farm_click_batch')
     args = parser.parse_args()
@@ -109,8 +123,11 @@ def main():
         anchors = json.loads((ROOT / 'data/ui-anchors.json').read_text())['fixed_points']
         nickname = anchors['scenes']['share']['qq_recipient']
         steps = share_steps(anchors)
-        if args.claim_only:
-            steps = [step for step in steps if step[0] in ('open_share', 'claim', 'dismiss_reward', 'close_share')]
+        if args.claim_only or args.claim_open_panel:
+            claim_steps = ('claim', 'dismiss_reward', 'close_share')
+            if args.claim_only:
+                claim_steps = ('open_share', *claim_steps)
+            steps = [step for step in steps if step[0] in claim_steps]
         if not args.execute:
             print(json.dumps({'status': 'plan_ok_no_input', 'recipient': nickname, 'steps': steps,
                               'return_focus': 'activate_original_farm_process_and_refresh_window'}, ensure_ascii=False))
@@ -150,7 +167,7 @@ def main():
 
         run_share(steps, nickname, farm, windows, click,
                   lambda *a: send_text(args.click_helper, *a),
-                  lambda target: restore_farm(target, args.registry, layout), progress)
+                  lambda target: restore_farm(target, args.registry, layout, progress), progress)
         print(json.dumps({'status': 'share_actions_sent_unverified', **progress}, ensure_ascii=False))
         return 0
     except (FertilizerStop, OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError) as exc:

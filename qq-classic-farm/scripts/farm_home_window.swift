@@ -17,6 +17,19 @@ func rectangle(_ info: [String: Any]) -> CGRect? {
           let w = b["Width"] as? Double, let h = b["Height"] as? Double else { return nil }
     return CGRect(x: x, y: y, width: w, height: h)
 }
+func bounds(_ rect: CGRect) -> [String: Double] {
+    ["x": rect.minX, "y": rect.minY, "width": rect.width, "height": rect.height]
+}
+func describe(_ info: [String: Any]) -> [String: Any] {
+    var result: [String: Any] = [:]
+    result["window_id"] = info[kCGWindowNumber as String]
+    result["pid"] = info[kCGWindowOwnerPID as String]
+    result["owner"] = info[kCGWindowOwnerName as String]
+    result["layer"] = info[kCGWindowLayer as String]
+    result["alpha"] = info[kCGWindowAlpha as String]
+    if let rect = rectangle(info) { result["frame"] = bounds(rect) }
+    return result
+}
 func farms(_ list: [[String: Any]]) -> [[String: Any]] {
     return list.filter {
         ($0[kCGWindowOwnerName as String] as? String) == "QQ小程序" &&
@@ -37,26 +50,42 @@ let args = Array(CommandLine.arguments.dropFirst())
 guard args == ["--check"] || args == ["--prepare"] else { emit("invalid_arguments") }
 var list = listWindows()
 let initial = farms(list)
-guard initial.count == 1 else { emit(initial.isEmpty ? "farm_not_found" : "farm_not_unique") }
+guard initial.count == 1 else {
+    emit(initial.isEmpty ? "farm_not_found" : "farm_not_unique", ["farm_candidates": initial.map(describe)])
+}
 guard let id = initial[0][kCGWindowNumber as String] as? Int,
       let pid = initial[0][kCGWindowOwnerPID as String] as? Int32 else { emit("invalid_window_identity") }
 if args == ["--prepare"] {
     guard let app = NSRunningApplication(processIdentifier: pid), app.localizedName == "QQ小程序",
-          app.activate(options: [.activateAllWindows]) else { emit("activation_failed") }
+          app.activate(options: [.activateAllWindows]) else {
+        emit("activation_failed", ["initial_farm": describe(initial[0])])
+    }
     Thread.sleep(forTimeInterval: 5)
     list = listWindows()
 }
 let current = farms(list)
 guard current.count == 1, (current[0][kCGWindowNumber as String] as? Int) == id,
       (current[0][kCGWindowOwnerPID as String] as? Int32) == pid,
-      let rect = rectangle(current[0]) else { emit("window_identity_changed") }
-guard rect.width == 603 && rect.height == 1111 else { emit("nonstandard_window") }
-guard NSWorkspace.shared.frontmostApplication?.processIdentifier == pid else { emit("farm_not_frontmost") }
+      let rect = rectangle(current[0]) else {
+    emit("window_identity_changed", ["initial_farm": describe(initial[0]), "farm_candidates": current.map(describe)])
+}
+let frontmost = NSWorkspace.shared.frontmostApplication
+let context: [String: Any] = [
+    "initial_farm": describe(initial[0]),
+    "farm": describe(current[0]),
+    "frontmost_pid": frontmost?.processIdentifier ?? -1,
+    "frontmost_owner": frontmost?.localizedName ?? "",
+]
+guard rect.width == 603 && rect.height == 1111 else { emit("nonstandard_window", context) }
+guard frontmost?.processIdentifier == pid else { emit("farm_not_frontmost", context) }
 for w in list {
     if (w[kCGWindowNumber as String] as? Int) == id { break }
     guard (w[kCGWindowAlpha as String] as? Double ?? 1) > 0.01,
           let other = rectangle(w), other.intersects(rect), !passThrough(w, other) else { continue }
-    emit("window_occluded")
+    var details = context
+    details["overlapping_window"] = describe(w)
+    details["overlap_frame"] = bounds(other.intersection(rect))
+    emit("window_occluded", details)
 }
 emit("window_ready", ["window_id": id, "pid": pid, "owner": "QQ小程序", "title": "QQ经典农场",
-                       "frame": ["x":rect.minX,"y":rect.minY,"width":rect.width,"height":rect.height]])
+                       "frame": bounds(rect)])

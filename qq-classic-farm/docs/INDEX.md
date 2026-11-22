@@ -22,11 +22,12 @@
 - ../tests/test_home_check.py：首页边界测试。
 - ../tests/check_home_screenshots.py / ../tests/home-screenshot-corpus.json：本地已存截图回放与校验清单。
 
-- automation-trial.md：收种与日常的有限续排规则。
+- automation-trial.md：收种单次续排与接种后补日常。
 - inventory-sop.md：QQ仓库捕获、AI读图、库存校验回写的完整操作。
 - ../data/.inventory-apply.lock：库存文件提交锁。
-- ../scripts/farm_inventory.py / ../tests/test_inventory.py：库存入口与测试。
-- ../assets/ui/warehouse/：仓库标题/种子页模板及来源。
+- ../scripts/farm_inventory.py / ../tests/test_inventory.py：库存捕获、离线仓库顺序识别、回写入口与测试。
+- ../scripts/farm_sell_crops.py / ../scripts/farm_ocr.swift / ../tests/test_sell_crops.py：批量出售、读数和升地门槛核对入口及测试。
+- ../assets/ui/warehouse/ / ../assets/ui/warehouse/seed-icons/：仓库标题、种子页签、种子图标模板及来源。
 - execution-tools.md：现役工具命令、返回值、诊断/安全退出和库存入口能力边界。
 - operation-sop.md：按次操作决策与脚本组合入口。
 
@@ -75,8 +76,4 @@
 
 ## 历史
 
-- archive/neat/2026-11-12-daily-zero-review-closeout.md：日常灰零与取消修正、Review范围收敛、库存核对及连续试跑授权。
-
-- archive/neat/2026-11-12-continuous-farm-trial.md：本阶段有限续排、库存入口及收尾纠偏记录。
 - [归档索引](archive/README.md)：阶段记录与开窗、收种、升级现场证据。
-- archive/：已退出当前工作流的历史阶段。

@@ -4,6 +4,7 @@
     603,
     1111
   ],
+  "update_announcement_dismiss_point": [301, 1088],
   "templates": [
     {
       "id": "title",
@@ -104,7 +105,7 @@
         350,
         580
       ],
-      "kind": "home",
+      "kind": "scene",
       "source": "farm-share-test.png",
       "source_rect": [
         168,
@@ -259,6 +260,33 @@
         582,
         199
       ]
+    },
+    {
+      "id": "update-announcement-copy",
+      "path": "assets/ui/home/qq-update-announcement-reference.png",
+      "roi": [82, 567, 240, 611],
+      "kind": "update_announcement",
+      "crop_from_reference": true,
+      "source_rect": [96, 573, 230, 604],
+      "threshold": 0.95
+    },
+    {
+      "id": "update-announcement-close",
+      "path": "assets/ui/home/qq-update-announcement-reference.png",
+      "roi": [490, 161, 567, 237],
+      "kind": "update_announcement",
+      "crop_from_reference": true,
+      "source_rect": [506, 176, 552, 224],
+      "threshold": 0.95
+    },
+    {
+      "id": "update-announcement-dismiss-hint",
+      "path": "assets/ui/home/qq-update-announcement-reference.png",
+      "roi": [222, 1026, 381, 1060],
+      "kind": "update_announcement",
+      "crop_from_reference": true,
+      "source_rect": [230, 1031, 374, 1056],
+      "threshold": 0.95
     }
   ]
 }

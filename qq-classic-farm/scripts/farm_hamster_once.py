@@ -8,6 +8,9 @@ from datetime import datetime
 from zoneinfo import ZoneInfo
 from pathlib import Path
 import subprocess
+from time import sleep
+
+from PIL import Image
 
 from farm_capture import capture_window
 from farm_daily_clicks import ROOT, farm_target, find_point
@@ -16,16 +19,21 @@ from farm_vision import match_anchor
 
 
 SCAN_COUNT = 3
+SCAN_INTERVAL_SECONDS = 0.5
 
 
-def detect_hamster(capture, probes):
-    for _ in range(SCAN_COUNT):
+def detect_hamster(capture, probes, misses):
+    for index in range(SCAN_COUNT):
         shot = capture()
         rgb = shot.rgb
         if rgb is None or rgb.shape != (shot.frame.height, shot.frame.width, 3):
             raise ValueError("HAMSTER_REQUIRES_LOGICAL_PIXEL_RGB_CAPTURE")
-        if all(tuple(rgb[y, x]) == tuple(color) for x, y, color in probes):
+        observed = [rgb[y, x].tolist() for x, y, _ in probes]
+        if observed == [color for _, _, color in probes]:
             return True
+        misses.append((rgb, observed))
+        if index + 1 < SCAN_COUNT:
+            sleep(SCAN_INTERVAL_SECONDS)
     return False
 
 
@@ -76,8 +84,18 @@ def main():
             click_batch(args.click_helper, "--execute", target, [{"x": x, "y": y, "delay_ms": delay}])
             clicks_sent += 1
 
-        if not detect_hamster(capture, recognition["rgb_points"]):
+        misses = []
+        diagnostic = None
+        if not detect_hamster(capture, recognition["rgb_points"], misses):
             status = "hamster_not_detected"
+            at = datetime.now(ZoneInfo("Asia/Shanghai")).strftime("%Y%m%d-%H%M%S-%f")
+            image_path = ROOT.parent / "_sandbox" / f"{platform}-hamster-miss-{at}.png"
+            try:
+                image_path.parent.mkdir(parents=True, exist_ok=True)
+                Image.fromarray(misses[-1][0]).save(image_path)
+                diagnostic = {"last_frame": str(image_path), "observed_rgb": [values for _, values in misses]}
+            except OSError as exc:
+                diagnostic = {"save_error": str(exc), "observed_rgb": [values for _, values in misses]}
         elif not args.execute:
             status = "hamster_detected_no_click"
         else:
@@ -96,7 +114,7 @@ def main():
             reward_seen = True
             click(blank, 450)
             status = "merchant_reward_seen_dismiss_clicked"
-        print(json.dumps({"status": status, "clicks_sent": clicks_sent,
+        print(json.dumps({"status": status, "clicks_sent": clicks_sent, "diagnostic": diagnostic,
                           "inventory_refresh_required": reward_seen,
                           "inventory_pending_file": str(inventory_pending) if reward_seen else None}))
         return 0

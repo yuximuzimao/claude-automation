@@ -7,9 +7,9 @@
     "quantity_initial_snapshot is the warehouse inventory snapshot captured on 2026-10-22 before subsequent verified inventory changes.",
     "quantity_latest_known may differ where later verified planting, purchases, or other inventory changes occurred."
   ],
-  "seed_count_unique": 49,
+  "seed_count_unique": 52,
   "platform_entry_counts": {
-    "qq": 46,
+    "qq": 49,
     "wechat": 26
   },
   "seeds": [
@@ -39,8 +39,8 @@
             "income": "收入： ①） 8.2万/季"
           },
           "quantity_initial_snapshot": 2,
-          "quantity_latest_known_at": "2026-11-08T01:46:56+08:00",
-          "quantity_latest_known_basis": "Previously documented seed was absent from the full live warehouse seed-tab scan.",
+          "quantity_latest_known_at": "2026-11-10T00:59:35+08:00",
+          "quantity_latest_known_basis": "2026-11-10 live full QQ warehouse seed scan after restock stopped.",
           "quantity_confidence": "verified"
         }
       }
@@ -71,8 +71,8 @@
             "income": "收入： ①） 8.2万/季"
           },
           "quantity_initial_snapshot": 1,
-          "quantity_latest_known_at": "2026-11-08T01:46:56+08:00",
-          "quantity_latest_known_basis": "Previously documented seed was absent from the full live warehouse seed-tab scan.",
+          "quantity_latest_known_at": "2026-11-10T00:59:35+08:00",
+          "quantity_latest_known_basis": "2026-11-10 live full QQ warehouse seed scan after restock stopped.",
           "quantity_confidence": "verified"
         }
       }
@@ -85,9 +85,9 @@
           "platform": "qq",
           "slot": "r2c1",
           "name": "勿忘我种子",
-          "quantity_latest_known": 16,
+          "quantity_latest_known": 0,
           "quantity_confidence": "verified",
-          "quantity_latest_known_basis": "Full live warehouse seed-tab scan; count read from the visible entry.",
+          "quantity_latest_known_basis": "Absent from complete live warehouse capture",
           "mature_time": "12小时",
           "harvests": "1季",
           "yield_per_harvest": "345个/季",
@@ -105,11 +105,11 @@
             "income": "收入： ①） 9.6万/季"
           },
           "quantity_initial_snapshot": 28,
+          "quantity_latest_known_at": "2026-11-18T13:53:39.688035+08:00",
           "latest_warehouse_position": {
             "page": 1,
             "slot": 5
-          },
-          "quantity_latest_known_at": "2026-11-08T01:46:56+08:00"
+          }
         }
       }
     },
@@ -121,7 +121,7 @@
           "platform": "qq",
           "slot": "s1r3c2",
           "name": "卡特兰种子",
-          "quantity_latest_known": 22,
+          "quantity_latest_known": 0,
           "mature_time": "12小时",
           "harvests": "1季",
           "yield_per_harvest": "345个/季",
@@ -139,13 +139,13 @@
             "income": "收入： 8.2万/季"
           },
           "quantity_initial_snapshot": 22,
+          "quantity_latest_known_at": "2026-11-18T13:53:39.688035+08:00",
+          "quantity_latest_known_basis": "Absent from complete live warehouse capture",
+          "quantity_confidence": "verified",
           "latest_warehouse_position": {
             "page": 5,
             "slot": 3
-          },
-          "quantity_latest_known_at": "2026-11-08T01:46:56+08:00",
-          "quantity_latest_known_basis": "Full live warehouse seed-tab scan; count read from the visible entry.",
-          "quantity_confidence": "verified"
+          }
         },
         "wechat": {
           "platform": "wechat",
@@ -204,9 +204,9 @@
             "exp": "经验：688/季",
             "income": "收入： 國10/季"
           },
-          "quantity_latest_known_basis": "Previously documented seed was absent from the full live warehouse seed-tab scan.",
+          "quantity_latest_known_basis": "2026-11-10 live full QQ warehouse seed scan after restock stopped.",
           "quantity_initial_snapshot": 3,
-          "quantity_latest_known_at": "2026-11-08T01:46:56+08:00",
+          "quantity_latest_known_at": "2026-11-10T00:59:35+08:00",
           "quantity_confidence": "verified"
         }
       }
@@ -219,7 +219,7 @@
           "platform": "qq",
           "slot": "r1c2",
           "name": "哈哈南瓜种子",
-          "quantity_latest_known": 4,
+          "quantity_latest_known": 5,
           "mature_time": "24小时",
           "harvests": "1季",
           "yield_per_harvest": "10个/季",
@@ -237,13 +237,13 @@
             "income": "收入： ①） 20万/季"
           },
           "quantity_initial_snapshot": 4,
+          "quantity_latest_known_at": "2026-11-22T14:29:22.474314+08:00",
+          "quantity_latest_known_basis": "Complete live warehouse capture and Agent image reading",
+          "quantity_confidence": "verified",
           "latest_warehouse_position": {
             "page": 1,
             "slot": 2
-          },
-          "quantity_latest_known_at": "2026-11-08T01:46:56+08:00",
-          "quantity_latest_known_basis": "Full live warehouse seed-tab scan; count read from the visible entry.",
-          "quantity_confidence": "verified"
+          }
         },
         "wechat": {
           "platform": "wechat",
@@ -285,12 +285,12 @@
           "platform": "qq",
           "slot": "r2c4",
           "name": "孔雀草种子",
-          "quantity_latest_known": 53,
+          "quantity_latest_known": 0,
           "mature_time": "12小时",
           "harvests": "1季",
-          "yield_per_harvest": "345个/季",
-          "exp_per_harvest": "3958/季",
-          "income_per_harvest": "9.6万/季",
+          "yield_per_harvest": "366个/季",
+          "exp_per_harvest": "4123/季",
+          "income_per_harvest": "10万/季",
           "seed_price_display": "2000",
           "fruit_value_display": "280/个",
           "raw_detail_rows": {
@@ -298,18 +298,19 @@
             "mature": "成熟：12小时",
             "fruit": "果实： 280/个",
             "harvest": "可收：1季",
-            "yield": "季产： 345个/季",
-            "exp": "经验：3958/季",
-            "income": "收入： 9.6万/季"
+            "yield": "季产：366个/季",
+            "exp": "经验：4123/季",
+            "income": "收入：10万/季"
           },
           "quantity_initial_snapshot": 77,
-          "quantity_latest_known_basis": "Full live warehouse seed-tab scan; count read from the visible entry.",
+          "quantity_latest_known_basis": "Absent from complete live warehouse capture",
+          "quantity_latest_known_at": "2026-11-18T13:53:39.688035+08:00",
+          "quantity_confidence": "verified",
+          "details_observed_at": "2026-11-15T03:07:41+08:00",
           "latest_warehouse_position": {
             "page": 2,
             "slot": 2
-          },
-          "quantity_latest_known_at": "2026-11-08T01:46:56+08:00",
-          "quantity_confidence": "verified"
+          }
         }
       }
     },
@@ -375,13 +376,13 @@
             "income": "收入： 5.5万/季"
           },
           "quantity_initial_snapshot": 30,
+          "quantity_latest_known_at": "2026-11-22T14:29:22.474314+08:00",
+          "quantity_latest_known_basis": "Complete live warehouse capture and Agent image reading",
+          "quantity_confidence": "verified",
           "latest_warehouse_position": {
-            "page": 7,
-            "slot": 2
-          },
-          "quantity_latest_known_at": "2026-11-08T01:46:56+08:00",
-          "quantity_latest_known_basis": "Full live warehouse seed-tab scan; count read from the visible entry.",
-          "quantity_confidence": "verified"
+            "page": 5,
+            "slot": 4
+          }
         }
       }
     },
@@ -411,13 +412,13 @@
             "income": "收入： 9.6万/季"
           },
           "quantity_initial_snapshot": 60,
+          "quantity_latest_known_at": "2026-11-22T14:29:22.474314+08:00",
+          "quantity_latest_known_basis": "Complete live warehouse capture and Agent image reading",
+          "quantity_confidence": "verified",
           "latest_warehouse_position": {
             "page": 2,
-            "slot": 5
-          },
-          "quantity_latest_known_at": "2026-11-08T01:46:56+08:00",
-          "quantity_latest_known_basis": "Full live warehouse seed-tab scan; count read from the visible entry.",
-          "quantity_confidence": "verified"
+            "slot": 3
+          }
         },
         "wechat": {
           "platform": "wechat",
@@ -459,7 +460,7 @@
           "platform": "qq",
           "slot": "s1r4c3",
           "name": "帝王血种子",
-          "quantity_latest_known": 108,
+          "quantity_latest_known": 132,
           "mature_time": "12小时",
           "harvests": "1季",
           "yield_per_harvest": "345个/季",
@@ -477,13 +478,13 @@
             "income": "收入： 8.2万/季"
           },
           "quantity_initial_snapshot": 108,
+          "quantity_latest_known_at": "2026-11-22T14:29:22.474314+08:00",
+          "quantity_latest_known_basis": "Complete live warehouse capture and Agent image reading",
+          "quantity_confidence": "verified",
           "latest_warehouse_position": {
-            "page": 6,
-            "slot": 1
-          },
-          "quantity_latest_known_at": "2026-11-08T01:46:56+08:00",
-          "quantity_latest_known_basis": "Full live warehouse seed-tab scan; count read from the visible entry.",
-          "quantity_confidence": "verified"
+            "page": 5,
+            "slot": 2
+          }
         },
         "wechat": {
           "platform": "wechat",
@@ -543,8 +544,8 @@
             "income": "收入： 4.8万/季"
           },
           "quantity_initial_snapshot": 4,
-          "quantity_latest_known_at": "2026-11-08T01:46:56+08:00",
-          "quantity_latest_known_basis": "Previously documented seed was absent from the full live warehouse seed-tab scan.",
+          "quantity_latest_known_at": "2026-11-10T00:59:35+08:00",
+          "quantity_latest_known_basis": "2026-11-10 live full QQ warehouse seed scan after restock stopped.",
           "quantity_confidence": "verified"
         }
       }
@@ -559,7 +560,7 @@
           "name": "星语铃花种子",
           "quantity_latest_known": 0,
           "quantity_confidence": "verified",
-          "quantity_latest_known_basis": "Previously documented seed was absent from the full live warehouse seed-tab scan.",
+          "quantity_latest_known_basis": "2026-11-10 live full QQ warehouse seed scan after restock stopped.",
           "mature_time": "12小时",
           "harvests": "1季",
           "yield_per_harvest": "1380个/季",
@@ -577,7 +578,7 @@
             "income": "收入： 44万/季"
           },
           "quantity_initial_snapshot": 2,
-          "quantity_latest_known_at": "2026-11-08T01:46:56+08:00"
+          "quantity_latest_known_at": "2026-11-10T00:59:35+08:00"
         },
         "wechat": {
           "platform": "wechat",
@@ -637,8 +638,8 @@
             "income": "收入： 9.6万/季"
           },
           "quantity_initial_snapshot": 12,
-          "quantity_latest_known_at": "2026-11-08T01:46:56+08:00",
-          "quantity_latest_known_basis": "Previously documented seed was absent from the full live warehouse seed-tab scan.",
+          "quantity_latest_known_at": "2026-11-10T00:59:35+08:00",
+          "quantity_latest_known_basis": "2026-11-10 live full QQ warehouse seed scan after restock stopped.",
           "quantity_confidence": "verified"
         },
         "wechat": {
@@ -681,7 +682,7 @@
           "platform": "qq",
           "slot": "r4c2",
           "name": "月光花种子",
-          "quantity_latest_known": 20,
+          "quantity_latest_known": 0,
           "mature_time": "12小时",
           "harvests": "1季",
           "yield_per_harvest": "345个/季",
@@ -699,13 +700,13 @@
             "income": "收入： 9.6万/季"
           },
           "quantity_initial_snapshot": 20,
+          "quantity_latest_known_at": "2026-11-22T14:33:27+08:00",
+          "quantity_latest_known_basis": "2026-11-22 verified resume: _sandbox/qq-farm-resume-20261122/resumed-round.json",
+          "quantity_confidence": "tracked",
           "latest_warehouse_position": {
             "page": 3,
-            "slot": 5
-          },
-          "quantity_latest_known_at": "2026-11-08T01:46:56+08:00",
-          "quantity_latest_known_basis": "Full live warehouse seed-tab scan; count read from the visible entry.",
-          "quantity_confidence": "verified"
+            "slot": 3
+          }
         }
       }
     },
@@ -734,9 +735,9 @@
             "exp": "经验：3393/季",
             "income": "收入： 8.2万/季"
           },
-          "quantity_latest_known_basis": "Previously documented seed was absent from the full live warehouse seed-tab scan.",
+          "quantity_latest_known_basis": "2026-11-10 live full QQ warehouse seed scan after restock stopped.",
           "quantity_initial_snapshot": 96,
-          "quantity_latest_known_at": "2026-11-08T01:46:56+08:00",
+          "quantity_latest_known_at": "2026-11-10T00:59:35+08:00",
           "quantity_confidence": "verified"
         },
         "wechat": {
@@ -812,7 +813,7 @@
           "platform": "qq",
           "slot": "r4c1",
           "name": "梧桐种子",
-          "quantity_latest_known": 76,
+          "quantity_latest_known": 16,
           "mature_time": "12小时",
           "harvests": "1季",
           "yield_per_harvest": "345个/季",
@@ -830,13 +831,13 @@
             "income": "收入： ①） 9.6万/季"
           },
           "quantity_initial_snapshot": 76,
+          "quantity_latest_known_at": "2026-11-22T14:29:22.474314+08:00",
+          "quantity_latest_known_basis": "Complete live warehouse capture and Agent image reading",
+          "quantity_confidence": "verified",
           "latest_warehouse_position": {
             "page": 3,
-            "slot": 4
-          },
-          "quantity_latest_known_at": "2026-11-08T01:46:56+08:00",
-          "quantity_latest_known_basis": "Full live warehouse seed-tab scan; count read from the visible entry.",
-          "quantity_confidence": "verified"
+            "slot": 2
+          }
         }
       }
     },
@@ -848,7 +849,7 @@
           "platform": "qq",
           "slot": "s1r4c5",
           "name": "森野甜莓种子",
-          "quantity_latest_known": 4,
+          "quantity_latest_known": 0,
           "mature_time": "12小时",
           "harvests": "1季",
           "yield_per_harvest": "10个/季",
@@ -866,13 +867,9 @@
             "income": "收入： ◎5万/季"
           },
           "quantity_initial_snapshot": 68,
-          "quantity_confidence": "tracked",
-          "quantity_latest_known_basis": "Twenty seeds used in the verified 03:36 planting; remaining four visible in the 11:32 picker.",
-          "latest_warehouse_position": {
-            "page": 6,
-            "slot": 3
-          },
-          "quantity_latest_known_at": "2026-11-08T11:32:14+08:00"
+          "quantity_confidence": "verified",
+          "quantity_latest_known_basis": "2026-11-10 live full QQ warehouse seed scan after restock stopped.",
+          "quantity_latest_known_at": "2026-11-10T00:59:35+08:00"
         },
         "wechat": {
           "platform": "wechat",
@@ -911,13 +908,13 @@
           "platform": "qq",
           "slot": "r1c5",
           "name": "森野黄金芽种子",
-          "quantity_latest_known": 4,
+          "quantity_latest_known": 0,
           "quantity_confidence": "tracked",
-          "quantity_latest_known_basis": "Tracked from the 2026-11-08 01:46 full warehouse count of 7; 3 confirmed QQ 2x2 planting consumptions through 20:13 leave 4.",
+          "quantity_latest_known_basis": "2026-11-15 QQ实际种植扣减；qq-farm-planted-20261115-054509.json；森野黄金芽种子1、孔雀草种子20",
           "mature_time": "12小时",
           "harvests": "1季",
           "yield_per_harvest": "10个/季",
-          "exp_per_harvest": "18526/季",
+          "exp_per_harvest": "18852/季",
           "income_per_harvest": "50万/季",
           "fruit_value_display": "50000/个",
           "raw_detail_rows": {
@@ -926,16 +923,16 @@
             "fruit": "果实： 50000/个",
             "harvest": "可收：1季",
             "yield": "季产： 10个/季",
-            "exp": "经验：18095/季",
+            "exp": "经验：18852/季",
             "income": "收入： 50万/季"
           },
           "quantity_initial_snapshot": 1,
+          "quantity_latest_known_at": "2026-11-15T05:45:56.311537+08:00",
+          "details_observed_at": "2026-11-15T03:05:55+08:00",
           "latest_warehouse_position": {
             "page": 1,
             "slot": 4
-          },
-          "quantity_latest_known_at": "2026-11-08T20:13:03+08:00",
-          "details_observed_at": "2026-11-08T01:47:30+08:00"
+          }
         },
         "wechat": {
           "platform": "wechat",
@@ -972,7 +969,7 @@
           "platform": "qq",
           "slot": "s1r2c5",
           "name": "欢乐糖果种子",
-          "quantity_latest_known": 92,
+          "quantity_latest_known": 20,
           "mature_time": "8小时",
           "harvests": "1季",
           "yield_per_harvest": "230个/季",
@@ -990,13 +987,13 @@
             "income": "收入： の 5.5万/季"
           },
           "quantity_initial_snapshot": 92,
+          "quantity_latest_known_at": "2026-11-22T14:29:22.474314+08:00",
+          "quantity_latest_known_basis": "Complete live warehouse capture and Agent image reading",
+          "quantity_confidence": "verified",
           "latest_warehouse_position": {
-            "page": 5,
-            "slot": 2
-          },
-          "quantity_latest_known_at": "2026-11-08T01:46:56+08:00",
-          "quantity_latest_known_basis": "Full live warehouse seed-tab scan; count read from the visible entry.",
-          "quantity_confidence": "verified"
+            "page": 4,
+            "slot": 4
+          }
         },
         "wechat": {
           "platform": "wechat",
@@ -1056,13 +1053,13 @@
             "income": "收入： ①） 9.6万/季"
           },
           "quantity_initial_snapshot": 39,
+          "quantity_latest_known_at": "2026-11-22T14:29:22.474314+08:00",
+          "quantity_latest_known_basis": "Complete live warehouse capture and Agent image reading",
+          "quantity_confidence": "verified",
           "latest_warehouse_position": {
             "page": 2,
-            "slot": 3
-          },
-          "quantity_latest_known_at": "2026-11-08T01:46:56+08:00",
-          "quantity_latest_known_basis": "Full live warehouse seed-tab scan; count read from the visible entry.",
-          "quantity_confidence": "verified"
+            "slot": 1
+          }
         }
       }
     },
@@ -1074,7 +1071,7 @@
           "platform": "qq",
           "slot": "r1c4",
           "name": "泡泡棉花糖种子",
-          "quantity_latest_known": 18,
+          "quantity_latest_known": 9,
           "mature_time": "12小时",
           "harvests": "1季",
           "yield_per_harvest": "1380个/季",
@@ -1092,13 +1089,13 @@
             "income": "收入： 44万/季"
           },
           "quantity_initial_snapshot": 24,
+          "quantity_latest_known_at": "2026-11-22T14:33:27+08:00",
+          "quantity_latest_known_basis": "2026-11-22 verified resume: _sandbox/qq-farm-resume-20261122/resumed-round.json",
+          "quantity_confidence": "tracked",
           "latest_warehouse_position": {
             "page": 1,
             "slot": 3
-          },
-          "quantity_latest_known_at": "2026-11-08T01:46:56+08:00",
-          "quantity_latest_known_basis": "Full live warehouse seed-tab scan; count read from the visible entry.",
-          "quantity_confidence": "verified"
+          }
         },
         "wechat": {
           "platform": "wechat",
@@ -1158,14 +1155,14 @@
             "income": "收入： ◎22万/季"
           },
           "quantity_initial_snapshot": 4,
+          "quantity_latest_known_at": "2026-11-22T14:29:22.474314+08:00",
+          "quantity_latest_known_basis": "Complete live warehouse capture and Agent image reading",
+          "quantity_confidence": "verified",
+          "details_observed_at": "2026-11-08T01:46:23+08:00",
           "latest_warehouse_position": {
             "page": 1,
             "slot": 1
-          },
-          "quantity_latest_known_at": "2026-11-08T01:46:56+08:00",
-          "quantity_latest_known_basis": "Full live warehouse seed-tab scan; count read from the visible entry.",
-          "quantity_confidence": "verified",
-          "details_observed_at": "2026-11-08T01:46:23+08:00"
+          }
         },
         "wechat": {
           "platform": "wechat",
@@ -1226,13 +1223,13 @@
             "income": "收入： 8.2万/季"
           },
           "quantity_initial_snapshot": 696,
+          "quantity_latest_known_at": "2026-11-22T14:29:22.474314+08:00",
+          "quantity_latest_known_basis": "Complete live warehouse capture and Agent image reading",
+          "quantity_confidence": "verified",
           "latest_warehouse_position": {
-            "page": 6,
-            "slot": 2
-          },
-          "quantity_latest_known_at": "2026-11-08T01:46:56+08:00",
-          "quantity_latest_known_basis": "Full live warehouse seed-tab scan; count read from the visible entry.",
-          "quantity_confidence": "verified"
+            "page": 5,
+            "slot": 3
+          }
         },
         "wechat": {
           "platform": "wechat",
@@ -1292,13 +1289,13 @@
             "income": "收入： ①） 8.2万/季"
           },
           "quantity_initial_snapshot": 171,
+          "quantity_latest_known_at": "2026-11-22T14:29:22.474314+08:00",
+          "quantity_latest_known_basis": "Complete live warehouse capture and Agent image reading",
+          "quantity_confidence": "verified",
           "latest_warehouse_position": {
             "page": 5,
-            "slot": 5
-          },
-          "quantity_latest_known_at": "2026-11-08T01:46:56+08:00",
-          "quantity_latest_known_basis": "Full live warehouse seed-tab scan; count read from the visible entry.",
-          "quantity_confidence": "verified"
+            "slot": 1
+          }
         },
         "wechat": {
           "platform": "wechat",
@@ -1358,8 +1355,8 @@
             "income": "收入： 8.2万/季"
           },
           "quantity_initial_snapshot": 2,
-          "quantity_latest_known_at": "2026-11-08T01:46:56+08:00",
-          "quantity_latest_known_basis": "Previously documented seed was absent from the full live warehouse seed-tab scan.",
+          "quantity_latest_known_at": "2026-11-10T00:59:35+08:00",
+          "quantity_latest_known_basis": "2026-11-10 live full QQ warehouse seed scan after restock stopped.",
           "quantity_confidence": "verified"
         }
       }
@@ -1390,8 +1387,8 @@
             "income": "收入： 8.2万/季"
           },
           "quantity_initial_snapshot": 72,
-          "quantity_latest_known_at": "2026-11-08T01:46:56+08:00",
-          "quantity_latest_known_basis": "Previously documented seed was absent from the full live warehouse seed-tab scan.",
+          "quantity_latest_known_at": "2026-11-10T00:59:35+08:00",
+          "quantity_latest_known_basis": "2026-11-10 live full QQ warehouse seed scan after restock stopped.",
           "quantity_confidence": "verified"
         },
         "wechat": {
@@ -1435,7 +1432,7 @@
           "slot": "r3c5",
           "name": "紫薇种子",
           "quantity_latest_known": 52,
-          "quantity_latest_known_basis": "Full live warehouse seed-tab scan; count read from the visible entry.",
+          "quantity_latest_known_basis": "Complete live warehouse capture and Agent image reading",
           "mature_time": "12小时",
           "harvests": "1季",
           "yield_per_harvest": "345个/季",
@@ -1453,12 +1450,12 @@
             "income": "收入： 9.6万/季"
           },
           "quantity_initial_snapshot": 76,
+          "quantity_latest_known_at": "2026-11-22T14:29:22.474314+08:00",
+          "quantity_confidence": "verified",
           "latest_warehouse_position": {
             "page": 3,
-            "slot": 3
-          },
-          "quantity_latest_known_at": "2026-11-08T01:46:56+08:00",
-          "quantity_confidence": "verified"
+            "slot": 1
+          }
         }
       }
     },
@@ -1488,13 +1485,13 @@
             "income": "收入： 8.2万/季"
           },
           "quantity_initial_snapshot": 127,
+          "quantity_latest_known_at": "2026-11-22T14:29:22.474314+08:00",
+          "quantity_latest_known_basis": "Complete live warehouse capture and Agent image reading",
+          "quantity_confidence": "verified",
           "latest_warehouse_position": {
-            "page": 5,
-            "slot": 4
-          },
-          "quantity_latest_known_at": "2026-11-08T01:46:56+08:00",
-          "quantity_latest_known_basis": "Full live warehouse seed-tab scan; count read from the visible entry.",
-          "quantity_confidence": "verified"
+            "page": 4,
+            "slot": 5
+          }
         },
         "wechat": {
           "platform": "wechat",
@@ -1536,7 +1533,7 @@
           "platform": "qq",
           "slot": "s2r4c2",
           "name": "艾草种子",
-          "quantity_latest_known": 298,
+          "quantity_latest_known": 274,
           "mature_time": "8小时",
           "harvests": "2季",
           "yield_per_harvest": "172个/季",
@@ -1554,13 +1551,13 @@
             "income": "收入： ©. 4.1万/季"
           },
           "quantity_initial_snapshot": 298,
+          "quantity_latest_known_at": "2026-11-22T14:29:22.474314+08:00",
+          "quantity_latest_known_basis": "Complete live warehouse capture and Agent image reading",
+          "quantity_confidence": "verified",
           "latest_warehouse_position": {
-            "page": 7,
-            "slot": 3
-          },
-          "quantity_latest_known_at": "2026-11-08T01:46:56+08:00",
-          "quantity_latest_known_basis": "Full live warehouse seed-tab scan; count read from the visible entry.",
-          "quantity_confidence": "verified"
+            "page": 5,
+            "slot": 5
+          }
         },
         "wechat": {
           "platform": "wechat",
@@ -1602,16 +1599,12 @@
           "platform": "qq",
           "slot": "picker-p2c2-2026-10-24",
           "name": "茱萸种子",
-          "quantity_latest_known": 30,
+          "quantity_latest_known": 10,
           "quantity_first_observed": 30,
           "quantity_first_observed_at": "2026-10-24T18:28:15+08:00",
           "quantity_confidence": "verified",
-          "quantity_latest_known_basis": "Full live warehouse seed-tab scan; count read from the visible entry.",
-          "latest_warehouse_position": {
-            "page": 2,
-            "slot": 1
-          },
-          "quantity_latest_known_at": "2026-11-08T01:46:56+08:00",
+          "quantity_latest_known_basis": "Complete live warehouse capture and Agent image reading",
+          "quantity_latest_known_at": "2026-11-22T14:29:22.474314+08:00",
           "mature_time": "12小时",
           "harvests": "1季",
           "yield_per_harvest": "357个/季",
@@ -1619,7 +1612,11 @@
           "income_per_harvest": "9.9万/季",
           "fruit_value_display": "280/个",
           "details_observed_at": "2026-11-08T01:47:29+08:00",
-          "seed_price_display": "2000"
+          "seed_price_display": "2000",
+          "latest_warehouse_position": {
+            "page": 1,
+            "slot": 4
+          }
         },
         "wechat": {
           "platform": "wechat",
@@ -1676,8 +1673,8 @@
             "income": "收入： 4.8万/季"
           },
           "quantity_initial_snapshot": 23,
-          "quantity_latest_known_at": "2026-11-08T01:46:56+08:00",
-          "quantity_latest_known_basis": "Previously documented seed was absent from the full live warehouse seed-tab scan.",
+          "quantity_latest_known_at": "2026-11-10T00:59:35+08:00",
+          "quantity_latest_known_basis": "2026-11-10 live full QQ warehouse seed scan after restock stopped.",
           "quantity_confidence": "verified"
         }
       }
@@ -1708,13 +1705,13 @@
             "income": "收入： ①） 9.6万/季"
           },
           "quantity_initial_snapshot": 44,
+          "quantity_latest_known_at": "2026-11-22T14:29:22.474314+08:00",
+          "quantity_latest_known_basis": "Complete live warehouse capture and Agent image reading",
+          "quantity_confidence": "verified",
           "latest_warehouse_position": {
-            "page": 3,
-            "slot": 2
-          },
-          "quantity_latest_known_at": "2026-11-08T01:46:56+08:00",
-          "quantity_latest_known_basis": "Full live warehouse seed-tab scan; count read from the visible entry.",
-          "quantity_confidence": "verified"
+            "page": 2,
+            "slot": 5
+          }
         }
       }
     },
@@ -1726,7 +1723,7 @@
           "platform": "qq",
           "slot": "s1r2c3",
           "name": "蔷薇种子",
-          "quantity_latest_known": 17,
+          "quantity_latest_known": 0,
           "mature_time": "8小时",
           "harvests": "2季",
           "yield_per_harvest": "172个/季",
@@ -1744,13 +1741,13 @@
             "income": "收入： 4.1万/季"
           },
           "quantity_initial_snapshot": 17,
+          "quantity_latest_known_at": "2026-11-18T13:53:39.688035+08:00",
+          "quantity_latest_known_basis": "Absent from complete live warehouse capture",
+          "quantity_confidence": "verified",
           "latest_warehouse_position": {
             "page": 5,
             "slot": 1
-          },
-          "quantity_latest_known_at": "2026-11-08T01:46:56+08:00",
-          "quantity_latest_known_basis": "Full live warehouse seed-tab scan; count read from the visible entry.",
-          "quantity_confidence": "verified"
+          }
         }
       }
     },
@@ -1780,13 +1777,13 @@
             "income": "收入： 4.1万/季"
           },
           "quantity_initial_snapshot": 30,
+          "quantity_latest_known_at": "2026-11-22T14:29:22.474314+08:00",
+          "quantity_latest_known_basis": "Complete live warehouse capture and Agent image reading",
+          "quantity_confidence": "verified",
           "latest_warehouse_position": {
             "page": 4,
-            "slot": 4
-          },
-          "quantity_latest_known_at": "2026-11-08T01:46:56+08:00",
-          "quantity_latest_known_basis": "Full live warehouse seed-tab scan; count read from the visible entry.",
-          "quantity_confidence": "verified"
+            "slot": 2
+          }
         }
       }
     },
@@ -1816,8 +1813,8 @@
             "income": "收入： 8.2万/季"
           },
           "quantity_initial_snapshot": 1,
-          "quantity_latest_known_at": "2026-11-08T01:46:56+08:00",
-          "quantity_latest_known_basis": "Previously documented seed was absent from the full live warehouse seed-tab scan.",
+          "quantity_latest_known_at": "2026-11-10T00:59:35+08:00",
+          "quantity_latest_known_basis": "2026-11-10 live full QQ warehouse seed scan after restock stopped.",
           "quantity_confidence": "verified"
         }
       }
@@ -1830,7 +1827,7 @@
           "platform": "qq",
           "slot": "r4c5",
           "name": "铃兰种子",
-          "quantity_latest_known": 84,
+          "quantity_latest_known": 92,
           "mature_time": "12小时",
           "harvests": "1季",
           "yield_per_harvest": "345个/季",
@@ -1848,13 +1845,13 @@
             "income": "收入： 8.2万/季"
           },
           "quantity_initial_snapshot": 84,
+          "quantity_latest_known_at": "2026-11-22T14:29:22.474314+08:00",
+          "quantity_latest_known_basis": "Complete live warehouse capture and Agent image reading",
+          "quantity_confidence": "verified",
           "latest_warehouse_position": {
             "page": 4,
-            "slot": 3
-          },
-          "quantity_latest_known_at": "2026-11-08T01:46:56+08:00",
-          "quantity_latest_known_basis": "Full live warehouse seed-tab scan; count read from the visible entry.",
-          "quantity_confidence": "verified"
+            "slot": 1
+          }
         }
       }
     },
@@ -1884,13 +1881,13 @@
             "income": "收入： 9.6万/季"
           },
           "quantity_initial_snapshot": 40,
+          "quantity_latest_known_at": "2026-11-22T14:29:22.474314+08:00",
+          "quantity_latest_known_basis": "Complete live warehouse capture and Agent image reading",
+          "quantity_confidence": "verified",
           "latest_warehouse_position": {
-            "page": 3,
-            "slot": 1
-          },
-          "quantity_latest_known_at": "2026-11-08T01:46:56+08:00",
-          "quantity_latest_known_basis": "Full live warehouse seed-tab scan; count read from the visible entry.",
-          "quantity_confidence": "verified"
+            "page": 2,
+            "slot": 4
+          }
         }
       }
     },
@@ -1902,7 +1899,7 @@
           "platform": "qq",
           "slot": "r4c4",
           "name": "银杏树苗种子",
-          "quantity_latest_known": 121,
+          "quantity_latest_known": 97,
           "mature_time": "8小时",
           "harvests": "2季",
           "yield_per_harvest": "172个/季",
@@ -1919,14 +1916,14 @@
             "exp": "经验：1696/季",
             "income": "收入： ◎4.1万/季"
           },
-          "quantity_latest_known_basis": "Full live warehouse seed-tab scan; count read from the visible entry.",
+          "quantity_latest_known_basis": "Complete live warehouse capture and Agent image reading",
           "quantity_initial_snapshot": 105,
+          "quantity_latest_known_at": "2026-11-22T14:29:22.474314+08:00",
+          "quantity_confidence": "verified",
           "latest_warehouse_position": {
-            "page": 4,
-            "slot": 2
-          },
-          "quantity_latest_known_at": "2026-11-08T01:46:56+08:00",
-          "quantity_confidence": "verified"
+            "page": 3,
+            "slot": 5
+          }
         }
       }
     },
@@ -1956,13 +1953,13 @@
             "income": "收入： 4.1万/季"
           },
           "quantity_initial_snapshot": 28,
+          "quantity_latest_known_at": "2026-11-22T14:29:22.474314+08:00",
+          "quantity_latest_known_basis": "Complete live warehouse capture and Agent image reading",
+          "quantity_confidence": "verified",
           "latest_warehouse_position": {
             "page": 4,
-            "slot": 5
-          },
-          "quantity_latest_known_at": "2026-11-08T01:46:56+08:00",
-          "quantity_latest_known_basis": "Full live warehouse seed-tab scan; count read from the visible entry.",
-          "quantity_confidence": "verified"
+            "slot": 3
+          }
         }
       }
     },
@@ -1992,8 +1989,8 @@
             "income": "收入： 8.2万/季"
           },
           "quantity_initial_snapshot": 2,
-          "quantity_latest_known_at": "2026-11-08T01:46:56+08:00",
-          "quantity_latest_known_basis": "Previously documented seed was absent from the full live warehouse seed-tab scan.",
+          "quantity_latest_known_at": "2026-11-10T00:59:35+08:00",
+          "quantity_latest_known_basis": "2026-11-10 live full QQ warehouse seed scan after restock stopped.",
           "quantity_confidence": "verified"
         }
       }
@@ -2006,7 +2003,7 @@
           "platform": "qq",
           "slot": "r3c1",
           "name": "黄金果种子",
-          "quantity_latest_known": 63,
+          "quantity_latest_known": 3,
           "mature_time": "12小时",
           "harvests": "1季",
           "yield_per_harvest": "345个/季",
@@ -2024,13 +2021,13 @@
             "income": "收入： ①） 9.6万/季"
           },
           "quantity_initial_snapshot": 63,
+          "quantity_latest_known_at": "2026-11-22T14:29:22.474314+08:00",
+          "quantity_latest_known_basis": "Complete live warehouse capture and Agent image reading",
+          "quantity_confidence": "verified",
           "latest_warehouse_position": {
             "page": 2,
-            "slot": 4
-          },
-          "quantity_latest_known_at": "2026-11-08T01:46:56+08:00",
-          "quantity_latest_known_basis": "Full live warehouse seed-tab scan; count read from the visible entry.",
-          "quantity_confidence": "verified"
+            "slot": 2
+          }
         },
         "wechat": {
           "platform": "wechat",
@@ -2072,7 +2069,7 @@
           "platform": "qq",
           "slot": "warehouse-p6c3-2026-10-28",
           "name": "森野白桃种子",
-          "quantity_latest_known": 48,
+          "quantity_latest_known": 0,
           "mature_time": "12小时",
           "harvests": "1季",
           "yield_per_harvest": "10个/季",
@@ -2089,12 +2086,12 @@
             "income": "收入：5万/季"
           },
           "quantity_confidence": "tracked",
-          "quantity_latest_known_basis": "Tracked from the 2026-11-08 01:46 full warehouse count of 88; 40 confirmed QQ ordinary planting consumptions through 20:13 leave 48.",
+          "quantity_latest_known_basis": "2026-11-10 10:00–10:01 QQ正式种植完成：黄金芽1、白桃12耗尽、22号空地接续甜橙8；本项扣减12。",
+          "quantity_latest_known_at": "2026-11-10T10:01:38+08:00",
           "latest_warehouse_position": {
             "page": 6,
-            "slot": 4
-          },
-          "quantity_latest_known_at": "2026-11-08T20:13:03+08:00"
+            "slot": 3
+          }
         },
         "wechat": {
           "platform": "wechat",
@@ -2134,7 +2131,7 @@
           "platform": "qq",
           "slot": "warehouse-p4c1-2026-10-28",
           "name": "天山红枫种子",
-          "quantity_latest_known": 18,
+          "quantity_latest_known": 0,
           "mature_time": "12小时",
           "harvests": "1季",
           "yield_per_harvest": "351个/季",
@@ -2152,12 +2149,12 @@
             "income": "收入：9.8万/季"
           },
           "quantity_confidence": "verified",
-          "quantity_latest_known_basis": "Full live warehouse seed-tab scan; count read from the visible entry.",
+          "quantity_latest_known_basis": "Absent from complete live warehouse capture",
+          "quantity_latest_known_at": "2026-11-18T13:53:39.688035+08:00",
           "latest_warehouse_position": {
             "page": 4,
             "slot": 1
-          },
-          "quantity_latest_known_at": "2026-11-08T01:46:56+08:00"
+          }
         },
         "wechat": {
           "platform": "wechat",
@@ -2198,7 +2195,7 @@
           "platform": "qq",
           "slot": "warehouse-p6c4-2026-10-28",
           "name": "森野甜橙种子",
-          "quantity_latest_known": 108,
+          "quantity_latest_known": 0,
           "mature_time": "12小时",
           "harvests": "1季",
           "yield_per_harvest": "10个/季",
@@ -2214,13 +2211,13 @@
             "exp": "经验：3433/季",
             "income": "收入：5万/季"
           },
-          "quantity_confidence": "verified",
-          "quantity_latest_known_basis": "Full live warehouse seed-tab scan; count read from the visible entry.",
+          "quantity_confidence": "tracked",
+          "quantity_latest_known_basis": "2026-11-14 QQ实际种植扣减；qq-farm-planted-20261114-215649.json；森野黄金芽种子1、森野甜橙种子8、孔雀草种子12",
+          "quantity_latest_known_at": "2026-11-14T21:56:49+08:00",
           "latest_warehouse_position": {
             "page": 6,
-            "slot": 5
-          },
-          "quantity_latest_known_at": "2026-11-08T01:46:56+08:00"
+            "slot": 3
+          }
         },
         "wechat": {
           "platform": "wechat",
@@ -2261,21 +2258,21 @@
           "name": "森野红柚种子",
           "quantity_first_observed": 132,
           "quantity_first_observed_at": "2026-11-08T01:46:56+08:00",
-          "quantity_latest_known": 132,
-          "latest_warehouse_position": {
-            "page": 7,
-            "slot": 1
-          },
-          "quantity_latest_known_at": "2026-11-08T01:46:56+08:00",
-          "quantity_latest_known_basis": "Full live warehouse seed-tab scan; count read from the visible entry.",
-          "quantity_confidence": "verified",
+          "quantity_latest_known": 0,
+          "quantity_latest_known_at": "2026-11-14T13:20:47.715813+08:00",
+          "quantity_latest_known_basis": "2026-11-14 resumed round, qq-farm-planted-20261114-131952.json and five confirmed radish harvests",
+          "quantity_confidence": "tracked",
           "mature_time": "12小时",
           "harvests": "1季",
           "yield_per_harvest": "10个/季",
           "exp_per_harvest": "3474/季",
           "income_per_harvest": "5万/季",
           "fruit_value_display": "5000/个",
-          "details_observed_at": "2026-11-08T01:47:09+08:00"
+          "details_observed_at": "2026-11-08T01:47:09+08:00",
+          "latest_warehouse_position": {
+            "page": 6,
+            "slot": 4
+          }
         },
         "wechat": {
           "platform": "wechat",
@@ -2306,14 +2303,10 @@
           "name": "白萝卜种子",
           "quantity_first_observed": 24,
           "quantity_first_observed_at": "2026-11-08T01:46:56+08:00",
-          "quantity_latest_known": 24,
-          "latest_warehouse_position": {
-            "page": 7,
-            "slot": 4
-          },
-          "quantity_latest_known_at": "2026-11-08T01:46:56+08:00",
-          "quantity_latest_known_basis": "Full live warehouse seed-tab scan; count read from the visible entry.",
-          "quantity_confidence": "verified",
+          "quantity_latest_known": 2946,
+          "quantity_latest_known_at": "2026-11-22T14:33:27+08:00",
+          "quantity_latest_known_basis": "2026-11-22 verified resume: _sandbox/qq-farm-resume-20261122/resumed-round.json",
+          "quantity_confidence": "tracked",
           "mature_time": "1分钟",
           "harvests": "1季",
           "yield_per_harvest": "5个/季",
@@ -2322,7 +2315,11 @@
           "fruit_value_display": "2/个",
           "details_observed_at": "2026-11-08T01:47:11+08:00",
           "seed_price_display": "1",
-          "seed_grade_display": "1品"
+          "seed_grade_display": "1品",
+          "latest_warehouse_position": {
+            "page": 6,
+            "slot": 1
+          }
         }
       }
     },
@@ -2353,13 +2350,104 @@
           "seed_price_display": "2000"
         }
       }
+    },
+    {
+      "name": "森野可可豆种子",
+      "image": "assets/seeds/seed-050.png",
+      "image_source": {
+        "file": "_sandbox/qq-seed-detail-inspection-20261117-180357-536535/seed-13.png",
+        "sha256": "67c80da0bd582751462b3b195d25e4b09605c1bb326fb7cb5165bced115fb8d0",
+        "rect": [
+          269,
+          542,
+          333,
+          606
+        ]
+      },
+      "observations": {
+        "qq": {
+          "platform": "qq",
+          "name": "森野可可豆种子",
+          "quantity_first_observed": 132,
+          "quantity_first_observed_at": "2026-11-17T18:04:44+08:00",
+          "mature_time": "12小时",
+          "harvests": "1季",
+          "yield_per_harvest": "10个/季",
+          "exp_per_harvest": "3555/季",
+          "income_per_harvest": "5万/季",
+          "seed_price_display": "1000",
+          "fruit_value_display": "5000/个",
+          "details_observed_at": "2026-11-17T18:04:44+08:00",
+          "quantity_latest_known": 126,
+          "quantity_latest_known_at": "2026-11-22T14:29:22.474314+08:00",
+          "quantity_confidence": "verified",
+          "quantity_latest_known_basis": "Complete live warehouse capture and Agent image reading",
+          "latest_warehouse_position": {
+            "page": 3,
+            "slot": 4
+          }
+        }
+      }
+    },
+    {
+      "name": "香瓜种子",
+      "image": null,
+      "observations": {
+        "qq": {
+          "platform": "qq",
+          "name": "香瓜种子",
+          "quantity_latest_known": 0,
+          "quantity_latest_known_at": "2026-11-10T01:51:47+08:00",
+          "quantity_confidence": "tracked",
+          "quantity_latest_known_basis": "User confirmed selling all mistakenly purchased melon seeds on 2026-11-10."
+        }
+      }
+    },
+    {
+      "name": "芹叶铁线莲种子",
+      "image": "assets/seeds/seed-051.png",
+      "image_source": {
+        "file": "_sandbox/qq-farm-resume-20261122/new-seed-detail.png",
+        "sha256": "2758f10dbe43efff46c02eec19830e00b55930aac921974d045636017aeda36e",
+        "rect": [
+          485,
+          326,
+          549,
+          390
+        ]
+      },
+      "observations": {
+        "qq": {
+          "platform": "qq",
+          "name": "芹叶铁线莲种子",
+          "quantity_first_observed": 4,
+          "quantity_first_observed_at": "2026-11-22T14:28:03+08:00",
+          "mature_time": "12小时",
+          "harvests": "1季",
+          "yield_per_harvest": "376个/季",
+          "exp_per_harvest": "4195/季",
+          "income_per_harvest": "10万/季",
+          "seed_price_display": "2000",
+          "fruit_value_display": "280/个",
+          "details_observed_at": "2026-11-22T14:28:03+08:00",
+          "quantity_latest_known": 4,
+          "quantity_latest_known_at": "2026-11-22T14:29:22.474314+08:00",
+          "quantity_confidence": "verified",
+          "quantity_latest_known_basis": "Complete live warehouse capture and Agent image reading",
+          "latest_warehouse_position": {
+            "page": 1,
+            "slot": 5
+          }
+        }
+      }
     }
   ],
   "latest_warehouse_scan": {
     "qq": {
-      "started_at": "2026-11-08T01:46:23+08:00",
-      "completed_at": "2026-11-08T01:46:56+08:00",
-      "in_stock_entries": 34
+      "completed_at": "2026-11-22T14:29:22.474314+08:00",
+      "in_stock_entries": 26,
+      "total_quantity": 5186,
+      "source": "farm_inventory capture with Agent verified observations"
     },
     "wechat": {
       "observed_at": "2026-11-09",

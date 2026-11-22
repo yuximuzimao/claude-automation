@@ -128,7 +128,7 @@ def main():
     modes.add_argument('--image',type=Path,help='Recognize a saved crop or window; never input.')
     parser.add_argument('--max-visits',type=int,default=100, help='Safety bound on friends, not action quota; normal runs continue until visible disabled counters show zero.')
     args=parser.parse_args()
-    progress={'stage':'prepare','friend_visit':0,'grass_gestures':0,'bug_gestures':0}
+    progress={'stage':'prepare','friend_visit':0,'grass_gestures':0,'bug_gestures':0,'level_up_dismissals':0}
     try:
         if not 1<=args.max_visits<=100:raise ValueError('INVALID_VISIT_LIMIT')
         reader=MenuReader()
@@ -162,10 +162,13 @@ def main():
             drag_once(helper, payload)
             sleep(.7)
         def home():click(return_home_point(frame,'qq',layout),800)
+        def after_gesture():
+            progress['level_up_dismissals'] += dismiss_level_up(
+                lambda rect: capture_region(target['frame'], rect), click)
         reason=sweep(click,inspect,drag,home,find_point(fixed['home']['points'],'qq','friends'),
                      find_point(scenes['friend-list']['views']['first-visit']['points'],'qq','first-visit'),
                      next_points,path[0],progress,args.max_visits,
-                     after_gesture=lambda: dismiss_level_up(lambda rect: capture_region(target['frame'], rect), click))
+                     after_gesture=after_gesture)
         print(json.dumps({'status':'completed' if reason=='shared_quota_exhausted' else 'stopped_returned_home','reason':reason,'shared_remaining':0 if reason=='shared_quota_exhausted' else None,**progress},ensure_ascii=False))
         return 0 if reason=='shared_quota_exhausted' else 2
     except (OSError,ValueError,KeyError,TypeError,subprocess.SubprocessError,FertilizerStop,ActionCancelled,ActionCleanupError) as exc:
