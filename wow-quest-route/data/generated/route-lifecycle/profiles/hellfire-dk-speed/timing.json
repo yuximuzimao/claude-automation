@@ -1,5 +1,5 @@
 {
-  "center_minutes": 169.163,
+  "center_minutes": 169.279,
   "complete": true,
   "component_rows": [
     {
@@ -311,7 +311,7 @@
     {
       "component": "move",
       "edge_id": "a0176->a0186",
-      "seconds": 66.0,
+      "seconds": 73.0,
       "step_id": "step-09"
     },
     {
@@ -1590,7 +1590,7 @@
       "task_id": 10351
     }
   ],
-  "input_fingerprint": "6469b5aa88e68e5ce5aadfea8a89715f4f5235221d7a2a3fc803e105397d1c96",
+  "input_fingerprint": "d9aa2ff0cf2aeca2f19f21e07bda0e2c1b98dd16357a6e4013fb43c4c9e19397",
   "issues": [
     {
       "action_id": "a0053",
@@ -1657,7 +1657,7 @@
       "task_id": 10134
     }
   ],
-  "known_seconds": 10149.767,
+  "known_seconds": 10156.767,
   "model_id": "component-wall-clock-v2",
   "point_estimate_complete": true,
   "profile_id": "hellfire-dk-speed",
@@ -1665,8 +1665,8 @@
     "basis": "component_relative_uncertainty"
   },
   "range_minutes": [
-    127.201,
-    211.125
+    127.3,
+    211.259
   ],
   "status": "pass",
   "steps": [
@@ -1878,23 +1878,23 @@
       "unresolved_component_count": 0
     },
     {
-      "center_minutes": 7.215,
+      "center_minutes": 7.332,
       "complete": true,
       "components": {
         "accept_turnin_seconds": 242.4,
-        "move_seconds": 154.494,
+        "move_seconds": 161.494,
         "objective_service_seconds": 36.0,
         "special_seconds": 0.0,
         "wait_seconds": 0.0
       },
-      "known_seconds": 432.894,
+      "known_seconds": 439.894,
       "point_estimate_complete": true,
       "range_basis": {
         "basis": "component_relative_uncertainty"
       },
       "range_minutes": [
-        6.134,
-        8.296
+        6.233,
+        8.43
       ],
       "step_id": "step-09",
       "title": "沙纳尔后半 → 猎鹰 → 萨尔玛 → 猎鹰",

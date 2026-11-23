@@ -8,7 +8,7 @@
 2. 需要找文件时读`docs/INDEX.md`。
 3. 涉及Task Card、Route Profile/Program、Observation、规则/模型、Route Atlas业务语义、发布或迁移的修改，进入`docs/verified-routes/ROUTE-DESIGN-PROCESS.md`分类。
 4. SOP命中owner后，只读该owner及它明确要求的直接下游；实际操作方式就在对应owner中。
-5. ERROR-BOOK与archive只按当前问题定向检索。
+5. ERROR-BOOK与archive只按当前问题定向检索。查找阶段归档从[历史索引](docs/INDEX.md#历史)进入。
 
 ## 稳定快捷入口
 

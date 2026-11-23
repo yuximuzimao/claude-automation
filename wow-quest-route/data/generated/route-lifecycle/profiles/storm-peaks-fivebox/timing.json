@@ -1,6 +1,6 @@
 {
-  "center_minutes": 583.157,
-  "complete": true,
+  "center_minutes": null,
+  "complete": false,
   "component_rows": [
     {
       "component": "move",
@@ -580,12 +580,6 @@
     },
     {
       "component": "move",
-      "edge_id": "a0323->a0326",
-      "seconds": 270.0,
-      "step_id": "step-13"
-    },
-    {
-      "component": "move",
       "edge_id": "a0326->a0332",
       "seconds": 90.04829475512713,
       "step_id": "step-13"
@@ -790,6 +784,12 @@
     },
     {
       "component": "move",
+      "edge_id": "a0448->a0450",
+      "seconds": 137.0,
+      "step_id": "step-20"
+    },
+    {
+      "component": "move",
       "edge_id": "a0450->a0452",
       "seconds": 33.47180831366671,
       "step_id": "step-20"
@@ -828,6 +828,12 @@
       "component": "move",
       "edge_id": "a0469->a0471",
       "seconds": 12.063907653711734,
+      "step_id": "step-20"
+    },
+    {
+      "component": "move",
+      "edge_id": "a0471->a0474",
+      "seconds": 137.0,
       "step_id": "step-20"
     },
     {
@@ -3874,7 +3880,7 @@
       "task_id": 13058
     }
   ],
-  "input_fingerprint": "70510f54156dd1de4f09e49541b916d177378ffc9758569798e9581f4b4edcbf",
+  "input_fingerprint": "0b69e12f56a1571cd6ea2a9429f7b609bd567ad517858a973963d4930f03d8d6",
   "issues": [
     {
       "action_id": "a0066",
@@ -3895,6 +3901,12 @@
       "step_id": "step-04"
     },
     {
+      "edge_id": "a0323->a0326",
+      "kind": "flight_edge_binding_required",
+      "severity": "requirement",
+      "step_id": "step-13"
+    },
+    {
       "action_id": "a0343a",
       "edge_id": "a0342->a0344",
       "kind": "movement_action_timing_input_required",
@@ -3902,20 +3914,6 @@
       "resolved_by": "legacy_step_baseline",
       "severity": "info",
       "step_id": "step-15"
-    },
-    {
-      "edge_id": "a0448->a0450",
-      "kind": "flight_edge_binding_required",
-      "resolved_by": "legacy_step_baseline",
-      "severity": "info",
-      "step_id": "step-20"
-    },
-    {
-      "edge_id": "a0471->a0474",
-      "kind": "flight_edge_binding_required",
-      "resolved_by": "legacy_step_baseline",
-      "severity": "info",
-      "step_id": "step-20"
     },
     {
       "action_id": "a0214",
@@ -3973,21 +3971,20 @@
       "severity": "info",
       "step_id": "step-15",
       "task_id": 12882
+    },
+    {
+      "kind": "timing_point_estimate_incomplete",
+      "scope": "profile",
+      "severity": "requirement"
     }
   ],
-  "known_seconds": 34989.408,
+  "known_seconds": 34854.625,
   "model_id": "component-wall-clock-v2",
-  "point_estimate_complete": true,
+  "point_estimate_complete": false,
   "profile_id": "storm-peaks-fivebox",
-  "range_basis": {
-    "basis": "sum_of_step_ranges",
-    "legacy_baseline_steps": 4
-  },
-  "range_minutes": [
-    416.785,
-    749.424
-  ],
-  "status": "pass",
+  "range_basis": null,
+  "range_minutes": null,
+  "status": "requirements",
   "steps": [
     {
       "center_minutes": 1.488,
@@ -4429,27 +4426,22 @@
       "unresolved_component_count": 0
     },
     {
-      "center_minutes": 25.342,
-      "complete": true,
+      "center_minutes": null,
+      "complete": false,
       "components": {
         "accept_turnin_seconds": 291.0,
-        "move_seconds": 599.517,
+        "move_seconds": 329.517,
         "objective_service_seconds": 630.0,
         "special_seconds": 0.0,
         "wait_seconds": 0.0
       },
-      "known_seconds": 1520.517,
-      "point_estimate_complete": true,
-      "range_basis": {
-        "basis": "component_relative_uncertainty"
-      },
-      "range_minutes": [
-        19.586,
-        31.098
-      ],
+      "known_seconds": 1250.517,
+      "point_estimate_complete": false,
+      "range_basis": null,
+      "range_minutes": null,
       "step_id": "step-13",
       "title": "接清算 → 炉石 → 布德克拉格 → 丹尼芬雷 → 敏锐嗅觉",
-      "unresolved_component_count": 0
+      "unresolved_component_count": 1
     },
     {
       "center_minutes": 7.453,
@@ -4617,25 +4609,23 @@
       "unresolved_component_count": 0
     },
     {
-      "center_minutes": 27.7,
+      "center_minutes": 29.954,
       "complete": true,
       "components": {
         "accept_turnin_seconds": 242.4,
-        "move_seconds": 133.817,
+        "move_seconds": 407.817,
         "objective_service_seconds": 1147.0,
         "special_seconds": 0.0,
         "wait_seconds": 0.0
       },
-      "known_seconds": 1662.0,
+      "known_seconds": 1797.217,
       "point_estimate_complete": true,
       "range_basis": {
-        "basis": "legacy_step_baseline_residual",
-        "residual_seconds": 138.783,
-        "source_ref": "docs/archive/generated/2026-09-route-lifecycle-legacy-chain/route-models/storm-peaks-fivebox-timing.json"
+        "basis": "component_relative_uncertainty"
       },
       "range_minutes": [
-        20.8,
-        34.7
+        21.758,
+        38.149
       ],
       "step_id": "step-20",
       "title": "系统飞唐卡洛 → 雷蹄记忆 → 嚎风洞穴 → 北风 → 回布德克拉格",
@@ -4645,8 +4635,8 @@
   "summary": {
     "error_count": 0,
     "issue_count": 12,
-    "range_model_status": "resolved",
-    "requirement_count": 0,
+    "range_model_status": "requirements",
+    "requirement_count": 2,
     "step_count": 28
   }
 }

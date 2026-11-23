@@ -26,6 +26,7 @@
 | Task Card机器数据 | `../data/task-cards/` |
 | Route Profile机器数据 | `../data/route-profiles/` |
 | Route Program机器数据 | `../data/route-programs/` |
+| 系统飞行秒数与航段绑定 | `../data/timing/leatrix-flight-times.json`、`../data/timing/flight-edge-bindings.json` |
 | Character Profile机器配置 | `../data/character-profiles/` |
 | Error Book | `verified-routes/ERROR-BOOK.md` |
 | Tests目录 | `../tests/README.md` |
@@ -77,6 +78,6 @@
 - `archive/lib/`
 - `archive/tests/`
 - `archive/tasks/`
-- 最新阶段NEAT：`archive/neat/2026-11-05-icecrown-shadow-vault-live-run-neat.md`；上一阶段：`archive/neat/2026-10-18-storm-timing-dk-route-retirement-neat.md`
+- 最近阶段归档见 [Leatrix 飞行估时发布](archive/neat/2026-11-24-leatrix-flight-timing-publication.md) 和 [冰冠第二组实跑](archive/neat/2026-11-05-icecrown-shadow-vault-live-run-neat.md)。
 - Route Lifecycle架构迁移历史：`archive/analysis/2026-09-21-route-lifecycle-migration-history.md`
 - Publisher替代期页面/对拍产物：`archive/routes/2026-09-route-lifecycle-publisher-cutover/`

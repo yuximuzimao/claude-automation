@@ -5,7 +5,7 @@
     {
       "component": "move",
       "edge_id": "a0001->visit-entry-dalaran",
-      "seconds": 123.0,
+      "seconds": 141.0,
       "step_id": "step-01"
     },
     {
@@ -2155,7 +2155,7 @@
       "task_id": 12592
     }
   ],
-  "input_fingerprint": "c8373f3392f63f36191bfc5f6464390332b0df29b934ee61960f37e4aa180251",
+  "input_fingerprint": "08c754fe348cc0bc324765e4f40be8cf0ba2e47604ddf92eb7e21425f1b61efa",
   "issues": [
     {
       "kind": "upstream_stage5_requirements",
@@ -2342,7 +2342,7 @@
       "severity": "requirement"
     }
   ],
-  "known_seconds": 11320.583,
+  "known_seconds": 11338.583,
   "model_id": "component-wall-clock-v2",
   "point_estimate_complete": false,
   "profile_id": "sholazar-fivebox",
@@ -2355,12 +2355,12 @@
       "complete": false,
       "components": {
         "accept_turnin_seconds": 135.6,
-        "move_seconds": 150.401,
+        "move_seconds": 168.401,
         "objective_service_seconds": 0.0,
         "special_seconds": 0.0,
         "wait_seconds": 0.0
       },
-      "known_seconds": 286.001,
+      "known_seconds": 304.001,
       "point_estimate_complete": false,
       "range_basis": null,
       "range_minutes": null,

@@ -299,7 +299,7 @@
     {
       "component": "move",
       "edge_id": "a0168->a0170",
-      "seconds": 64.0,
+      "seconds": 77.0,
       "step_id": "step-11"
     },
     {
@@ -598,6 +598,18 @@
     },
     {
       "component": "move",
+      "edge_id": "a0355->visit-p102-winterhoof",
+      "seconds": 74.0,
+      "step_id": "step-23"
+    },
+    {
+      "component": "move",
+      "edge_id": "visit-p102-winterhoof->a0361",
+      "seconds": 75.0,
+      "step_id": "step-23"
+    },
+    {
+      "component": "move",
       "edge_id": "a0361->a0363",
       "seconds": 31.13463177846968,
       "step_id": "step-23"
@@ -612,6 +624,18 @@
       "component": "move",
       "edge_id": "a0366->a0368",
       "seconds": 0.0,
+      "step_id": "step-24"
+    },
+    {
+      "component": "move",
+      "edge_id": "a0368->visit-p106-winterhoof",
+      "seconds": 74.0,
+      "step_id": "step-24"
+    },
+    {
+      "component": "move",
+      "edge_id": "visit-p106-winterhoof->a0374",
+      "seconds": 75.0,
       "step_id": "step-24"
     },
     {
@@ -689,7 +713,7 @@
     {
       "component": "move",
       "edge_id": "a0431->a0434",
-      "seconds": 118.0,
+      "seconds": 57.0,
       "step_id": "step-28"
     },
     {
@@ -1727,7 +1751,7 @@
       "task_id": 11268
     }
   ],
-  "input_fingerprint": "ca0dda37046ae7badc7a5f0ad4cd5ace72df35006603c1ebab4f434c20dd1d81",
+  "input_fingerprint": "9ceb9e6adb05a98afcd30db06d7328b498aa514273dd21f58e5b77920cf3469b",
   "issues": [
     {
       "action_id": "a0002",
@@ -1747,91 +1771,65 @@
       "step_id": "step-11"
     },
     {
-      "edge_id": "a0355->visit-p102-winterhoof",
-      "kind": "flight_edge_binding_required",
-      "resolved_by": "legacy_step_baseline",
-      "severity": "info",
-      "step_id": "step-23"
-    },
-    {
-      "edge_id": "visit-p102-winterhoof->a0361",
-      "kind": "flight_edge_binding_required",
-      "resolved_by": "legacy_step_baseline",
-      "severity": "info",
-      "step_id": "step-23"
-    },
-    {
-      "edge_id": "a0368->visit-p106-winterhoof",
-      "kind": "flight_edge_binding_required",
-      "resolved_by": "legacy_step_baseline",
-      "severity": "info",
-      "step_id": "step-24"
-    },
-    {
-      "edge_id": "visit-p106-winterhoof->a0374",
-      "kind": "flight_edge_binding_required",
-      "resolved_by": "legacy_step_baseline",
-      "severity": "info",
-      "step_id": "step-24"
-    },
-    {
       "action_id": "a0010",
-      "kind": "conditional_hub_action_execution_maybe",
-      "severity": "requirement",
+      "baseline_policy": "exclude_optional_hub_cost",
+      "kind": "conditional_opportunity_hub_action_maybe",
+      "severity": "info",
       "step_id": "step-01",
       "task_id": 11398
     },
     {
       "action_id": "a0019",
-      "kind": "conditional_hub_action_execution_maybe",
-      "severity": "requirement",
+      "baseline_policy": "exclude_optional_hub_cost",
+      "kind": "conditional_opportunity_hub_action_maybe",
+      "severity": "info",
       "step_id": "step-01b",
       "task_id": 11398
     },
     {
       "action_id": "a0391",
-      "kind": "conditional_hub_action_execution_maybe",
-      "resolved_by": "legacy_step_baseline",
+      "baseline_policy": "exclude_optional_hub_cost",
+      "kind": "conditional_opportunity_hub_action_maybe",
       "severity": "info",
       "step_id": "step-25",
       "task_id": 11260
     },
     {
       "action_id": "a0400",
-      "kind": "conditional_hub_action_execution_maybe",
-      "resolved_by": "legacy_step_baseline",
+      "baseline_policy": "exclude_optional_hub_cost",
+      "kind": "conditional_opportunity_hub_action_maybe",
       "severity": "info",
       "step_id": "step-25",
       "task_id": 11260
     },
     {
       "action_id": "a0406",
-      "kind": "conditional_hub_action_execution_maybe",
-      "resolved_by": "legacy_step_baseline",
+      "baseline_policy": "exclude_optional_hub_cost",
+      "kind": "conditional_opportunity_hub_action_maybe",
       "severity": "info",
       "step_id": "step-26",
       "task_id": 11266
     },
     {
       "action_id": "a0413",
-      "kind": "conditional_hub_action_execution_maybe",
-      "resolved_by": "legacy_step_baseline",
+      "baseline_policy": "exclude_optional_hub_cost",
+      "kind": "conditional_opportunity_hub_action_maybe",
       "severity": "info",
       "step_id": "step-26",
       "task_id": 11266
     },
     {
       "action_id": "a0420",
-      "kind": "conditional_hub_action_execution_maybe",
-      "resolved_by": "legacy_step_baseline",
+      "baseline_policy": "exclude_optional_hub_cost",
+      "kind": "conditional_opportunity_hub_action_maybe",
       "severity": "info",
       "step_id": "step-27",
       "task_id": 11453
     },
     {
       "action_id": "a0425",
-      "kind": "conditional_hub_action_execution_maybe",
-      "resolved_by": "legacy_step_baseline",
+      "baseline_policy": "exclude_optional_hub_cost",
+      "kind": "conditional_opportunity_hub_action_maybe",
       "severity": "info",
       "step_id": "step-27",
       "task_id": 11453
@@ -2413,7 +2411,7 @@
       "severity": "requirement"
     }
   ],
-  "known_seconds": 12829.174,
+  "known_seconds": 13079.174,
   "model_id": "component-wall-clock-v2",
   "point_estimate_complete": false,
   "profile_id": "howling-fivebox",
@@ -2437,7 +2435,7 @@
       "range_minutes": null,
       "step_id": "step-01",
       "title": "征服堡 → 药剂师营地 → 冷原海岸 / 腐鳃",
-      "unresolved_component_count": 4
+      "unresolved_component_count": 3
     },
     {
       "center_minutes": null,
@@ -2455,7 +2453,7 @@
       "range_minutes": null,
       "step_id": "step-01b",
       "title": "药剂师营地回交 → 关闭护盾",
-      "unresolved_component_count": 2
+      "unresolved_component_count": 1
     },
     {
       "center_minutes": 17.777,
@@ -2657,12 +2655,12 @@
       "complete": false,
       "components": {
         "accept_turnin_seconds": 193.8,
-        "move_seconds": 496.453,
+        "move_seconds": 509.453,
         "objective_service_seconds": 0.0,
         "special_seconds": 0.0,
         "wait_seconds": 0.0
       },
-      "known_seconds": 690.253,
+      "known_seconds": 703.253,
       "point_estimate_complete": false,
       "range_basis": null,
       "range_minutes": null,
@@ -2880,36 +2878,36 @@
       "complete": false,
       "components": {
         "accept_turnin_seconds": 77.4,
-        "move_seconds": 127.103,
+        "move_seconds": 276.103,
         "objective_service_seconds": 0.0,
         "special_seconds": 0.0,
         "wait_seconds": 0.0
       },
-      "known_seconds": 204.503,
+      "known_seconds": 353.503,
       "point_estimate_complete": false,
       "range_basis": null,
       "range_minutes": null,
       "step_id": "step-23",
       "title": "巨人平原：符文 / 巨人前两段",
-      "unresolved_component_count": 6
+      "unresolved_component_count": 4
     },
     {
       "center_minutes": null,
       "complete": false,
       "components": {
         "accept_turnin_seconds": 135.6,
-        "move_seconds": 135.143,
+        "move_seconds": 284.143,
         "objective_service_seconds": 0.0,
         "special_seconds": 0.0,
         "wait_seconds": 0.0
       },
-      "known_seconds": 270.743,
+      "known_seconds": 419.743,
       "point_estimate_complete": false,
       "range_basis": null,
       "range_minutes": null,
       "step_id": "step-24",
       "title": "巨人平原：命令符文 / 麦加利斯",
-      "unresolved_component_count": 4
+      "unresolved_component_count": 2
     },
     {
       "center_minutes": null,
@@ -2927,7 +2925,7 @@
       "range_minutes": null,
       "step_id": "step-25",
       "title": "斯克恩",
-      "unresolved_component_count": 6
+      "unresolved_component_count": 4
     },
     {
       "center_minutes": null,
@@ -2945,7 +2943,7 @@
       "range_minutes": null,
       "step_id": "step-26",
       "title": "亚勒伯龙·前段",
-      "unresolved_component_count": 3
+      "unresolved_component_count": 1
     },
     {
       "center_minutes": null,
@@ -2963,19 +2961,19 @@
       "range_minutes": null,
       "step_id": "step-27",
       "title": "亚勒伯龙·后段",
-      "unresolved_component_count": 6
+      "unresolved_component_count": 4
     },
     {
       "center_minutes": null,
       "complete": false,
       "components": {
         "accept_turnin_seconds": 116.4,
-        "move_seconds": 237.03,
+        "move_seconds": 176.03,
         "objective_service_seconds": 0.0,
         "special_seconds": 0.0,
         "wait_seconds": 0.0
       },
-      "known_seconds": 353.43,
+      "known_seconds": 292.43,
       "point_estimate_complete": false,
       "range_basis": null,
       "range_minutes": null,
@@ -3022,9 +3020,9 @@
   ],
   "summary": {
     "error_count": 0,
-    "issue_count": 93,
+    "issue_count": 89,
     "range_model_status": "requirements",
-    "requirement_count": 57,
+    "requirement_count": 55,
     "step_count": 31
   }
 }

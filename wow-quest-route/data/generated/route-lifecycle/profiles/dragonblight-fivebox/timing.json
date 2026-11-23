@@ -850,6 +850,12 @@
     },
     {
       "component": "move",
+      "edge_id": "a0467->a0469",
+      "seconds": 35.0,
+      "step_id": "step-40"
+    },
+    {
+      "component": "move",
       "edge_id": "a0469->a0472",
       "seconds": 3.1887922489309064,
       "step_id": "step-40"
@@ -1067,7 +1073,7 @@
     {
       "component": "move",
       "edge_id": "a0583->a0587",
-      "seconds": 45.0,
+      "seconds": 67.0,
       "step_id": "step-50"
     },
     {
@@ -2903,7 +2909,7 @@
       "task_id": 13242
     }
   ],
-  "input_fingerprint": "1d5087e14d2a016ab5da114b5e16a8dec7555d853fb495b872b8ed78383459e6",
+  "input_fingerprint": "42d0eb97546c737a7ac18dc72114c9a3116a79cb78686702faea64569eb1c6f5",
   "issues": [
     {
       "action_id": "use-hearth-after-rotting-organs",
@@ -3005,13 +3011,6 @@
       "step_id": "step-38"
     },
     {
-      "edge_id": "a0467->a0469",
-      "kind": "flight_edge_binding_required",
-      "resolved_by": "legacy_step_baseline",
-      "severity": "info",
-      "step_id": "step-40"
-    },
-    {
       "action_id": "a0570",
       "edge_id": "a0566->a0569",
       "kind": "movement_action_timing_input_required",
@@ -3078,95 +3077,96 @@
     },
     {
       "action_id": "a0078",
-      "kind": "conditional_hub_action_execution_maybe",
-      "resolved_by": "legacy_step_baseline",
+      "baseline_policy": "exclude_optional_hub_cost",
+      "kind": "conditional_opportunity_hub_action_maybe",
       "severity": "info",
       "step_id": "step-07",
       "task_id": 12057
     },
     {
       "action_id": "a0093",
-      "kind": "conditional_hub_action_execution_maybe",
-      "resolved_by": "legacy_step_baseline",
+      "baseline_policy": "exclude_optional_hub_cost",
+      "kind": "conditional_opportunity_hub_action_maybe",
       "severity": "info",
       "step_id": "step-09",
       "task_id": 12057
     },
     {
       "action_id": "a0202",
-      "kind": "conditional_hub_action_execution_maybe",
-      "resolved_by": "legacy_step_baseline",
+      "baseline_policy": "exclude_optional_hub_cost",
+      "kind": "conditional_opportunity_hub_action_maybe",
       "severity": "info",
       "step_id": "step-17",
       "task_id": 12059
     },
     {
       "action_id": "a0205",
-      "kind": "conditional_hub_action_execution_maybe",
-      "resolved_by": "legacy_step_baseline",
+      "baseline_policy": "exclude_optional_hub_cost",
+      "kind": "conditional_opportunity_hub_action_maybe",
       "severity": "info",
       "step_id": "step-17",
       "task_id": 12059
     },
     {
       "action_id": "a0222",
-      "kind": "conditional_hub_action_execution_maybe",
-      "resolved_by": "legacy_step_baseline",
+      "baseline_policy": "exclude_optional_hub_cost",
+      "kind": "conditional_opportunity_hub_action_maybe",
       "severity": "info",
       "step_id": "step-19",
       "task_id": 12085
     },
     {
       "action_id": "a0228",
-      "kind": "conditional_hub_action_execution_maybe",
-      "resolved_by": "legacy_step_baseline",
+      "baseline_policy": "exclude_optional_hub_cost",
+      "kind": "conditional_opportunity_hub_action_maybe",
       "severity": "info",
       "step_id": "step-19",
       "task_id": 12085
     },
     {
       "action_id": "a0611",
-      "kind": "conditional_hub_action_execution_maybe",
-      "severity": "requirement",
+      "baseline_policy": "exclude_optional_hub_cost",
+      "kind": "conditional_opportunity_hub_action_maybe",
+      "severity": "info",
       "step_id": "step-20",
       "task_id": 12419
     },
     {
       "action_id": "a0329",
-      "kind": "conditional_hub_action_execution_maybe",
-      "resolved_by": "legacy_step_baseline",
+      "baseline_policy": "exclude_optional_hub_cost",
+      "kind": "conditional_opportunity_hub_action_maybe",
       "severity": "info",
       "step_id": "step-28",
       "task_id": 12147
     },
     {
       "action_id": "a0354",
-      "kind": "conditional_hub_action_execution_maybe",
-      "resolved_by": "legacy_step_baseline",
+      "baseline_policy": "exclude_optional_hub_cost",
+      "kind": "conditional_opportunity_hub_action_maybe",
       "severity": "info",
       "step_id": "step-31",
       "task_id": 12147
     },
     {
       "action_id": "a0358",
-      "kind": "conditional_hub_action_execution_maybe",
-      "resolved_by": "legacy_step_baseline",
+      "baseline_policy": "exclude_optional_hub_cost",
+      "kind": "conditional_opportunity_hub_action_maybe",
       "severity": "info",
       "step_id": "step-31",
       "task_id": 12419
     },
     {
       "action_id": "a0488",
-      "kind": "conditional_hub_action_execution_maybe",
-      "resolved_by": "legacy_step_baseline",
+      "baseline_policy": "exclude_optional_hub_cost",
+      "kind": "conditional_opportunity_hub_action_maybe",
       "severity": "info",
       "step_id": "step-41",
       "task_id": 12271
     },
     {
       "action_id": "a0491",
-      "kind": "conditional_hub_action_execution_maybe",
-      "resolved_by": "legacy_step_baseline",
+      "baseline_policy": "exclude_optional_hub_cost",
+      "kind": "conditional_opportunity_hub_action_maybe",
       "severity": "info",
       "step_id": "step-41",
       "task_id": 12271
@@ -3908,7 +3908,7 @@
       "severity": "requirement"
     }
   ],
-  "known_seconds": 42456.367,
+  "known_seconds": 42361.356,
   "model_id": "component-wall-clock-v2",
   "point_estimate_complete": false,
   "profile_id": "dragonblight-fivebox",
@@ -4405,7 +4405,7 @@
       "range_minutes": null,
       "step_id": "step-20",
       "title": "红玉丁香 → 邪恶之约 → 阿格玛疫苗链",
-      "unresolved_component_count": 3
+      "unresolved_component_count": 2
     },
     {
       "center_minutes": null,
@@ -4895,25 +4895,23 @@
       "unresolved_component_count": 0
     },
     {
-      "center_minutes": 4.8,
+      "center_minutes": 3.216,
       "complete": true,
       "components": {
         "accept_turnin_seconds": 154.8,
-        "move_seconds": 3.189,
+        "move_seconds": 38.189,
         "objective_service_seconds": 0.0,
         "special_seconds": 0.0,
         "wait_seconds": 0.0
       },
-      "known_seconds": 288.0,
+      "known_seconds": 192.989,
       "point_estimate_complete": true,
       "range_basis": {
-        "basis": "legacy_step_baseline_residual",
-        "residual_seconds": 130.011,
-        "source_ref": "docs/archive/generated/2026-09-route-lifecycle-legacy-chain/route-models/dragonblight-fivebox-timing.json"
+        "basis": "component_relative_uncertainty"
       },
       "range_minutes": [
-        4.0,
-        5.7
+        2.811,
+        3.622
       ],
       "step_id": "step-40",
       "title": "怨毒镇：翡翠 / 血色交接",
@@ -5147,7 +5145,7 @@
       "complete": true,
       "components": {
         "accept_turnin_seconds": 223.2,
-        "move_seconds": 115.274,
+        "move_seconds": 137.274,
         "objective_service_seconds": 0.0,
         "special_seconds": 0.0,
         "wait_seconds": 0.0
@@ -5156,7 +5154,7 @@
       "point_estimate_complete": true,
       "range_basis": {
         "basis": "legacy_step_baseline_residual",
-        "residual_seconds": 129.526,
+        "residual_seconds": 107.526,
         "source_ref": "docs/archive/generated/2026-09-route-lifecycle-legacy-chain/route-models/dragonblight-fivebox-timing.json"
       },
       "range_minutes": [
@@ -5213,9 +5211,9 @@
   ],
   "summary": {
     "error_count": 0,
-    "issue_count": 125,
+    "issue_count": 124,
     "range_model_status": "requirements",
-    "requirement_count": 12,
+    "requirement_count": 11,
     "step_count": 53
   }
 }

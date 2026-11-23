@@ -1,5 +1,5 @@
 {
-  "center_minutes": 732.949,
+  "center_minutes": 731.885,
   "complete": true,
   "component_rows": [
     {
@@ -1277,7 +1277,7 @@
     {
       "component": "move",
       "edge_id": "a0714->a0716",
-      "seconds": 23.0,
+      "seconds": 57.0,
       "step_id": "step-65"
     },
     {
@@ -6567,7 +6567,7 @@
       "task_id": 11930
     }
   ],
-  "input_fingerprint": "0b70971282c80fb3b79628b789716415edabc8fc01c0292dc8e61316af6e647b",
+  "input_fingerprint": "6fb460e9abd111e090aa0a86db8f02129bb577bb78d893484a04d1cfe835684c",
   "issues": [
     {
       "action_id": "a0072",
@@ -6679,48 +6679,48 @@
     },
     {
       "action_id": "a0159",
-      "kind": "conditional_hub_action_execution_maybe",
-      "resolved_by": "legacy_step_baseline",
+      "baseline_policy": "exclude_optional_hub_cost",
+      "kind": "conditional_opportunity_hub_action_maybe",
       "severity": "info",
       "step_id": "step-16",
       "task_id": 11632
     },
     {
       "action_id": "a0193",
-      "kind": "conditional_hub_action_execution_maybe",
-      "resolved_by": "legacy_step_baseline",
+      "baseline_policy": "exclude_optional_hub_cost",
+      "kind": "conditional_opportunity_hub_action_maybe",
       "severity": "info",
       "step_id": "step-21",
       "task_id": 11632
     },
     {
       "action_id": "a0447",
-      "kind": "conditional_hub_action_execution_maybe",
-      "resolved_by": "legacy_step_baseline",
+      "baseline_policy": "exclude_optional_hub_cost",
+      "kind": "conditional_opportunity_hub_action_maybe",
       "severity": "info",
       "step_id": "step-45",
       "task_id": 11654
     },
     {
       "action_id": "a0449",
-      "kind": "conditional_hub_action_execution_maybe",
-      "resolved_by": "legacy_step_baseline",
+      "baseline_policy": "exclude_optional_hub_cost",
+      "kind": "conditional_opportunity_hub_action_maybe",
       "severity": "info",
       "step_id": "step-45",
       "task_id": 11654
     },
     {
       "action_id": "a0564",
-      "kind": "conditional_hub_action_execution_maybe",
-      "resolved_by": "legacy_step_baseline",
+      "baseline_policy": "exclude_optional_hub_cost",
+      "kind": "conditional_opportunity_hub_action_maybe",
       "severity": "info",
       "step_id": "step-54",
       "task_id": 11941
     },
     {
       "action_id": "a0569",
-      "kind": "conditional_hub_action_execution_maybe",
-      "resolved_by": "legacy_step_baseline",
+      "baseline_policy": "exclude_optional_hub_cost",
+      "kind": "conditional_opportunity_hub_action_maybe",
       "severity": "info",
       "step_id": "step-54",
       "task_id": 11941
@@ -6735,17 +6735,17 @@
       "task_id": 11866
     }
   ],
-  "known_seconds": 43976.924,
+  "known_seconds": 43913.092,
   "model_id": "component-wall-clock-v2",
   "point_estimate_complete": true,
   "profile_id": "borean-fivebox",
   "range_basis": {
     "basis": "sum_of_step_ranges",
-    "legacy_baseline_steps": 12
+    "legacy_baseline_steps": 10
   },
   "range_minutes": [
-    514.045,
-    920.251
+    513.318,
+    921.241
   ],
   "status": "pass",
   "steps": [
@@ -7782,13 +7782,11 @@
       "known_seconds": 965.688,
       "point_estimate_complete": true,
       "range_basis": {
-        "basis": "legacy_step_baseline_residual",
-        "residual_seconds": 0.0,
-        "source_ref": "docs/archive/generated/2026-09-route-lifecycle-legacy-chain/route-models/borean-fivebox-timing.json"
+        "basis": "component_relative_uncertainty"
       },
       "range_minutes": [
-        11.2,
-        18.7
+        11.673,
+        20.517
       ],
       "step_id": "step-45",
       "title": "天崩地裂 → 恩其拉·力量之语 / 鲜血尖塔 → 牦牛村",
@@ -7987,7 +7985,7 @@
       "unresolved_component_count": 0
     },
     {
-      "center_minutes": 11.1,
+      "center_minutes": 9.469,
       "complete": true,
       "components": {
         "accept_turnin_seconds": 77.4,
@@ -7996,16 +7994,14 @@
         "special_seconds": 0.0,
         "wait_seconds": 0.0
       },
-      "known_seconds": 666.0,
+      "known_seconds": 568.167,
       "point_estimate_complete": true,
       "range_basis": {
-        "basis": "legacy_step_baseline_residual",
-        "residual_seconds": 97.833,
-        "source_ref": "docs/archive/generated/2026-09-route-lifecycle-legacy-chain/route-models/borean-fivebox-timing.json"
+        "basis": "component_relative_uncertainty"
       },
       "range_minutes": [
-        8.3,
-        13.8
+        6.618,
+        12.321
       ],
       "step_id": "step-54",
       "title": "考达拉外圈 → 奇怪…… → 永生之盾",
@@ -8246,23 +8242,23 @@
       "unresolved_component_count": 0
     },
     {
-      "center_minutes": 1.211,
+      "center_minutes": 1.777,
       "complete": true,
       "components": {
         "accept_turnin_seconds": 48.6,
-        "move_seconds": 24.045,
+        "move_seconds": 58.045,
         "objective_service_seconds": 0.0,
         "special_seconds": 0.0,
         "wait_seconds": 0.0
       },
-      "known_seconds": 72.645,
+      "known_seconds": 106.645,
       "point_estimate_complete": true,
       "range_basis": {
         "basis": "component_relative_uncertainty"
       },
       "range_minutes": [
-        1.053,
-        1.368
+        1.535,
+        2.02
       ],
       "step_id": "step-65",
       "title": "博古洛克 → 系统鸟琥珀崖",

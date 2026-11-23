@@ -11,13 +11,7 @@
     {
       "component": "move",
       "edge_id": "a0650->a0655",
-      "seconds": 28.0,
-      "step_id": "step-49"
-    },
-    {
-      "component": "move",
-      "edge_id": "a0667->visit-rescue1-tournament-arrival",
-      "seconds": 106.0,
+      "seconds": 33.0,
       "step_id": "step-49"
     },
     {
@@ -25,12 +19,6 @@
       "edge_id": "a0672->a0674",
       "seconds": 74.0,
       "step_id": "step-49"
-    },
-    {
-      "component": "move",
-      "edge_id": "a0674->a0685",
-      "seconds": 84.0,
-      "step_id": "step-51"
     },
     {
       "component": "move",
@@ -3834,7 +3822,7 @@
       "task_id": 13164
     }
   ],
-  "input_fingerprint": "fd6a0a6b325e471d3d8b8992a96e200dd201e81f83503502961a5773463792e6",
+  "input_fingerprint": "0f348d0f42f091949a35ba33fa86935b56fb8a57d1d2c29ce8b0a786aa76720b",
   "issues": [
     {
       "edge_id": "a0001->a0003",
@@ -5360,6 +5348,13 @@
       "step_id": "step-49"
     },
     {
+      "edge_id": "a0667->visit-rescue1-tournament-arrival",
+      "kind": "flight_edge_binding_required",
+      "resolved_by": "legacy_step_baseline",
+      "severity": "info",
+      "step_id": "step-49"
+    },
+    {
       "edge_id": "visit-rescue1-tournament-arrival->a0669",
       "kind": "map_dimensions_required",
       "profile_id": "icecrown-fivebox",
@@ -5376,6 +5371,13 @@
       "severity": "info",
       "step_id": "step-49",
       "zone_id": 210
+    },
+    {
+      "edge_id": "a0674->a0685",
+      "kind": "flight_edge_binding_required",
+      "resolved_by": "legacy_step_baseline",
+      "severity": "info",
+      "step_id": "step-51"
     },
     {
       "action_id": "a0686",
@@ -6195,7 +6197,7 @@
       "severity": "requirement"
     }
   ],
-  "known_seconds": 42762.993,
+  "known_seconds": 42577.993,
   "model_id": "component-wall-clock-v2",
   "point_estimate_complete": false,
   "profile_id": "icecrown-fivebox",
@@ -7123,16 +7125,16 @@
       "unresolved_component_count": 0
     },
     {
-      "center_minutes": 10.697,
+      "center_minutes": 9.013,
       "complete": true,
       "components": {
         "accept_turnin_seconds": 193.8,
-        "move_seconds": 208.0,
+        "move_seconds": 107.0,
         "objective_service_seconds": 240.0,
         "special_seconds": 0.0,
         "wait_seconds": 0.0
       },
-      "known_seconds": 641.8,
+      "known_seconds": 540.8,
       "point_estimate_complete": true,
       "range_basis": {
         "basis": "legacy_step_baseline_residual",
@@ -7152,18 +7154,18 @@
       "complete": false,
       "components": {
         "accept_turnin_seconds": 213.6,
-        "move_seconds": 84.0,
+        "move_seconds": 0.0,
         "objective_service_seconds": 420.0,
         "special_seconds": 0.0,
         "wait_seconds": 0.0
       },
-      "known_seconds": 717.6,
+      "known_seconds": 633.6,
       "point_estimate_complete": false,
       "range_basis": null,
       "range_minutes": null,
       "step_id": "step-51",
       "title": "龙眠神殿：阿莱克丝塔萨 + 克罗米",
-      "unresolved_component_count": 7
+      "unresolved_component_count": 8
     },
     {
       "center_minutes": 5.523,
@@ -7544,7 +7546,7 @@
   ],
   "summary": {
     "error_count": 0,
-    "issue_count": 269,
+    "issue_count": 271,
     "range_model_status": "requirements",
     "requirement_count": 32,
     "step_count": 58

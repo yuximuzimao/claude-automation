@@ -167,7 +167,7 @@
     {
       "component": "move",
       "edge_id": "a0147->a0154",
-      "seconds": 96.0,
+      "seconds": 102.0,
       "step_id": "step-10"
     },
     {
@@ -191,7 +191,7 @@
     {
       "component": "move",
       "edge_id": "a0167->a0172",
-      "seconds": 96.0,
+      "seconds": 102.0,
       "step_id": "step-11"
     },
     {
@@ -245,7 +245,7 @@
     {
       "component": "move",
       "edge_id": "a0217->a0222",
-      "seconds": 96.0,
+      "seconds": 102.0,
       "step_id": "step-13"
     },
     {
@@ -269,7 +269,7 @@
     {
       "component": "move",
       "edge_id": "a0228->a0230",
-      "seconds": 96.0,
+      "seconds": 102.0,
       "step_id": "step-14"
     },
     {
@@ -1208,7 +1208,7 @@
       "task_id": 12116
     }
   ],
-  "input_fingerprint": "946998c353e892b11ec5a95ea4f2442d08efcf0147fbea3221a60e97e60684d5",
+  "input_fingerprint": "35fa547056f2a5b9ec0c4ab89fb1f9abfaf1d64f341f4b53c10625a135ea5b20",
   "issues": [
     {
       "action_id": "a0094",
@@ -1239,16 +1239,16 @@
     },
     {
       "action_id": "a0036",
-      "kind": "conditional_hub_action_execution_maybe",
-      "resolved_by": "legacy_step_baseline",
+      "baseline_policy": "exclude_optional_hub_cost",
+      "kind": "conditional_opportunity_hub_action_maybe",
       "severity": "info",
       "step_id": "step-03",
       "task_id": 12423
     },
     {
       "action_id": "a0041",
-      "kind": "conditional_hub_action_execution_maybe",
-      "resolved_by": "legacy_step_baseline",
+      "baseline_policy": "exclude_optional_hub_cost",
+      "kind": "conditional_opportunity_hub_action_maybe",
       "severity": "info",
       "step_id": "step-03",
       "task_id": 12423
@@ -1740,7 +1740,7 @@
       "severity": "requirement"
     }
   ],
-  "known_seconds": 16560.681,
+  "known_seconds": 16566.681,
   "model_id": "component-wall-clock-v2",
   "point_estimate_complete": false,
   "profile_id": "grizzly-fivebox",
@@ -1814,7 +1814,7 @@
       "range_minutes": null,
       "step_id": "step-03",
       "title": "银溪镇 → 征服堡：克雷娜 / 高戈娜 / 休尼克",
-      "unresolved_component_count": 4
+      "unresolved_component_count": 2
     },
     {
       "center_minutes": 31.4,
@@ -1955,7 +1955,7 @@
       "complete": true,
       "components": {
         "accept_turnin_seconds": 222.6,
-        "move_seconds": 96.376,
+        "move_seconds": 102.376,
         "objective_service_seconds": 0.0,
         "special_seconds": 0.0,
         "wait_seconds": 0.0
@@ -1964,7 +1964,7 @@
       "point_estimate_complete": true,
       "range_basis": {
         "basis": "legacy_step_baseline_residual",
-        "residual_seconds": 815.024,
+        "residual_seconds": 809.024,
         "source_ref": "docs/archive/generated/2026-09-route-lifecycle-legacy-chain/route-models/grizzly-fivebox-timing.json"
       },
       "range_minutes": [
@@ -1980,12 +1980,12 @@
       "complete": false,
       "components": {
         "accept_turnin_seconds": 145.2,
-        "move_seconds": 257.244,
+        "move_seconds": 263.244,
         "objective_service_seconds": 0.0,
         "special_seconds": 0.0,
         "wait_seconds": 0.0
       },
-      "known_seconds": 402.444,
+      "known_seconds": 408.444,
       "point_estimate_complete": false,
       "range_basis": null,
       "range_minutes": null,
@@ -2023,7 +2023,7 @@
       "complete": true,
       "components": {
         "accept_turnin_seconds": 164.4,
-        "move_seconds": 207.518,
+        "move_seconds": 213.518,
         "objective_service_seconds": 460.0,
         "special_seconds": 0.0,
         "wait_seconds": 0.0
@@ -2032,7 +2032,7 @@
       "point_estimate_complete": true,
       "range_basis": {
         "basis": "legacy_step_baseline_residual",
-        "residual_seconds": 320.082,
+        "residual_seconds": 314.082,
         "source_ref": "docs/archive/generated/2026-09-route-lifecycle-legacy-chain/route-models/grizzly-fivebox-timing.json"
       },
       "range_minutes": [
@@ -2048,7 +2048,7 @@
       "complete": true,
       "components": {
         "accept_turnin_seconds": 145.8,
-        "move_seconds": 323.367,
+        "move_seconds": 329.367,
         "objective_service_seconds": 0.0,
         "special_seconds": 0.0,
         "wait_seconds": 0.0
@@ -2057,7 +2057,7 @@
       "point_estimate_complete": true,
       "range_basis": {
         "basis": "legacy_step_baseline_residual",
-        "residual_seconds": 124.833,
+        "residual_seconds": 118.833,
         "source_ref": "docs/archive/generated/2026-09-route-lifecycle-legacy-chain/route-models/grizzly-fivebox-timing.json"
       },
       "range_minutes": [

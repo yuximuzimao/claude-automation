@@ -12,8 +12,15 @@
     "奈辛瓦里营地",
     "河流之心"
   ],
-  "input_fingerprint": "67b18aee615b7fcd78de48232c28c693ebb47d8616f25719873d8abb3821bf5b",
+  "input_fingerprint": "f4ccc74959fdbd22be7b21b22b6e8de1cba7f6037639bd415e830e36b9b01607",
   "issues": [
+    {
+      "kind": "display_exit_movement_deferred_to_program",
+      "movement_action_ids": [
+        "a0271"
+      ],
+      "severity": "info"
+    },
     {
       "display_name": "受伤的雨声神谕者",
       "kind": "location_display_matches_npc_name",
@@ -861,8 +868,8 @@
         "to_visit_id": "a0269"
       }
     ],
-    "input_fingerprint": "5b71e52df523f857093f77b3208635d60c5ce74dc8468695d27d82b7b6a8dcfa",
-    "status": "pass",
+    "input_fingerprint": "c0563ebf1883bf22d43608391b53c36fe9e6e0b8c829b163f12d908f3dc3450c",
+    "status": "requirements",
     "visits": [
       {
         "display_name": "银色比武场",
@@ -1638,15 +1645,11 @@
   },
   "profile_id": "sholazar-fivebox",
   "profile_version": 1,
-  "program_id": "horde-fivebox-full-clear",
   "route_timing": {
-    "center_minutes": 264.601,
-    "input_fingerprint": "b8cd8afadd143cb49221952629e9bd139ceaf52e10caa84ff6a22b0ff6f0ec82",
-    "range_minutes": [
-      210.944,
-      316.392
-    ],
-    "status": "pass"
+    "center_minutes": null,
+    "input_fingerprint": "08c754fe348cc0bc324765e4f40be8cf0ba2e47604ddf92eb7e21425f1b61efa",
+    "range_minutes": null,
+    "status": "requirements"
   },
   "status": "pass",
   "steps": [
@@ -1896,12 +1899,9 @@
         }
       ],
       "timing": {
-        "center_minutes": 4.767,
-        "range_minutes": [
-          3.0,
-          4.767
-        ],
-        "status": "pass"
+        "center_minutes": null,
+        "range_minutes": null,
+        "status": "requirements"
       },
       "title": "入图 → 奈辛瓦里初始化"
     },
@@ -2107,12 +2107,9 @@
         }
       ],
       "timing": {
-        "center_minutes": 19.4,
-        "range_minutes": [
-          14.6,
-          24.3
-        ],
-        "status": "pass"
+        "center_minutes": null,
+        "range_minutes": null,
+        "status": "requirements"
       },
       "title": "飞行器引擎 → 挖掘场第一圈"
     },
@@ -2314,10 +2311,10 @@
         }
       ],
       "timing": {
-        "center_minutes": 2.018,
+        "center_minutes": 3.0,
         "range_minutes": [
-          1.764,
-          2.272
+          2.5,
+          3.6
         ],
         "status": "pass"
       },
@@ -3016,12 +3013,9 @@
         }
       ],
       "timing": {
-        "center_minutes": 21.4,
-        "range_minutes": [
-          16.0,
-          26.7
-        ],
-        "status": "pass"
+        "center_minutes": null,
+        "range_minutes": null,
+        "status": "requirements"
       },
       "title": "索乌拉姆 → 肉排 / 祭品 / 鳄鱼 / 酿酒"
     },
@@ -3287,7 +3281,7 @@
         }
       ],
       "timing": {
-        "center_minutes": 3.6,
+        "center_minutes": 4.013,
         "range_minutes": [
           3.0,
           4.3
@@ -3464,7 +3458,7 @@
         }
       ],
       "timing": {
-        "center_minutes": 5.2,
+        "center_minutes": 6.113,
         "range_minutes": [
           4.3,
           6.2
@@ -3682,12 +3676,9 @@
         }
       ],
       "timing": {
-        "center_minutes": 8.1,
-        "range_minutes": [
-          6.6,
-          9.5
-        ],
-        "status": "pass"
+        "center_minutes": null,
+        "range_minutes": null,
+        "status": "requirements"
       },
       "title": "终极犀牛 / 鳄鱼计划 → 河流之心"
     },
@@ -3880,12 +3871,9 @@
         }
       ],
       "timing": {
-        "center_minutes": 5.1,
-        "range_minutes": [
-          4.2,
-          6.0
-        ],
-        "status": "pass"
+        "center_minutes": null,
+        "range_minutes": null,
+        "status": "requirements"
       },
       "title": "尴尬的处境 → 侦察飞行 → 匹奇"
     },
@@ -4200,10 +4188,10 @@
         }
       ],
       "timing": {
-        "center_minutes": 2.011,
+        "center_minutes": 3.0,
         "range_minutes": [
-          1.758,
-          2.264
+          2.5,
+          3.6
         ],
         "status": "pass"
       },
@@ -4439,12 +4427,9 @@
         }
       ],
       "timing": {
-        "center_minutes": 14.0,
-        "range_minutes": [
-          11.5,
-          16.5
-        ],
-        "status": "pass"
+        "center_minutes": null,
+        "range_minutes": null,
+        "status": "requirements"
       },
       "title": "狂心岭第一圈：猩猩 → 蓝玉虫巢"
     },
@@ -4716,12 +4701,9 @@
         }
       ],
       "timing": {
-        "center_minutes": 16.5,
-        "range_minutes": [
-          12.4,
-          20.7
-        ],
-        "status": "pass"
+        "center_minutes": null,
+        "range_minutes": null,
+        "status": "requirements"
       },
       "title": "狂心岭第二圈：抓鸡 → 南部任务"
     },
@@ -4961,12 +4943,9 @@
         }
       ],
       "timing": {
-        "center_minutes": 15.7,
-        "range_minutes": [
-          11.7,
-          19.6
-        ],
-        "status": "pass"
+        "center_minutes": null,
+        "range_minutes": null,
+        "status": "requirements"
       },
       "title": "颠簸航行 → 雾语村 → 杉苟"
     },
@@ -5449,12 +5428,9 @@
         }
       ],
       "timing": {
-        "center_minutes": 12.2,
-        "range_minutes": [
-          10.0,
-          14.4
-        ],
-        "status": "pass"
+        "center_minutes": null,
+        "range_minutes": null,
+        "status": "requirements"
       },
       "title": "受伤神谕者 → 雨声树屋 → 议和"
     },
@@ -5641,10 +5617,10 @@
         }
       ],
       "timing": {
-        "center_minutes": 3.806,
+        "center_minutes": 4.8,
         "range_minutes": [
-          3.322,
-          4.289
+          3.9,
+          5.7
         ],
         "status": "pass"
       },
@@ -5968,12 +5944,9 @@
         }
       ],
       "timing": {
-        "center_minutes": 21.1,
-        "range_minutes": [
-          15.9,
-          26.4
-        ],
-        "status": "pass"
+        "center_minutes": null,
+        "range_minutes": null,
+        "status": "requirements"
       },
       "title": "多里安 → 燃烧林地 / 矛生营地"
     },
@@ -6351,12 +6324,9 @@
         }
       ],
       "timing": {
-        "center_minutes": 35.0,
-        "range_minutes": [
-          29.8,
-          40.2
-        ],
-        "status": "pass"
+        "center_minutes": null,
+        "range_minutes": null,
+        "status": "requirements"
       },
       "title": "猛犸 → 母龙 / 大鹏 → 燃烧的唾液"
     },
@@ -6700,12 +6670,9 @@
         }
       ],
       "timing": {
-        "center_minutes": 31.4,
-        "range_minutes": [
-          25.7,
-          37.0
-        ],
-        "status": "pass"
+        "center_minutes": null,
+        "range_minutes": null,
+        "status": "requirements"
       },
       "title": "回家喽 → 苔行村 → 英雄的负担"
     },
