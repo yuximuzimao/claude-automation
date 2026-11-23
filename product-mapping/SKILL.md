@@ -50,7 +50,6 @@ entry: cli.js
 | `lib/verify-table.js` | 图片+ERP明细诊断表 HTML 生成 | 最终自动核对出现异常、需要人工定位时 |
 | `lib/jl-products.js` | 鲸灵活动商品列表抓取 | 获取商品清单时 |
 | `lib/jl-sku-detail.js` | 鲸灵 SKU 详情读取 | 查单个 SKU 时 |
-| `lib/auto-match.js` | 自动批量匹配 v1 | —（历史版本） |
 | `lib/auto-match2.js` | 自动批量匹配 v2 | 批量自动匹配时 |
 | `lib/doubao.js` | 豆包 AI 集成 | AI 辅助匹配时 |
 | `lib/copy-as-suite.js` | 复制为套件 | — |
@@ -201,7 +200,6 @@ docs/preflight-brand.md
 docs/matching-stability.md
 lib/brand-scope.js
 lib/archive.js
-lib/auto-match.js
 lib/auto-match2.js
 lib/compare.js
 lib/cdp.js
