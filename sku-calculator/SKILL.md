@@ -66,5 +66,5 @@ sku-calculator/
     archive/<date>-<topic>/knowledge-audit.json  # Markdown完整盘点与评估清单
   tasks/todo.md
   tasks/lessons.md
-  test/allocate.test.js
+  test/allocate.test.js       # 分配算法的本地回归，在项目目录运行 npm test
 ```

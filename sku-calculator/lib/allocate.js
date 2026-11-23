@@ -1,33 +1,7 @@
 /**
  * 核心库存分配算法
  *
- * 算法：赠品预扣 + 迭代"耗尽即锁定" + 最大余数法回填（LRM）+ 冷热分离
- *
- * Phase G: 赠品SKU固定分配（在 Phase 0 之前）
- *   - 读取 giftConfig，对每个赠品SKU按固定数量预扣库存
- *   - 库存不足直接报错中止（赠品是客户承诺，不能缺）
- *   - 赠品SKU从后续算法流程中移除
- *
- * Phase 0: 预处理
- *   - 计算可用量 avail[j] = stock[j] * (1 - reserve)
- *   - 零库存单品：依赖该单品的 SKU 直接 inv=0 移出
- *   - 分离 active（cart>0）/ cold（cart=0）
- *
- * Phase A: active SKU 迭代分配（浮点）
- *   每轮：
- *     1. 计算当前活跃集合 S 对各单品的需求速率 D[j]
- *     2. 找最紧约束：b = argmin(R[j]/D[j])，t = R[b]/D[b]
- *     3. 锁定所有使用 b 的 SKU：invFloat[i] = cart[i] * t
- *     4. 扣减这批 SKU 的库存消耗，移出 S
- *   直到 S 为空
- *   → 不使用稀缺单品的 SKU 不受影响，库存充足时 invFloat > cart
- *
- * Phase B: 整数化 + LRM 回填
- *   - floor 取整
- *   - 按余数降序逐条 +1，立即扣减（防止超卖）
- *
- * Phase C: cold SKU 保底分配
- *   - 从 Phase B 剩余库存中按保底件数尝试分配
+ * 各阶段的预扣顺序、分配规则和余量口径见 docs/operations.md §1。
  *
  * @param {object[]} skus - 每个 SKU: { key, huohao, skuName, cartAddCount }
  * @param {object} components - { [key]: { components: { displayName: qty } } }
@@ -42,6 +16,10 @@ function allocate(skus, components, stock, opts = {}) {
   // 辅助：获取 SKU 的组合明细（不存在则返回空对象）
   function getComp(sku) {
     return (components[sku.key] && components[sku.key].components) || {};
+  }
+
+  function usesOutOfStockProduct(comp, inventory) {
+    return Object.entries(comp).some(([p, qty]) => qty > 0 && (inventory[p] ?? 0) <= 0);
   }
 
   const warnings = [];
@@ -93,16 +71,16 @@ function allocate(skus, components, stock, opts = {}) {
     }
   }
 
-  // Phase 0: 可用库存（初始全量，逐阶段预扣）
+  // 可用库存从全量开始，逐阶段预扣。
   const avail = { ...stock };
 
-  // ─── Phase M: 保底预扣 — 每个正常SKU至少 coldFixed 件，优先于赠品 ───
+  // ─── Phase M: 普通 SKU 保底预扣，优先于赠品 ───
   const minInv = {};
   if (coldFixed > 0) {
     const minAllocs = [];
     for (const sku of skus) {
       const comp = getComp(sku);
-      if (!Object.keys(comp).length) continue;
+      if (!Object.keys(comp).length || usesOutOfStockProduct(comp, stock)) continue;
       minAllocs.push({ key: sku.key, comp, allocation: coldFixed });
     }
     reduceAllocs(minAllocs, 1.0, '保底');
@@ -177,11 +155,7 @@ function allocate(skus, components, stock, opts = {}) {
       coldSkus.push(sku);
       continue;
     }
-    const comp = getComp(sku);
-    const infeasible = Object.entries(comp).some(
-      ([p, qty]) => qty > 0 && (avail[p] ?? 0) === 0
-    );
-    if (infeasible) {
+    if (usesOutOfStockProduct(getComp(sku), avail)) {
       inv[sku.key] = minInv[sku.key] || 0;
       if (!inv[sku.key]) warnings.push(`SKU ${sku.key} 因必用零库存单品而归零`);
     } else {

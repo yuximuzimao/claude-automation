@@ -2,11 +2,11 @@
 
 ## §1 核心算法规则
 
-**Phase M — SKU 保底预扣**：每个正常 SKU 至少 `coldFixed` 件（默认 5），从全量库存中预扣，**优先级高于赠品**。受限单品等比例缩减。
+**Phase M — SKU 保底预扣**。先按原始库存检查普通 SKU，包括零加购组合。组合中用量大于 0 的子品只要有一项库存为 0、为负或缺失，整组保底即为 0，其他子品也不预扣。其余有组合明细的 SKU 按 `coldFixed`（默认 5 件）先于赠品预扣。单品库存不足以覆盖所有保底时，按比例缩减使用该单品的 SKU。
 
 **Phase G — 赠品预扣**：赠品最多占单品库存的 `(1 - reserve)`（默认 80%），超出时等比例缩减所有使用该单品的赠品 SKU。受限单品保证正常 SKU 至少分到 stock × reserve（默认 20%）。
 
-**Phase 0 — 预处理**：赠品+保底预扣完毕后，对剩余库存应用 reserve。零库存单品依赖的 SKU 归零移出。active（加购>0）/ cold（加购=0）分离。
+**Phase 0 — 预处理**。保底与赠品预扣完成后，对剩余库存应用 `reserve`。有加购的 SKU 若有必用子品的剩余可用量为 0，只保留已预扣的保底量。其余有加购的 SKU 进入 Phase A，零加购 SKU 在 Phase C 取回保底量。
 
 **Phase A — 迭代"耗尽即锁定"**：每轮找最紧约束单品（`min(R[j] / D[j])`），锁定所有使用该单品的 SKU 并扣减库存，不影响其余 SKU。库存充足时建议库存可远超加购数。
 
@@ -43,12 +43,11 @@
 ## §4 可配置参数
 
 - `--reserve 0.2` — 库存余量比例（默认0.2即20%）
-- `--cold-fixed 5` — 所有非赠品正常 SKU 的保底件数（默认 5）；Phase M 先从全量库存预扣，零加购 SKU 在 Phase C 直接取该预扣值
+- `--cold-fixed 5` — 普通 SKU 在 Phase M 的目标保底件数，默认 5 件。实际可分件数见[核心算法规则](#1-核心算法规则)。
 - `data/gift-sku-config.json` — 满赠SKU固定分配。支持两种格式：
   - **原始格式**（推荐）：`{"giftSkus": [{"huohao": "...", "fixedAllocation": N}]}`，只需货号，`resolve-components` 自动从对应表展开所有 SKU
   - **完整格式**：`{"giftSkus": [{"huohao": "...", "skuName": "...", "fixedAllocation": N}]}`，`resolve-components` 运行后自动写入
   - `calculate` 自动读取，`cli.js gift-config add/list/clear` 辅助维护
-- `--cold-fixed` 只有这一套语义；不要把它理解成 Phase C 的额外冷门分配参数。Phase C 不再消耗库存，只把零加购 SKU 的最终库存设为 Phase M 已预扣的保底值
 
 按活动商品标题识别满赠时，用当次商品范围核对门槛、货号和规格。若标题标明某档限量，同一档各规格的分配量合计不得超过该限量。用户指定各规格等量并按固定步长递减时，将候选量从高到低写入 `data/gift-sku-config.json`，用 `node cli.js calculate` 试算。读回 `data/allocation-result.json`，确认每条满赠 SKU 的实际分配等于候选量，且各档限量、Phase G 单品占用和[分配结果核验](#5-erp-接入run-full-流程)都通过，再生成最终报告。起始量、步长和各档数量由当次活动确认。
 

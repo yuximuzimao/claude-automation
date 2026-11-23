@@ -649,6 +649,35 @@ console.log('\n[Test 16] 赠品SKU组件缺失 → 抛出异常');
   }
   assert(threw, '赠品无组合明细时应抛出异常');
 }
+
+console.log('\n[Test 17] 零加购组合在保底前检查必用子品，普通销售与满赠共享库存');
+{
+  const skus = [
+    { key: '组合', huohao: 'A', skuName: '面霜配按摩仪', cartAddCount: 0 },
+    { key: '单卖', huohao: 'B', skuName: '面霜', cartAddCount: 10 },
+  ];
+  const components = {
+    组合: { components: { 面霜: 2, 按摩仪: 1 } },
+    单卖: { components: { 面霜: 1, 按摩仪: 0 } },
+    'G::满赠': { components: { 面霜: 2 } },
+  };
+  const giftConfig = [{ huohao: 'G', skuName: '满赠', fixedAllocation: 3 }];
+  for (const [massagerStock, expectedBundle, expectedSale] of [[0, 0, 21], [20, 1, 19]]) {
+    const stock = { 面霜: 32, 按摩仪: massagerStock };
+    const { skuDetails, totalDemand } = allocate(skus, components, stock, { reserve: 0.2, coldFixed: 1, giftConfig });
+    const scenario = `按摩仪库存 ${massagerStock}`;
+    assertEq(skuDetails.find(s => s.key === '组合').allocatedInventory, expectedBundle, `${scenario}，组合保底`);
+    assertEq(skuDetails.find(s => s.key === '单卖').allocatedInventory, expectedSale, `${scenario}，单卖面霜按剩余库存分配`);
+    assertEq(skuDetails.find(s => s.key === 'G::满赠').allocatedInventory, 3, `${scenario}，满赠按配置分配`);
+
+    for (const [product, quantity] of Object.entries(stock)) {
+      const used = skuDetails.reduce((sum, sku) =>
+        sum + sku.allocatedInventory * (components[sku.key].components[product] ?? 0), 0);
+      assertEq(totalDemand[product], used, `${scenario}，${product}汇总与普通销售、满赠明细一致`);
+      assert(used <= quantity, `${scenario}，${product}合计占用 ${used} ≤ 库存 ${quantity}`);
+    }
+  }
+}
 console.log(`\n────────────────────────────`);
 console.log(`✓ ${passed} 通过 | ✗ ${failed} 失败`);
 if (failed > 0) process.exit(1);
