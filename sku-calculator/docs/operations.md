@@ -50,6 +50,8 @@
   - `calculate` 自动读取，`cli.js gift-config add/list/clear` 辅助维护
 - `--cold-fixed` 只有这一套语义；不要把它理解成 Phase C 的额外冷门分配参数。Phase C 不再消耗库存，只把零加购 SKU 的最终库存设为 Phase M 已预扣的保底值
 
+按活动商品标题识别满赠时，用当次商品范围核对门槛、货号和规格。若标题标明某档限量，同一档各规格的分配量合计不得超过该限量。用户指定各规格等量并按固定步长递减时，将候选量从高到低写入 `data/gift-sku-config.json`，用 `node cli.js calculate` 试算。读回 `data/allocation-result.json`，确认每条满赠 SKU 的实际分配等于候选量，且各档限量、Phase G 单品占用和[分配结果核验](#5-erp-接入run-full-流程)都通过，再生成最终报告。起始量、步长和各档数量由当次活动确认。
+
 ## §5 ERP 接入（run-full 流程）
 
 执行前先查看 [当前待办](../tasks/todo.md)。调用只读模块也必须遵守同一授权与完成校验，历史批次的一次性脚本不能代替正式入口。
