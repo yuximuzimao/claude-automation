@@ -298,6 +298,35 @@ def _safe_timing_projection(timing_report: dict[str, Any] | None) -> tuple[dict[
     return route_timing, step_timings
 
 
+def _only_exit_boundary_pending(movement: dict[str, Any] | None) -> bool:
+    if not isinstance(movement, dict) or movement.get("status") != "requirements" or movement.get("program_context"):
+        return False
+    issues = movement.get("issues") or []
+    exits = movement.get("exit_movement_actions") or []
+    if len(issues) != 1 or not exits:
+        return False
+    issue = issues[0]
+    if issue.get("kind") != "profile_exit_movement_requires_program_boundary" or issue.get("severity") != "unknown":
+        return False
+    exit_ids = [action.get("action_id") for action in exits]
+    if not all(exit_ids) or exit_ids != issue.get("movement_action_ids"):
+        return False
+
+    # Stage 5 owns the cross-profile handoff. The map projects only consecutive local visits.
+    visits = movement.get("visits") or []
+    edges = movement.get("edges")
+    if not visits or not isinstance(edges, list) or len(edges) != len(visits) - 1:
+        return False
+    return all(
+        isinstance(edge, dict) and isinstance(start, dict) and isinstance(end, dict)
+        and edge.get("source") == "canonical_profile"
+        and edge.get("operation_kind") not in (None, "unknown")
+        and edge.get("from_visit_id") == start.get("visit_id")
+        and edge.get("to_visit_id") == end.get("visit_id")
+        for edge, start, end in zip(edges, visits, visits[1:])
+    )
+
+
 def project_route_display(
     profile: dict[str, Any],
     *,
@@ -335,7 +364,13 @@ def project_route_display(
         if status == "blocked":
             issues.append(_issue("error", "display_upstream_blocked", stage_name=stage_name))
         elif status == "requirements":
-            issues.append(_issue("requirement", "display_upstream_requirements", stage_name=stage_name))
+            if stage_name == "canonical_spatial_movement" and _only_exit_boundary_pending(movement_report):
+                issues.append(_issue(
+                    "info", "display_exit_movement_deferred_to_program",
+                    movement_action_ids=movement_report["issues"][0]["movement_action_ids"],
+                ))
+            else:
+                issues.append(_issue("requirement", "display_upstream_requirements", stage_name=stage_name))
         elif status != "pass":
             issues.append(_issue("error", "display_upstream_status_invalid", stage_name=stage_name, status=status))
 

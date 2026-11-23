@@ -96,7 +96,7 @@
 | `extract_route_task_evidence.py` | 从现有来源提取路线任务证据；最终应落Task Card evidence |
 | `finalize_hd_map_manifest.py` | 生成/收口高清地图manifest |
 | `icecrown_route_task_index.py` | 冰冠路线任务索引/映射辅助；需确认是否仍参与现役builder |
-| `import_leatrix_flight_times.py` | 把Leatrix Plus静态飞行秒数转换成项目内版本化Timing输入；当前只是stage 7外部source importer，flight-point registry与Timing resolver未接通前必须标“未接入”，不能独立算作Derived Timing完成 |
+| `import_leatrix_flight_times.py` | 读取 Leatrix Plus 原始 ZIP，生成分阵营、世界和有序中转路径的系统飞行秒数表 |
 | `inspect_icecrown_quest_records.py` | 只读查看冰冠Questie任务记录 |
 | `inspect_icecrown_repeat_clones.py` | 只读比较冰冠首轮/重复/日常clone差异 |
 | `inspect_quest_ids.py` | 只读查询/核对任务ID |

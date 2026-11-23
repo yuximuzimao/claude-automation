@@ -318,6 +318,36 @@ def test_blocked_movement_still_blocks_static_projection() -> None:
     assert "display_upstream_blocked" in {issue["kind"] for issue in report["issues"]}
 
 
+def test_only_external_handoff_can_be_deferred_with_complete_local_edges() -> None:
+    movement = _movement(status="requirements")
+    movement["edges"][0]["source"] = "canonical_profile"
+    movement["exit_movement_actions"] = [{"action_id": "a8", "operation_kind": "taxi"}]
+    movement["issues"] = [{
+        "severity": "unknown", "kind": "profile_exit_movement_requires_program_boundary",
+        "movement_action_ids": ["a8"],
+    }]
+
+    def display(report: dict) -> dict:
+        return project_route_display(
+            _profile(), cards=_cards(), movement_report=report,
+            timing_report=_timing(complete=False), upstream_statuses=_upstream("requirements"),
+        )
+
+    result = display(movement)
+    assert result["status"] == "pass"
+    assert result["map_geometry"]["status"] == "requirements"
+    assert result["route_timing"]["center_minutes"] is None
+    assert result["steps"][-1]["lines"][-1]["text"] == "系统飞行：起点 → 终点"
+    assert any(issue.get("movement_action_ids") == ["a8"] for issue in result["issues"])
+    assert display({**movement, "edges": []})["status"] == "requirements"
+    assert display({**movement, "exit_movement_actions": []})["status"] == "requirements"
+    mixed = deepcopy(movement)
+    mixed["issues"].append({"severity": "unknown", "kind": "local_movement_unresolved"})
+    assert display(mixed)["status"] == "requirements"
+    movement["edges"][0]["source"] = "migration_candidate"
+    assert display(movement)["status"] == "requirements"
+
+
 def test_process_language_is_removed_from_player_note_projection() -> None:
     cards = _cards()
     cards[1] = _card(1, "任务甲", note="已实测：必须先点任务物。")
