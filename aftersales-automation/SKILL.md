@@ -226,5 +226,6 @@ await cdp.navigate(targetId, 'https://...');
 
 ## PATHS
 
+- [注入后登录态超时](docs/ops-queue.md#72-注入后登录态超时)，用于查多店扫描中断和人工处理边界。
 - [仅退款物流补传人工分支回归](test/infer/refund-only-unreported-shipment.test.js)，运行方式见 [测试指南 §9](docs/ops-testing.md#9-鲸灵准备发货无物流erp-已确认发出的人工分支)。
 - [历史阶段归档索引](docs/superpowers/archive/README.md)，仅在阶段收尾或回溯证据时读取。

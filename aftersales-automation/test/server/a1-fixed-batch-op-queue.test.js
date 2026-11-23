@@ -435,6 +435,54 @@ test('熔断写盘失败后保持阻断，人工复位记录可恢复仍在运�
   assert.equal(running.read().tripped, false);
 });
 
+test('扫描只在注入后长时间未形成可信登录态时跳过整轮剩余店铺', async t => {
+  const fs = require('node:fs');
+  const { setImmediate: waitForQueue } = require('node:timers/promises');
+  const step14 = require('../../scripts/jl-steps/14-process-single-account-fixed-batch');
+  const accountConfig = { 3: { note: '店铺3' }, 4: { note: '店铺4' }, 5: { note: '店铺5' } };
+  const status = { 3: { status: 'ok' }, 4: { status: 'ok' }, 5: { status: 'ok' } };
+  const blankState = '页面长时间未形成可信登录态：shopName="", url=https://scrm.jlsupp.com/micro-customer/business/after-sale-list';
+  const initialReadError = `打开账号失败: ${blankState}`;
+  const injectionError = `打开账号失败: 注入后页面状态异常：${blankState}`;
+  const calls = [];
+  const readFileSync = fs.readFileSync;
+  t.mock.method(fs, 'readFileSync', (file, ...args) => {
+    if (String(file).endsWith('/sessions/accounts.json')) return JSON.stringify(accountConfig);
+    if (String(file).endsWith('/data/account-status.json')) return JSON.stringify(status);
+    return readFileSync(file, ...args);
+  });
+  t.mock.method(fs, 'writeFileSync', (file, content) => {
+    assert.match(file, /\/data\/account-status\.json$/);
+    Object.assign(status, JSON.parse(content));
+  });
+  t.mock.method(require('../../lib/helpers'), 'createReminder', () => true);
+  t.mock.method(require('../../lib/wait').jinglingCircuit, 'read', () => ({ tripped: false }));
+  t.mock.method(require('../../lib/jl/target-aware-collector'), 'resolveUniqueErpTargetId', async () => 'erp-test');
+  t.mock.method(require('../../lib/erp/search'), 'prepareErpOrderPage', async () => {});
+  t.mock.method(step14, 'processSingleAccountFixedBatch', async accountNum => {
+    calls.push(accountNum);
+    if (accountNum === '3') throw new Error(initialReadError);
+    if (accountNum === '4') throw new Error(injectionError);
+    throw new Error('不应打开后续店铺');
+  });
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+
+  delete require.cache[require.resolve('../../lib/server/op-queue')];
+  const opQueue = require('../../lib/server/op-queue');
+  opQueue.enqueue('scan', '扫描工单', {});
+  await waitForQueue();
+  assert.deepEqual(calls, ['3']);
+  t.mock.timers.tick(10_000);
+  await waitForQueue();
+
+  assert.deepEqual(calls, ['3', '4']);
+  assert.equal(opQueue.getState().lastCompleted.status, 'error');
+  assert.equal(opQueue.getState().lastCompleted.result.error, injectionError);
+  assert.equal(status[3].error, initialReadError);
+  assert.equal(status[4].error, injectionError);
+  assert.deepEqual(status[5], { status: 'ok' });
+});
+
 test('op-queue executes a1-fixed-batch through Step14 with fixed 48h defaults', async () => {
   const step14Path = path.join(__dirname, '../../scripts/jl-steps/14-process-single-account-fixed-batch.js');
   const resolvedStep14 = require.resolve(step14Path);

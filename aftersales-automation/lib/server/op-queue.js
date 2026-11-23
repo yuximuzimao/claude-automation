@@ -1040,11 +1040,18 @@ async function execScan(op) {
       });
       sse.broadcast('scan-progress', { type: 'error', num, note, error: (e.message || '').slice(0, 100) });
       const accountStateUntrusted = Boolean(e && e.accountStateUntrusted === true);
+      const loginStateUnsettledAfterInjection = (e.message || '').startsWith(
+        '打开账号失败: 注入后页面状态异常：页面长时间未形成可信登录态：'
+      );
+      let detail = i < total - 1 ? '已记录异常，10 秒后继续下一个店铺。' : '已记录异常，正在完成本轮扫描汇总。';
+      if (accountStateUntrusted) {
+        detail = '账号结束校验失败，正在隔离当前鲸灵页面并停止本轮扫描。';
+      } else if (loginStateUnsettledAfterInjection) {
+        detail = '注入后迟迟未确认登录态，本轮扫描停止，后续店铺不再扫描。';
+      }
       updateScanHud(op, {
         status: `${note} 店铺处理异常`,
-        detail: accountStateUntrusted
-          ? '账号结束校验失败，正在隔离当前鲸灵页面并停止本轮扫描。'
-          : (i < total - 1 ? '已记录异常，10 秒后继续下一个店铺。' : '已记录异常，正在完成本轮扫描汇总。'),
+        detail,
         shopIndex: i + 1,
         shopTotal: total,
         remainingShops: total - i - 1,
@@ -1067,6 +1074,7 @@ async function execScan(op) {
         }
         throw e;
       }
+      if (loginStateUnsettledAfterInjection) throw e;
     }
 
     // 风控红线：账号之间间隔 ≥10s
