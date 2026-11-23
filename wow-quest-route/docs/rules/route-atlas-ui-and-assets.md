@@ -107,6 +107,7 @@ HUD内部字段结构由Route Display/Task Presentation生成；UI不得自行�
 
 - 清晰度优先；
 - 必须保持现有0—100坐标几何一致；
+- Profile 的 `display.primary_map_only` 为真时，底图只绘制主区域的路线点。离图后的动作仍显示在 HUD，Movement 保留目的地在各自地图上的坐标。
 - 替换底图前检查边界、比例、锚点配准；
 - 未配准通过不得切换；
 - 不为了内嵌中文地名退回低分辨率图。

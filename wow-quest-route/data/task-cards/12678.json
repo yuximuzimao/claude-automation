@@ -1,0 +1,109 @@
+{
+  "schema_version": 1,
+  "task_id": 12678,
+  "identity": {
+    "name_zhcn": "混乱战车，苦痛驭之",
+    "name_en": "If Chaos Drives, Let Suffering Hold The Reins",
+    "faction": "both",
+    "repeatability": "once",
+    "game_variant_id": "timewalking-wotlk-cn",
+    "version_scope": "TitanReforged-Wotlk-ChinaRegion / 时光服"
+  },
+  "coverage": {
+    "availability": "verified",
+    "rewards": "verified",
+    "guide": "verified"
+  },
+  "availability": {
+    "quest_level": 55,
+    "min_level": 55,
+    "pre_any": [
+      12670
+    ],
+    "pre_all": [],
+    "parent_active": [],
+    "exclusive_with": [],
+    "required_reputation": null,
+    "required_class": [
+      "death_knight"
+    ],
+    "required_race": [],
+    "hidden_requirements": [],
+    "required_skill": []
+  },
+  "rewards": {
+    "reward_money_copper": 8500,
+    "fixed_items": [
+      {
+        "item_id": 38671,
+        "quantity": 1,
+        "name_zhcn": "瓦拉纳的徽记之戒",
+        "name_en": "Valanar's Signet Ring",
+        "sell_price_each_copper": 133,
+        "sell_price_total_copper": 133
+      }
+    ],
+    "choice_items_desc_by_sell": [],
+    "fixed_items_sell_total_copper": 133,
+    "choice_item_max_sell_copper": 0,
+    "gear_sale_max_copper": 133,
+    "reputation_rewards": [],
+    "no_money_from_xp": false,
+    "full_xp": 12250
+  },
+  "guide": [
+    "接取：瓦拉纳王子。",
+    "死亡裂口的瓦拉纳王子命令你击败10个血色十字军战士或血色农夫，以及10个海文郡预备兵。",
+    "普通组队击杀进度共享。",
+    "交付：瓦拉纳王子。"
+  ],
+  "fivebox": {
+    "status": "shared"
+  },
+  "timing_rule_ref": "shared-kill-count",
+  "evidence": [
+    {
+      "evidence_id": "questie",
+      "source_type": "questie",
+      "source_ref": "data/sources/questie/Questie.zip (sha256 3c31d28a9c18189f3e245cdfb5b806210612e66da91c3661757c363724957861), effective quest 12678, zhCN",
+      "observed_at": null,
+      "version_scope": "Questie WotLK 11.34.0",
+      "confidence": "verified",
+      "supports_fields": [
+        "identity",
+        "availability",
+        "guide"
+      ]
+    },
+    {
+      "evidence_id": "wotlk-rewards",
+      "source_type": "local_db",
+      "source_ref": "AzerothCore quest_template 5dc7e6c92ea6875a5fc68cf5d3e33150e86cda5819a11af0c59217b24c63a37f, item_template bd4859be01946ca1521f7896f558f665e1e1d98890757a3df30e717b62768cc6, task_id=12678; Questie 11.34.0 zhCN/XP/reputation",
+      "observed_at": null,
+      "version_scope": "WotLK 基础奖励",
+      "confidence": "verified",
+      "supports_fields": [
+        "rewards"
+      ]
+    },
+    {
+      "evidence_id": "objective-kind",
+      "source_type": "derived",
+      "source_ref": "docs/rules/execution-and-mechanics.md §4；Questie 12678 任务目标",
+      "observed_at": null,
+      "version_scope": "Questie WotLK 11.34.0",
+      "confidence": "verified",
+      "supports_fields": [
+        "fivebox.status"
+      ]
+    }
+  ],
+  "presentation": {
+    "note_override": {
+      "scope": "all",
+      "text": "",
+      "source_ref": "data/sources/questie/Questie.zip (sha256 3c31d28a9c18189f3e245cdfb5b806210612e66da91c3661757c363724957861), effective quest 12678, zhCN",
+      "reason": "按任务动作和插件指引即可完成。"
+    }
+  }
+}

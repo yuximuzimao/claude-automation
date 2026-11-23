@@ -513,6 +513,11 @@ def project_route_display(
     if unexpected_action_tasks:
         issues.append(_issue("error", "display_action_task_outside_profile", task_ids=unexpected_action_tasks))
 
+    primary_map_only = profile["display"].get("primary_map_only", False)
+    primary_zone_id = profile.get("scope", {}).get("primary_zone_id")
+    if primary_map_only and primary_zone_id is None:
+        raise RouteDisplayError("primary_map_only requires scope.primary_zone_id")
+
     map_geometry = {
         "status": "unavailable",
         "input_fingerprint": None,
@@ -590,6 +595,9 @@ def project_route_display(
                         )
                     )
 
+                # A visit in another zone still has valid local coordinates for Movement.
+                # Only omit its marker on a map explicitly scoped to the primary zone.
+                on_map = not primary_map_only or row.get("zone_id") == primary_zone_id
                 visit_ids.add(visit_id)
                 projected_visits.append(
                     {
@@ -598,8 +606,8 @@ def project_route_display(
                         "location_ref": location_ref,
                         "display_name": row.get("display_name"),
                         "location_role": location_role,
-                        "x": float(x) if coordinates_known else None,
-                        "y": float(y) if coordinates_known else None,
+                        "x": float(x) if coordinates_known and on_map else None,
+                        "y": float(y) if coordinates_known and on_map else None,
                         "step_id": action_to_step.get(visit_id),
                     }
                 )

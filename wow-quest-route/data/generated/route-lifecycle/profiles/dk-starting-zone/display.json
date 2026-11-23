@@ -1,0 +1,4889 @@
+{
+  "display": {
+    "display_name": "DK 出生区（兽人五开）",
+    "footer": "交完《酋长的祝福》收尾。当晚结束时为 60 级，当前等级经验约 12.2 万。",
+    "map_image": "maps/4298-plaguelands-the-scarlet-enclave-hd.jpg",
+    "order": 1,
+    "publish_key": "dk_starting_zone",
+    "subtitle": "第二组兽人双手鲜血 DK，55 级起步。2026 年 9 月 13～14 日实跑约 3 小时 51 分，已扣除 1 小时暂停。",
+    "title": "死亡骑士出生区 · 兽人双手鲜血五开"
+  },
+  "hearth_chain": [],
+  "input_fingerprint": "dd031508708a8b7959530d3ec0f591393eded2d8583ea1d0ec134d942690a07d",
+  "issues": [],
+  "kind": "route_display",
+  "map_geometry": {
+    "edges": [
+      {
+        "edge_id": "a0001->a0005",
+        "from_location_ref": "dk-start-001",
+        "from_visit_id": "a0001",
+        "movement_action_id": null,
+        "movement_mode": "ride",
+        "operation_kind": "self_move",
+        "source": "canonical_profile",
+        "to_location_ref": "dk-start-002",
+        "to_visit_id": "a0005"
+      },
+      {
+        "edge_id": "a0005->a0008",
+        "from_location_ref": "dk-start-002",
+        "from_visit_id": "a0005",
+        "movement_action_id": null,
+        "movement_mode": "ride",
+        "operation_kind": "self_move",
+        "source": "canonical_profile",
+        "to_location_ref": "dk-start-003",
+        "to_visit_id": "a0008"
+      },
+      {
+        "edge_id": "a0008->a0010",
+        "from_location_ref": "dk-start-003",
+        "from_visit_id": "a0008",
+        "movement_action_id": null,
+        "movement_mode": "ride",
+        "operation_kind": "self_move",
+        "source": "canonical_profile",
+        "to_location_ref": "dk-start-004",
+        "to_visit_id": "a0010"
+      },
+      {
+        "edge_id": "a0010->a0013",
+        "from_location_ref": "dk-start-004",
+        "from_visit_id": "a0010",
+        "movement_action_id": null,
+        "movement_mode": "ride",
+        "operation_kind": "self_move",
+        "source": "canonical_profile",
+        "to_location_ref": "dk-start-005",
+        "to_visit_id": "a0013"
+      },
+      {
+        "edge_id": "a0013->a0015",
+        "from_location_ref": "dk-start-005",
+        "from_visit_id": "a0013",
+        "movement_action_id": null,
+        "movement_mode": "ride",
+        "operation_kind": "self_move",
+        "source": "canonical_profile",
+        "to_location_ref": "dk-start-006",
+        "to_visit_id": "a0015"
+      },
+      {
+        "edge_id": "a0015->a0018",
+        "from_location_ref": "dk-start-006",
+        "from_visit_id": "a0015",
+        "movement_action_id": null,
+        "movement_mode": "ride",
+        "operation_kind": "self_move",
+        "source": "canonical_profile",
+        "to_location_ref": "dk-start-007",
+        "to_visit_id": "a0018"
+      },
+      {
+        "edge_id": "a0018->a0020",
+        "from_location_ref": "dk-start-007",
+        "from_visit_id": "a0018",
+        "movement_action_id": null,
+        "movement_mode": "ride",
+        "operation_kind": "self_move",
+        "source": "canonical_profile",
+        "to_location_ref": "dk-start-008",
+        "to_visit_id": "a0020"
+      },
+      {
+        "edge_id": "a0020->a0023",
+        "from_location_ref": "dk-start-008",
+        "from_visit_id": "a0020",
+        "movement_action_id": null,
+        "movement_mode": "ride",
+        "operation_kind": "self_move",
+        "source": "canonical_profile",
+        "to_location_ref": "dk-start-009",
+        "to_visit_id": "a0023"
+      },
+      {
+        "edge_id": "a0023->a0026",
+        "from_location_ref": "dk-start-009",
+        "from_visit_id": "a0023",
+        "movement_action_id": null,
+        "movement_mode": "ride",
+        "operation_kind": "self_move",
+        "source": "canonical_profile",
+        "to_location_ref": "dk-start-010",
+        "to_visit_id": "a0026"
+      },
+      {
+        "edge_id": "a0026->a0028",
+        "from_location_ref": "dk-start-010",
+        "from_visit_id": "a0026",
+        "movement_action_id": null,
+        "movement_mode": "ride",
+        "operation_kind": "self_move",
+        "source": "canonical_profile",
+        "to_location_ref": "dk-start-011",
+        "to_visit_id": "a0028"
+      },
+      {
+        "edge_id": "a0028->a0033",
+        "from_location_ref": "dk-start-011",
+        "from_visit_id": "a0028",
+        "movement_action_id": "a0032",
+        "movement_mode": null,
+        "operation_kind": "quest_transport",
+        "source": "canonical_profile",
+        "to_location_ref": "dk-start-012",
+        "to_visit_id": "a0033"
+      },
+      {
+        "edge_id": "a0033->a0036",
+        "from_location_ref": "dk-start-012",
+        "from_visit_id": "a0033",
+        "movement_action_id": null,
+        "movement_mode": "ride",
+        "operation_kind": "self_move",
+        "source": "canonical_profile",
+        "to_location_ref": "dk-start-013",
+        "to_visit_id": "a0036"
+      },
+      {
+        "edge_id": "a0036->a0039",
+        "from_location_ref": "dk-start-013",
+        "from_visit_id": "a0036",
+        "movement_action_id": null,
+        "movement_mode": "ride",
+        "operation_kind": "self_move",
+        "source": "canonical_profile",
+        "to_location_ref": "dk-start-014",
+        "to_visit_id": "a0039"
+      },
+      {
+        "edge_id": "a0039->a0043",
+        "from_location_ref": "dk-start-014",
+        "from_visit_id": "a0039",
+        "movement_action_id": "a0042",
+        "movement_mode": null,
+        "operation_kind": "quest_transport",
+        "source": "canonical_profile",
+        "to_location_ref": "dk-start-015",
+        "to_visit_id": "a0043"
+      },
+      {
+        "edge_id": "a0043->a0049",
+        "from_location_ref": "dk-start-015",
+        "from_visit_id": "a0043",
+        "movement_action_id": null,
+        "movement_mode": "ride",
+        "operation_kind": "self_move",
+        "source": "canonical_profile",
+        "to_location_ref": "dk-start-016",
+        "to_visit_id": "a0049"
+      },
+      {
+        "edge_id": "a0049->a0051",
+        "from_location_ref": "dk-start-016",
+        "from_visit_id": "a0049",
+        "movement_action_id": null,
+        "movement_mode": "ride",
+        "operation_kind": "self_move",
+        "source": "canonical_profile",
+        "to_location_ref": "dk-start-017",
+        "to_visit_id": "a0051"
+      },
+      {
+        "edge_id": "a0051->a0053",
+        "from_location_ref": "dk-start-017",
+        "from_visit_id": "a0051",
+        "movement_action_id": null,
+        "movement_mode": "ride",
+        "operation_kind": "self_move",
+        "source": "canonical_profile",
+        "to_location_ref": "dk-start-018",
+        "to_visit_id": "a0053"
+      },
+      {
+        "edge_id": "a0053->a0055",
+        "from_location_ref": "dk-start-018",
+        "from_visit_id": "a0053",
+        "movement_action_id": null,
+        "movement_mode": "ride",
+        "operation_kind": "self_move",
+        "source": "canonical_profile",
+        "to_location_ref": "dk-start-019",
+        "to_visit_id": "a0055"
+      },
+      {
+        "edge_id": "a0055->a0058",
+        "from_location_ref": "dk-start-019",
+        "from_visit_id": "a0055",
+        "movement_action_id": null,
+        "movement_mode": "ride",
+        "operation_kind": "self_move",
+        "source": "canonical_profile",
+        "to_location_ref": "dk-start-020",
+        "to_visit_id": "a0058"
+      },
+      {
+        "edge_id": "a0058->a0060",
+        "from_location_ref": "dk-start-020",
+        "from_visit_id": "a0058",
+        "movement_action_id": null,
+        "movement_mode": "ride",
+        "operation_kind": "self_move",
+        "source": "canonical_profile",
+        "to_location_ref": "dk-start-021",
+        "to_visit_id": "a0060"
+      },
+      {
+        "edge_id": "a0060->a0062",
+        "from_location_ref": "dk-start-021",
+        "from_visit_id": "a0060",
+        "movement_action_id": null,
+        "movement_mode": "ride",
+        "operation_kind": "self_move",
+        "source": "canonical_profile",
+        "to_location_ref": "dk-start-022",
+        "to_visit_id": "a0062"
+      },
+      {
+        "edge_id": "a0062->a0065",
+        "from_location_ref": "dk-start-022",
+        "from_visit_id": "a0062",
+        "movement_action_id": null,
+        "movement_mode": "ride",
+        "operation_kind": "self_move",
+        "source": "canonical_profile",
+        "to_location_ref": "dk-start-023",
+        "to_visit_id": "a0065"
+      },
+      {
+        "edge_id": "a0065->a0069",
+        "from_location_ref": "dk-start-023",
+        "from_visit_id": "a0065",
+        "movement_action_id": null,
+        "movement_mode": "ride",
+        "operation_kind": "self_move",
+        "source": "canonical_profile",
+        "to_location_ref": "dk-start-024",
+        "to_visit_id": "a0069"
+      },
+      {
+        "edge_id": "a0069->a0075",
+        "from_location_ref": "dk-start-024",
+        "from_visit_id": "a0069",
+        "movement_action_id": null,
+        "movement_mode": "ride",
+        "operation_kind": "self_move",
+        "source": "canonical_profile",
+        "to_location_ref": "dk-start-025",
+        "to_visit_id": "a0075"
+      },
+      {
+        "edge_id": "a0075->a0077",
+        "from_location_ref": "dk-start-025",
+        "from_visit_id": "a0075",
+        "movement_action_id": null,
+        "movement_mode": "ride",
+        "operation_kind": "self_move",
+        "source": "canonical_profile",
+        "to_location_ref": "dk-start-026",
+        "to_visit_id": "a0077"
+      },
+      {
+        "edge_id": "a0077->a0080",
+        "from_location_ref": "dk-start-026",
+        "from_visit_id": "a0077",
+        "movement_action_id": null,
+        "movement_mode": "ride",
+        "operation_kind": "self_move",
+        "source": "canonical_profile",
+        "to_location_ref": "dk-start-027",
+        "to_visit_id": "a0080"
+      },
+      {
+        "edge_id": "a0080->a0083",
+        "from_location_ref": "dk-start-027",
+        "from_visit_id": "a0080",
+        "movement_action_id": null,
+        "movement_mode": "ride",
+        "operation_kind": "self_move",
+        "source": "canonical_profile",
+        "to_location_ref": "dk-start-028",
+        "to_visit_id": "a0083"
+      },
+      {
+        "edge_id": "a0083->a0085",
+        "from_location_ref": "dk-start-028",
+        "from_visit_id": "a0083",
+        "movement_action_id": "a0084",
+        "movement_mode": null,
+        "operation_kind": "quest_transport",
+        "source": "canonical_profile",
+        "to_location_ref": "dk-start-029",
+        "to_visit_id": "a0085"
+      },
+      {
+        "edge_id": "a0085->a0088",
+        "from_location_ref": "dk-start-029",
+        "from_visit_id": "a0085",
+        "movement_action_id": "a0087",
+        "movement_mode": null,
+        "operation_kind": "quest_transport",
+        "source": "canonical_profile",
+        "to_location_ref": "dk-start-030",
+        "to_visit_id": "a0088"
+      },
+      {
+        "edge_id": "a0088->a0093",
+        "from_location_ref": "dk-start-030",
+        "from_visit_id": "a0088",
+        "movement_action_id": "a0092",
+        "movement_mode": null,
+        "operation_kind": "quest_transport",
+        "source": "canonical_profile",
+        "to_location_ref": "dk-start-031",
+        "to_visit_id": "a0093"
+      },
+      {
+        "edge_id": "a0093->a0098",
+        "from_location_ref": "dk-start-031",
+        "from_visit_id": "a0093",
+        "movement_action_id": "a0097",
+        "movement_mode": null,
+        "operation_kind": "quest_transport",
+        "source": "canonical_profile",
+        "to_location_ref": "dk-start-032",
+        "to_visit_id": "a0098"
+      },
+      {
+        "edge_id": "a0098->a0101",
+        "from_location_ref": "dk-start-032",
+        "from_visit_id": "a0098",
+        "movement_action_id": null,
+        "movement_mode": "ride",
+        "operation_kind": "self_move",
+        "source": "canonical_profile",
+        "to_location_ref": "dk-start-033",
+        "to_visit_id": "a0101"
+      },
+      {
+        "edge_id": "a0101->a0103",
+        "from_location_ref": "dk-start-033",
+        "from_visit_id": "a0101",
+        "movement_action_id": null,
+        "movement_mode": "ride",
+        "operation_kind": "self_move",
+        "source": "canonical_profile",
+        "to_location_ref": "dk-start-034",
+        "to_visit_id": "a0103"
+      },
+      {
+        "edge_id": "a0103->a0107",
+        "from_location_ref": "dk-start-034",
+        "from_visit_id": "a0103",
+        "movement_action_id": null,
+        "movement_mode": "ride",
+        "operation_kind": "self_move",
+        "source": "canonical_profile",
+        "to_location_ref": "dk-start-035",
+        "to_visit_id": "a0107"
+      },
+      {
+        "edge_id": "a0107->a0109",
+        "from_location_ref": "dk-start-035",
+        "from_visit_id": "a0107",
+        "movement_action_id": null,
+        "movement_mode": "ride",
+        "operation_kind": "self_move",
+        "source": "canonical_profile",
+        "to_location_ref": "dk-start-036",
+        "to_visit_id": "a0109"
+      },
+      {
+        "edge_id": "a0109->a0110",
+        "from_location_ref": "dk-start-036",
+        "from_visit_id": "a0109",
+        "movement_action_id": null,
+        "movement_mode": "ride",
+        "operation_kind": "self_move",
+        "source": "canonical_profile",
+        "to_location_ref": "dk-start-037",
+        "to_visit_id": "a0110"
+      },
+      {
+        "edge_id": "a0110->a0112",
+        "from_location_ref": "dk-start-037",
+        "from_visit_id": "a0110",
+        "movement_action_id": null,
+        "movement_mode": "ride",
+        "operation_kind": "self_move",
+        "source": "canonical_profile",
+        "to_location_ref": "dk-start-038",
+        "to_visit_id": "a0112"
+      },
+      {
+        "edge_id": "a0112->a0114",
+        "from_location_ref": "dk-start-038",
+        "from_visit_id": "a0112",
+        "movement_action_id": null,
+        "movement_mode": "ride",
+        "operation_kind": "self_move",
+        "source": "canonical_profile",
+        "to_location_ref": "dk-start-039",
+        "to_visit_id": "a0114"
+      },
+      {
+        "edge_id": "a0114->a0118",
+        "from_location_ref": "dk-start-039",
+        "from_visit_id": "a0114",
+        "movement_action_id": null,
+        "movement_mode": "ride",
+        "operation_kind": "self_move",
+        "source": "canonical_profile",
+        "to_location_ref": "dk-start-040",
+        "to_visit_id": "a0118"
+      },
+      {
+        "edge_id": "a0118->a0121",
+        "from_location_ref": "dk-start-040",
+        "from_visit_id": "a0118",
+        "movement_action_id": null,
+        "movement_mode": "ride",
+        "operation_kind": "self_move",
+        "source": "canonical_profile",
+        "to_location_ref": "dk-start-041",
+        "to_visit_id": "a0121"
+      },
+      {
+        "edge_id": "a0121->a0123",
+        "from_location_ref": "dk-start-041",
+        "from_visit_id": "a0121",
+        "movement_action_id": null,
+        "movement_mode": "ride",
+        "operation_kind": "self_move",
+        "source": "canonical_profile",
+        "to_location_ref": "dk-start-042",
+        "to_visit_id": "a0123"
+      },
+      {
+        "edge_id": "a0123->a0125",
+        "from_location_ref": "dk-start-042",
+        "from_visit_id": "a0123",
+        "movement_action_id": null,
+        "movement_mode": "ride",
+        "operation_kind": "self_move",
+        "source": "canonical_profile",
+        "to_location_ref": "dk-start-043",
+        "to_visit_id": "a0125"
+      },
+      {
+        "edge_id": "a0125->a0128",
+        "from_location_ref": "dk-start-043",
+        "from_visit_id": "a0125",
+        "movement_action_id": null,
+        "movement_mode": "ride",
+        "operation_kind": "self_move",
+        "source": "canonical_profile",
+        "to_location_ref": "dk-start-044",
+        "to_visit_id": "a0128"
+      },
+      {
+        "edge_id": "a0128->a0132",
+        "from_location_ref": "dk-start-044",
+        "from_visit_id": "a0128",
+        "movement_action_id": null,
+        "movement_mode": "ride",
+        "operation_kind": "self_move",
+        "source": "canonical_profile",
+        "to_location_ref": "dk-start-045",
+        "to_visit_id": "a0132"
+      },
+      {
+        "edge_id": "a0132->a0134",
+        "from_location_ref": "dk-start-045",
+        "from_visit_id": "a0132",
+        "movement_action_id": null,
+        "movement_mode": "ride",
+        "operation_kind": "self_move",
+        "source": "canonical_profile",
+        "to_location_ref": "dk-start-046",
+        "to_visit_id": "a0134"
+      },
+      {
+        "edge_id": "a0134->a0138",
+        "from_location_ref": "dk-start-046",
+        "from_visit_id": "a0134",
+        "movement_action_id": null,
+        "movement_mode": "ride",
+        "operation_kind": "self_move",
+        "source": "canonical_profile",
+        "to_location_ref": "dk-start-047",
+        "to_visit_id": "a0138"
+      },
+      {
+        "edge_id": "a0138->a0142",
+        "from_location_ref": "dk-start-047",
+        "from_visit_id": "a0138",
+        "movement_action_id": null,
+        "movement_mode": "ride",
+        "operation_kind": "self_move",
+        "source": "canonical_profile",
+        "to_location_ref": "dk-start-048",
+        "to_visit_id": "a0142"
+      },
+      {
+        "edge_id": "a0142->a0145",
+        "from_location_ref": "dk-start-048",
+        "from_visit_id": "a0142",
+        "movement_action_id": null,
+        "movement_mode": "ride",
+        "operation_kind": "self_move",
+        "source": "canonical_profile",
+        "to_location_ref": "dk-start-049",
+        "to_visit_id": "a0145"
+      },
+      {
+        "edge_id": "a0145->a0147",
+        "from_location_ref": "dk-start-049",
+        "from_visit_id": "a0145",
+        "movement_action_id": null,
+        "movement_mode": "ride",
+        "operation_kind": "self_move",
+        "source": "canonical_profile",
+        "to_location_ref": "dk-start-050",
+        "to_visit_id": "a0147"
+      },
+      {
+        "edge_id": "a0147->a0150",
+        "from_location_ref": "dk-start-050",
+        "from_visit_id": "a0147",
+        "movement_action_id": null,
+        "movement_mode": "ride",
+        "operation_kind": "self_move",
+        "source": "canonical_profile",
+        "to_location_ref": "dk-start-051",
+        "to_visit_id": "a0150"
+      },
+      {
+        "edge_id": "a0150->a0153",
+        "from_location_ref": "dk-start-051",
+        "from_visit_id": "a0150",
+        "movement_action_id": null,
+        "movement_mode": "ride",
+        "operation_kind": "self_move",
+        "source": "canonical_profile",
+        "to_location_ref": "dk-start-052",
+        "to_visit_id": "a0153"
+      },
+      {
+        "edge_id": "a0153->a0155",
+        "from_location_ref": "dk-start-052",
+        "from_visit_id": "a0153",
+        "movement_action_id": null,
+        "movement_mode": "ride",
+        "operation_kind": "self_move",
+        "source": "canonical_profile",
+        "to_location_ref": "dk-start-053",
+        "to_visit_id": "a0155"
+      },
+      {
+        "edge_id": "a0155->a0159",
+        "from_location_ref": "dk-start-053",
+        "from_visit_id": "a0155",
+        "movement_action_id": null,
+        "movement_mode": "ride",
+        "operation_kind": "self_move",
+        "source": "canonical_profile",
+        "to_location_ref": "dk-start-054",
+        "to_visit_id": "a0159"
+      },
+      {
+        "edge_id": "a0159->a0162",
+        "from_location_ref": "dk-start-054",
+        "from_visit_id": "a0159",
+        "movement_action_id": null,
+        "movement_mode": "ride",
+        "operation_kind": "self_move",
+        "source": "canonical_profile",
+        "to_location_ref": "dk-start-055",
+        "to_visit_id": "a0162"
+      },
+      {
+        "edge_id": "a0162->a0166",
+        "from_location_ref": "dk-start-055",
+        "from_visit_id": "a0162",
+        "movement_action_id": "a0165",
+        "movement_mode": null,
+        "operation_kind": "fixed_transport",
+        "source": "canonical_profile",
+        "to_location_ref": "dk-start-056",
+        "to_visit_id": "a0166"
+      },
+      {
+        "edge_id": "a0166->a0170",
+        "from_location_ref": "dk-start-056",
+        "from_visit_id": "a0166",
+        "movement_action_id": "a0169",
+        "movement_mode": null,
+        "operation_kind": "quest_transport",
+        "source": "canonical_profile",
+        "to_location_ref": "dk-start-057",
+        "to_visit_id": "a0170"
+      },
+      {
+        "edge_id": "a0170->a0174",
+        "from_location_ref": "dk-start-057",
+        "from_visit_id": "a0170",
+        "movement_action_id": null,
+        "movement_mode": "fly",
+        "operation_kind": "self_move",
+        "source": "canonical_profile",
+        "to_location_ref": "dk-start-058",
+        "to_visit_id": "a0174"
+      },
+      {
+        "edge_id": "a0174->a0175",
+        "from_location_ref": "dk-start-058",
+        "from_visit_id": "a0174",
+        "movement_action_id": null,
+        "movement_mode": "fly",
+        "operation_kind": "self_move",
+        "source": "canonical_profile",
+        "to_location_ref": "dk-start-059",
+        "to_visit_id": "a0175"
+      },
+      {
+        "edge_id": "a0175->a0179",
+        "from_location_ref": "dk-start-059",
+        "from_visit_id": "a0175",
+        "movement_action_id": null,
+        "movement_mode": "ride",
+        "operation_kind": "self_move",
+        "source": "canonical_profile",
+        "to_location_ref": "dk-start-060",
+        "to_visit_id": "a0179"
+      },
+      {
+        "edge_id": "a0179->a0183",
+        "from_location_ref": "dk-start-060",
+        "from_visit_id": "a0179",
+        "movement_action_id": null,
+        "movement_mode": "ride",
+        "operation_kind": "self_move",
+        "source": "canonical_profile",
+        "to_location_ref": "dk-start-061",
+        "to_visit_id": "a0183"
+      },
+      {
+        "edge_id": "a0183->a0187",
+        "from_location_ref": "dk-start-061",
+        "from_visit_id": "a0183",
+        "movement_action_id": "a0186",
+        "movement_mode": null,
+        "operation_kind": "fixed_transport",
+        "source": "canonical_profile",
+        "to_location_ref": "dk-start-062",
+        "to_visit_id": "a0187"
+      },
+      {
+        "edge_id": "a0187->a0190",
+        "from_location_ref": "dk-start-062",
+        "from_visit_id": "a0187",
+        "movement_action_id": null,
+        "movement_mode": "ride",
+        "operation_kind": "self_move",
+        "source": "canonical_profile",
+        "to_location_ref": "dk-start-063",
+        "to_visit_id": "a0190"
+      },
+      {
+        "edge_id": "a0190->a0192",
+        "from_location_ref": "dk-start-063",
+        "from_visit_id": "a0190",
+        "movement_action_id": null,
+        "movement_mode": "ride",
+        "operation_kind": "self_move",
+        "source": "canonical_profile",
+        "to_location_ref": "dk-start-064",
+        "to_visit_id": "a0192"
+      },
+      {
+        "edge_id": "a0192->a0195",
+        "from_location_ref": "dk-start-064",
+        "from_visit_id": "a0192",
+        "movement_action_id": null,
+        "movement_mode": "ride",
+        "operation_kind": "self_move",
+        "source": "canonical_profile",
+        "to_location_ref": "dk-start-065",
+        "to_visit_id": "a0195"
+      },
+      {
+        "edge_id": "a0195->a0197",
+        "from_location_ref": "dk-start-065",
+        "from_visit_id": "a0195",
+        "movement_action_id": "a0196",
+        "movement_mode": null,
+        "operation_kind": "fixed_transport",
+        "source": "canonical_profile",
+        "to_location_ref": "dk-start-066",
+        "to_visit_id": "a0197"
+      }
+    ],
+    "input_fingerprint": "156b809334271658b95208015427222bd81e92d9ff042638980ae79fd7491f93",
+    "status": "pass",
+    "visits": [
+      {
+        "display_name": "黑锋要塞·巫妖王平台",
+        "location_ref": "dk-start-001",
+        "location_role": "map_anchor",
+        "ordinal": 1,
+        "step_id": "step-01",
+        "visit_id": "a0001",
+        "x": 51.34,
+        "y": 35.2
+      },
+      {
+        "display_name": "黑锋要塞·训练区",
+        "location_ref": "dk-start-002",
+        "location_role": "map_anchor",
+        "ordinal": 2,
+        "step_id": "step-01",
+        "visit_id": "a0005",
+        "x": 47.75,
+        "y": 29.16
+      },
+      {
+        "display_name": "符文熔炉",
+        "location_ref": "dk-start-003",
+        "location_role": "map_anchor",
+        "ordinal": 3,
+        "step_id": "step-01",
+        "visit_id": "a0008",
+        "x": 47.83,
+        "y": 27.42
+      },
+      {
+        "display_name": "训练区·教官拉苏维奥斯",
+        "location_ref": "dk-start-004",
+        "location_role": "map_anchor",
+        "ordinal": 4,
+        "step_id": "step-01",
+        "visit_id": "a0010",
+        "x": 47.75,
+        "y": 29.16
+      },
+      {
+        "display_name": "符文熔炉",
+        "location_ref": "dk-start-005",
+        "location_role": "map_anchor",
+        "ordinal": 5,
+        "step_id": "step-02",
+        "visit_id": "a0013",
+        "x": 47.83,
+        "y": 27.42
+      },
+      {
+        "display_name": "训练区·教官拉苏维奥斯",
+        "location_ref": "dk-start-006",
+        "location_role": "map_anchor",
+        "ordinal": 6,
+        "step_id": "step-02",
+        "visit_id": "a0015",
+        "x": 47.75,
+        "y": 29.16
+      },
+      {
+        "display_name": "训练区·锁链机关",
+        "location_ref": "dk-start-007",
+        "location_role": "map_anchor",
+        "ordinal": 7,
+        "step_id": "step-02",
+        "visit_id": "a0018",
+        "x": 48.3,
+        "y": 29.38
+      },
+      {
+        "display_name": "训练区·教官拉苏维奥斯",
+        "location_ref": "dk-start-008",
+        "location_role": "map_anchor",
+        "ordinal": 8,
+        "step_id": "step-02",
+        "visit_id": "a0020",
+        "x": 47.75,
+        "y": 29.16
+      },
+      {
+        "display_name": "黑锋要塞·巫妖王平台",
+        "location_ref": "dk-start-009",
+        "location_role": "map_anchor",
+        "ordinal": 9,
+        "step_id": "step-03",
+        "visit_id": "a0023",
+        "x": 51.34,
+        "y": 35.2
+      },
+      {
+        "display_name": "阿彻鲁斯之眼控制台",
+        "location_ref": "dk-start-010",
+        "location_role": "map_anchor",
+        "ordinal": 10,
+        "step_id": "step-03",
+        "visit_id": "a0026",
+        "x": 52.18,
+        "y": 35.24
+      },
+      {
+        "display_name": "黑锋要塞·巫妖王平台",
+        "location_ref": "dk-start-011",
+        "location_role": "map_anchor",
+        "ordinal": 11,
+        "step_id": "step-03",
+        "visit_id": "a0028",
+        "x": 51.34,
+        "y": 35.2
+      },
+      {
+        "display_name": "命令大厅",
+        "location_ref": "dk-start-012",
+        "location_role": "map_anchor",
+        "ordinal": 12,
+        "step_id": "step-04",
+        "visit_id": "a0033",
+        "x": 48.87,
+        "y": 29.74
+      },
+      {
+        "display_name": "命令大厅·索瓦尔勋爵",
+        "location_ref": "dk-start-013",
+        "location_role": "map_anchor",
+        "ordinal": 13,
+        "step_id": "step-04",
+        "visit_id": "a0036",
+        "x": 47.47,
+        "y": 26.55
+      },
+      {
+        "display_name": "一层展望台",
+        "location_ref": "dk-start-014",
+        "location_role": "map_anchor",
+        "ordinal": 14,
+        "step_id": "step-04",
+        "visit_id": "a0039",
+        "x": 50.71,
+        "y": 35.29
+      },
+      {
+        "display_name": "死亡裂口",
+        "location_ref": "dk-start-015",
+        "location_role": "map_anchor",
+        "ordinal": 15,
+        "step_id": "step-04",
+        "visit_id": "a0043",
+        "x": 52.27,
+        "y": 33.97
+      },
+      {
+        "display_name": "死亡裂口·决斗场",
+        "location_ref": "dk-start-016",
+        "location_role": "map_anchor",
+        "ordinal": 16,
+        "step_id": "step-05",
+        "visit_id": "a0049",
+        "x": 53.31,
+        "y": 31.96
+      },
+      {
+        "display_name": "死亡裂口·战斗召唤者奥尔伦",
+        "location_ref": "dk-start-017",
+        "location_role": "map_anchor",
+        "ordinal": 17,
+        "step_id": "step-05",
+        "visit_id": "a0051",
+        "x": 55.04,
+        "y": 33.95
+      },
+      {
+        "display_name": "海文郡马厩",
+        "location_ref": "dk-start-018",
+        "location_role": "map_anchor",
+        "ordinal": 18,
+        "step_id": "step-06",
+        "visit_id": "a0053",
+        "x": 57.74,
+        "y": 41.27
+      },
+      {
+        "display_name": "死亡裂口·骑手萨拉纳尔",
+        "location_ref": "dk-start-019",
+        "location_role": "map_anchor",
+        "ordinal": 19,
+        "step_id": "step-06",
+        "visit_id": "a0055",
+        "x": 52.28,
+        "y": 34.89
+      },
+      {
+        "display_name": "暗影界·海文郡马厩",
+        "location_ref": "dk-start-020",
+        "location_role": "map_anchor",
+        "ordinal": 20,
+        "step_id": "step-06",
+        "visit_id": "a0058",
+        "x": 56.71,
+        "y": 41.75
+      },
+      {
+        "display_name": "死亡裂口·骑手萨拉纳尔",
+        "location_ref": "dk-start-021",
+        "location_role": "map_anchor",
+        "ordinal": 21,
+        "step_id": "step-06",
+        "visit_id": "a0060",
+        "x": 52.28,
+        "y": 34.89
+      },
+      {
+        "display_name": "海文郡农场",
+        "location_ref": "dk-start-022",
+        "location_role": "map_anchor",
+        "ordinal": 22,
+        "step_id": "step-07",
+        "visit_id": "a0062",
+        "x": 54.77,
+        "y": 44.08
+      },
+      {
+        "display_name": "海文郡邮箱",
+        "location_ref": "dk-start-023",
+        "location_role": "map_anchor",
+        "ordinal": 23,
+        "step_id": "step-07",
+        "visit_id": "a0065",
+        "x": 55.26,
+        "y": 46.18
+      },
+      {
+        "display_name": "死亡裂口",
+        "location_ref": "dk-start-024",
+        "location_role": "map_anchor",
+        "ordinal": 24,
+        "step_id": "step-07",
+        "visit_id": "a0069",
+        "x": 52.27,
+        "y": 33.97
+      },
+      {
+        "display_name": "海文郡矿场",
+        "location_ref": "dk-start-025",
+        "location_role": "map_anchor",
+        "ordinal": 25,
+        "step_id": "step-08",
+        "visit_id": "a0075",
+        "x": 58.95,
+        "y": 30.89
+      },
+      {
+        "display_name": "死亡裂口·收割者戈提克",
+        "location_ref": "dk-start-026",
+        "location_role": "map_anchor",
+        "ordinal": 26,
+        "step_id": "step-08",
+        "visit_id": "a0077",
+        "x": 54.08,
+        "y": 35.04
+      },
+      {
+        "display_name": "死亡裂口·瓦拉纳王子",
+        "location_ref": "dk-start-027",
+        "location_role": "map_anchor",
+        "ordinal": 27,
+        "step_id": "step-08",
+        "visit_id": "a0080",
+        "x": 52.27,
+        "y": 33.97
+      },
+      {
+        "display_name": "海文郡矿洞入口·矿车",
+        "location_ref": "dk-start-028",
+        "location_role": "map_anchor",
+        "ordinal": 28,
+        "step_id": "step-09",
+        "visit_id": "a0083",
+        "x": 58.53,
+        "y": 33.0
+      },
+      {
+        "display_name": "血色战船·火炮",
+        "location_ref": "dk-start-029",
+        "location_role": "map_anchor",
+        "ordinal": 29,
+        "step_id": "step-09",
+        "visit_id": "a0085",
+        "x": 67.77,
+        "y": 39.29
+      },
+      {
+        "display_name": "死亡裂口·瓦拉纳王子",
+        "location_ref": "dk-start-030",
+        "location_role": "map_anchor",
+        "ordinal": 30,
+        "step_id": "step-09",
+        "visit_id": "a0088",
+        "x": 52.27,
+        "y": 33.97
+      },
+      {
+        "display_name": "阿彻鲁斯·命令大厅",
+        "location_ref": "dk-start-031",
+        "location_role": "map_anchor",
+        "ordinal": 31,
+        "step_id": "step-09",
+        "visit_id": "a0093",
+        "x": 48.87,
+        "y": 29.74
+      },
+      {
+        "display_name": "死亡裂口",
+        "location_ref": "dk-start-032",
+        "location_role": "map_anchor",
+        "ordinal": 32,
+        "step_id": "step-10",
+        "visit_id": "a0098",
+        "x": 53.46,
+        "y": 36.56
+      },
+      {
+        "display_name": "追忆墓穴外·药剂师诺斯",
+        "location_ref": "dk-start-033",
+        "location_role": "map_anchor",
+        "ordinal": 33,
+        "step_id": "step-10",
+        "visit_id": "a0101",
+        "x": 55.89,
+        "y": 52.4
+      },
+      {
+        "display_name": "追忆墓穴",
+        "location_ref": "dk-start-034",
+        "location_role": "map_anchor",
+        "ordinal": 34,
+        "step_id": "step-10",
+        "visit_id": "a0103",
+        "x": 54.3,
+        "y": 57.3
+      },
+      {
+        "display_name": "新阿瓦隆·空锅",
+        "location_ref": "dk-start-035",
+        "location_role": "map_anchor",
+        "ordinal": 35,
+        "step_id": "step-11",
+        "visit_id": "a0107",
+        "x": 57.86,
+        "y": 61.83
+      },
+      {
+        "display_name": "新阿瓦隆熔炉·铁链",
+        "location_ref": "dk-start-036",
+        "location_role": "map_anchor",
+        "ordinal": 36,
+        "step_id": "step-11",
+        "visit_id": "a0109",
+        "x": 62.05,
+        "y": 60.23
+      },
+      {
+        "display_name": "新阿瓦隆街区",
+        "location_ref": "dk-start-037",
+        "location_role": "map_anchor",
+        "ordinal": 37,
+        "step_id": "step-11",
+        "visit_id": "a0110",
+        "x": 56.81,
+        "y": 68.58
+      },
+      {
+        "display_name": "新阿瓦隆市政厅",
+        "location_ref": "dk-start-038",
+        "location_role": "map_anchor",
+        "ordinal": 38,
+        "step_id": "step-11",
+        "visit_id": "a0112",
+        "x": 52.46,
+        "y": 71.0
+      },
+      {
+        "display_name": "追忆墓穴",
+        "location_ref": "dk-start-039",
+        "location_role": "map_anchor",
+        "ordinal": 39,
+        "step_id": "step-12",
+        "visit_id": "a0114",
+        "x": 54.3,
+        "y": 57.3
+      },
+      {
+        "display_name": "追忆墓穴外·药剂师诺斯",
+        "location_ref": "dk-start-040",
+        "location_role": "map_anchor",
+        "ordinal": 40,
+        "step_id": "step-12",
+        "visit_id": "a0118",
+        "x": 55.89,
+        "y": 52.4
+      },
+      {
+        "display_name": "天灾之锅",
+        "location_ref": "dk-start-041",
+        "location_role": "map_anchor",
+        "ordinal": 41,
+        "step_id": "step-12",
+        "visit_id": "a0121",
+        "x": 56.23,
+        "y": 51.91
+      },
+      {
+        "display_name": "新阿瓦隆·血色十字军",
+        "location_ref": "dk-start-042",
+        "location_role": "map_anchor",
+        "ordinal": 42,
+        "step_id": "step-13",
+        "visit_id": "a0123",
+        "x": 55.49,
+        "y": 64.63
+      },
+      {
+        "display_name": "追忆墓穴·凯雷塞斯王子",
+        "location_ref": "dk-start-043",
+        "location_role": "map_anchor",
+        "ordinal": 43,
+        "step_id": "step-13",
+        "visit_id": "a0125",
+        "x": 54.3,
+        "y": 57.3
+      },
+      {
+        "display_name": "血色旅店",
+        "location_ref": "dk-start-044",
+        "location_role": "map_anchor",
+        "ordinal": 44,
+        "step_id": "step-13",
+        "visit_id": "a0128",
+        "x": 56.24,
+        "y": 79.85
+      },
+      {
+        "display_name": "血色城堡二楼·大房间",
+        "location_ref": "dk-start-045",
+        "location_role": "map_anchor",
+        "ordinal": 45,
+        "step_id": "step-14",
+        "visit_id": "a0132",
+        "x": 62.99,
+        "y": 68.31
+      },
+      {
+        "display_name": "血色城堡地下室",
+        "location_ref": "dk-start-046",
+        "location_role": "map_anchor",
+        "ordinal": 46,
+        "step_id": "step-14",
+        "visit_id": "a0134",
+        "x": 62.95,
+        "y": 67.9
+      },
+      {
+        "display_name": "血色旅店",
+        "location_ref": "dk-start-047",
+        "location_role": "map_anchor",
+        "ordinal": 47,
+        "step_id": "step-14",
+        "visit_id": "a0138",
+        "x": 56.27,
+        "y": 80.16
+      },
+      {
+        "display_name": "赤色烈焰礼拜堂",
+        "location_ref": "dk-start-048",
+        "location_role": "map_anchor",
+        "ordinal": 48,
+        "step_id": "step-15",
+        "visit_id": "a0142",
+        "x": 52.86,
+        "y": 81.38
+      },
+      {
+        "display_name": "礼拜堂旁的牢房",
+        "location_ref": "dk-start-049",
+        "location_role": "map_anchor",
+        "ordinal": 49,
+        "step_id": "step-15",
+        "visit_id": "a0145",
+        "x": 53.77,
+        "y": 83.27
+      },
+      {
+        "display_name": "赤色烈焰礼拜堂",
+        "location_ref": "dk-start-050",
+        "location_role": "map_anchor",
+        "ordinal": 50,
+        "step_id": "step-15",
+        "visit_id": "a0147",
+        "x": 52.86,
+        "y": 81.38
+      },
+      {
+        "display_name": "血色旅店",
+        "location_ref": "dk-start-051",
+        "location_role": "map_anchor",
+        "ordinal": 51,
+        "step_id": "step-15",
+        "visit_id": "a0150",
+        "x": 56.27,
+        "y": 80.16
+      },
+      {
+        "display_name": "血色悬崖·伪装点",
+        "location_ref": "dk-start-052",
+        "location_role": "map_anchor",
+        "ordinal": 52,
+        "step_id": "step-16",
+        "visit_id": "a0153",
+        "x": 60.9,
+        "y": 75.5
+      },
+      {
+        "display_name": "血色旅店·奥尔巴兹·血毒",
+        "location_ref": "dk-start-053",
+        "location_role": "map_anchor",
+        "ordinal": 53,
+        "step_id": "step-16",
+        "visit_id": "a0155",
+        "x": 56.24,
+        "y": 79.85
+      },
+      {
+        "display_name": "国王港·阿比迪斯将军",
+        "location_ref": "dk-start-054",
+        "location_role": "map_anchor",
+        "ordinal": 54,
+        "step_id": "step-16",
+        "visit_id": "a0159",
+        "x": 65.66,
+        "y": 83.81
+      },
+      {
+        "display_name": "血色旅店·奥尔巴兹·血毒",
+        "location_ref": "dk-start-055",
+        "location_role": "map_anchor",
+        "ordinal": 55,
+        "step_id": "step-16",
+        "visit_id": "a0162",
+        "x": 56.24,
+        "y": 79.85
+      },
+      {
+        "display_name": "阿彻鲁斯·命令大厅",
+        "location_ref": "dk-start-056",
+        "location_role": "map_anchor",
+        "ordinal": 56,
+        "step_id": "step-17",
+        "visit_id": "a0166",
+        "x": 48.87,
+        "y": 29.74
+      },
+      {
+        "display_name": "死亡裂口·巫妖王",
+        "location_ref": "dk-start-057",
+        "location_role": "map_anchor",
+        "ordinal": 57,
+        "step_id": "step-17",
+        "visit_id": "a0170",
+        "x": 53.57,
+        "y": 36.86
+      },
+      {
+        "display_name": "新阿瓦隆上空·弩车区",
+        "location_ref": "dk-start-058",
+        "location_role": "map_anchor",
+        "ordinal": 58,
+        "step_id": "step-18",
+        "visit_id": "a0174",
+        "x": 57.49,
+        "y": 71.83
+      },
+      {
+        "display_name": "死亡裂口·巫妖王",
+        "location_ref": "dk-start-059",
+        "location_role": "map_anchor",
+        "ordinal": 59,
+        "step_id": "step-18",
+        "visit_id": "a0175",
+        "x": 53.57,
+        "y": 36.86
+      },
+      {
+        "display_name": "布劳缪克磨坊",
+        "location_ref": "dk-start-060",
+        "location_role": "map_anchor",
+        "ordinal": 60,
+        "step_id": "step-19",
+        "visit_id": "a0179",
+        "x": 34.07,
+        "y": 30.34
+      },
+      {
+        "display_name": "圣光之愿礼拜堂",
+        "location_ref": "dk-start-061",
+        "location_role": "map_anchor",
+        "ordinal": 61,
+        "step_id": "step-19",
+        "visit_id": "a0183",
+        "x": 39.06,
+        "y": 39.16
+      },
+      {
+        "display_name": "黑锋要塞·命令大厅",
+        "location_ref": "dk-start-062",
+        "location_role": "map_anchor",
+        "ordinal": 62,
+        "step_id": "step-20",
+        "visit_id": "a0187",
+        "x": null,
+        "y": null
+      },
+      {
+        "display_name": "黑锋要塞·帕奇维克",
+        "location_ref": "dk-start-063",
+        "location_role": "map_anchor",
+        "ordinal": 63,
+        "step_id": "step-20",
+        "visit_id": "a0190",
+        "x": null,
+        "y": null
+      },
+      {
+        "display_name": "黑锋要塞·命令大厅",
+        "location_ref": "dk-start-064",
+        "location_role": "map_anchor",
+        "ordinal": 64,
+        "step_id": "step-20",
+        "visit_id": "a0192",
+        "x": null,
+        "y": null
+      },
+      {
+        "display_name": "黑锋要塞·奥格瑞玛传送门",
+        "location_ref": "dk-start-065",
+        "location_role": "map_anchor",
+        "ordinal": 65,
+        "step_id": "step-20",
+        "visit_id": "a0195",
+        "x": null,
+        "y": null
+      },
+      {
+        "display_name": "奥格瑞玛·格罗玛什堡垒",
+        "location_ref": "dk-start-066",
+        "location_role": "map_anchor",
+        "ordinal": 66,
+        "step_id": "step-20",
+        "visit_id": "a0197",
+        "x": null,
+        "y": null
+      }
+    ]
+  },
+  "profile_id": "dk-starting-zone",
+  "profile_version": 2,
+  "route_timing": {
+    "center_minutes": null,
+    "input_fingerprint": "eaac2a34545e7cb839d9ecb375ffbfc9717a5084669fd65c1613a18783b7a3b6",
+    "range_minutes": null,
+    "status": "requirements"
+  },
+  "status": "pass",
+  "steps": [
+    {
+      "action_ids": [
+        "a0001",
+        "a0002",
+        "a0003",
+        "a0004",
+        "a0005",
+        "a0006",
+        "a0007",
+        "a0008",
+        "a0009",
+        "a0010",
+        "a0011",
+        "a0012"
+      ],
+      "lines": [
+        {
+          "action_ids": [
+            "a0001"
+          ],
+          "location_ref": "dk-start-001",
+          "task_refs": [],
+          "text": "黑锋要塞·巫妖王平台",
+          "type": "location"
+        },
+        {
+          "action_ids": [
+            "a0002"
+          ],
+          "actor": {
+            "kind": "npc",
+            "name": "巫妖王"
+          },
+          "task_refs": [
+            {
+              "kind": "accept",
+              "name": "为巫妖王而战",
+              "task_id": 12593
+            }
+          ],
+          "text": "巫妖王 → 接《为巫妖王而战》",
+          "type": "task_action"
+        },
+        {
+          "action_ids": [
+            "a0004"
+          ],
+          "actor": {
+            "kind": "npc",
+            "name": "观察者奥尔加隆"
+          },
+          "task_refs": [
+            {
+              "kind": "turnin",
+              "name": "来自群星的消息",
+              "task_id": 93950
+            }
+          ],
+          "text": "观察者奥尔加隆 → 交《来自群星的消息》",
+          "type": "task_action"
+        },
+        {
+          "action_ids": [
+            "a0005"
+          ],
+          "location_ref": "dk-start-002",
+          "task_refs": [],
+          "text": "黑锋要塞·训练区",
+          "type": "location"
+        },
+        {
+          "action_ids": [
+            "a0006",
+            "a0007"
+          ],
+          "actor": {
+            "kind": "npc",
+            "name": "教官拉苏维奥斯"
+          },
+          "task_refs": [
+            {
+              "kind": "turnin",
+              "name": "为巫妖王而战",
+              "task_id": 12593
+            },
+            {
+              "kind": "accept",
+              "name": "符文之剑",
+              "task_id": 12619
+            }
+          ],
+          "text": "教官拉苏维奥斯 → 交《为巫妖王而战》 → 接《符文之剑》",
+          "type": "task_action"
+        },
+        {
+          "action_ids": [
+            "a0008"
+          ],
+          "location_ref": "dk-start-003",
+          "task_refs": [],
+          "text": "符文熔炉",
+          "type": "location"
+        },
+        {
+          "action_ids": [
+            "a0009"
+          ],
+          "actor": null,
+          "task_refs": [
+            {
+              "kind": "objective",
+              "name": "符文之剑",
+              "task_id": 12619
+            }
+          ],
+          "text": "↳ 做《符文之剑》",
+          "type": "task_action"
+        },
+        {
+          "action_ids": [
+            "a0010",
+            "a0011",
+            "a0012"
+          ],
+          "actor": {
+            "kind": "npc",
+            "name": "教官拉苏维奥斯"
+          },
+          "location_ref": "dk-start-004",
+          "task_refs": [
+            {
+              "kind": "turnin",
+              "name": "符文之剑",
+              "task_id": 12619
+            },
+            {
+              "kind": "accept",
+              "name": "符文熔铸：战争的准备",
+              "task_id": 12842
+            }
+          ],
+          "text": "训练区·教官拉苏维奥斯 → 交《符文之剑》 → 接《符文熔铸：战争的准备》",
+          "type": "task_action"
+        }
+      ],
+      "step_id": "step-01",
+      "summary": "",
+      "task_presentations": [
+        {
+          "badge": null,
+          "name": "为巫妖王而战",
+          "note": null,
+          "note_override_applied": true,
+          "note_show_on": [],
+          "note_visible": false,
+          "pending": false,
+          "suppress_action_kinds": [],
+          "task_id": 12593
+        },
+        {
+          "badge": null,
+          "name": "来自群星的消息",
+          "note": null,
+          "note_override_applied": true,
+          "note_show_on": [],
+          "note_visible": false,
+          "pending": false,
+          "suppress_action_kinds": [
+            "accept"
+          ],
+          "task_id": 93950
+        },
+        {
+          "badge": "not_shared",
+          "name": "符文之剑",
+          "note": "五个号各从武器架取一把破旧的长剑，到符文熔炉锻成自己的符文之剑。",
+          "note_override_applied": true,
+          "note_show_on": [],
+          "note_visible": true,
+          "pending": false,
+          "suppress_action_kinds": [],
+          "task_id": 12619
+        },
+        {
+          "badge": null,
+          "name": "符文熔铸：战争的准备",
+          "note": null,
+          "note_override_applied": true,
+          "note_show_on": [],
+          "note_visible": false,
+          "pending": true,
+          "suppress_action_kinds": [],
+          "task_id": 12842
+        }
+      ],
+      "timing": {
+        "center_minutes": null,
+        "range_minutes": null,
+        "status": "requirements"
+      },
+      "title": "黑锋要塞领命，锻造符文之剑"
+    },
+    {
+      "action_ids": [
+        "a0013",
+        "a0014",
+        "a0015",
+        "a0016",
+        "a0017",
+        "a0018",
+        "a0019",
+        "a0020",
+        "a0021",
+        "a0022"
+      ],
+      "lines": [
+        {
+          "action_ids": [
+            "a0013"
+          ],
+          "location_ref": "dk-start-005",
+          "task_refs": [],
+          "text": "符文熔炉",
+          "type": "location"
+        },
+        {
+          "action_ids": [
+            "a0014"
+          ],
+          "actor": null,
+          "task_refs": [
+            {
+              "kind": "objective",
+              "name": "符文熔铸：战争的准备",
+              "task_id": 12842
+            }
+          ],
+          "text": "↳ 做《符文熔铸：战争的准备》",
+          "type": "task_action"
+        },
+        {
+          "action_ids": [
+            "a0015",
+            "a0016",
+            "a0017"
+          ],
+          "actor": {
+            "kind": "npc",
+            "name": "教官拉苏维奥斯"
+          },
+          "location_ref": "dk-start-006",
+          "task_refs": [
+            {
+              "kind": "turnin",
+              "name": "符文熔铸：战争的准备",
+              "task_id": 12842
+            },
+            {
+              "kind": "accept",
+              "name": "无尽的饥渴",
+              "task_id": 12848
+            }
+          ],
+          "text": "训练区·教官拉苏维奥斯 → 交《符文熔铸：战争的准备》 → 接《无尽的饥渴》",
+          "type": "task_action"
+        },
+        {
+          "action_ids": [
+            "a0018"
+          ],
+          "location_ref": "dk-start-007",
+          "task_refs": [],
+          "text": "训练区·锁链机关",
+          "type": "location"
+        },
+        {
+          "action_ids": [
+            "a0019"
+          ],
+          "actor": null,
+          "task_refs": [
+            {
+              "kind": "objective",
+              "name": "无尽的饥渴",
+              "task_id": 12848
+            }
+          ],
+          "text": "↳ 做《无尽的饥渴》",
+          "type": "task_action"
+        },
+        {
+          "action_ids": [
+            "a0020",
+            "a0021",
+            "a0022"
+          ],
+          "actor": {
+            "kind": "npc",
+            "name": "教官拉苏维奥斯"
+          },
+          "location_ref": "dk-start-008",
+          "task_refs": [
+            {
+              "kind": "turnin",
+              "name": "无尽的饥渴",
+              "task_id": 12848
+            },
+            {
+              "kind": "accept",
+              "name": "阿彻鲁斯之眼",
+              "task_id": 12636
+            }
+          ],
+          "text": "训练区·教官拉苏维奥斯 → 交《无尽的饥渴》 → 接《阿彻鲁斯之眼》",
+          "type": "task_action"
+        }
+      ],
+      "step_id": "step-02",
+      "summary": "",
+      "task_presentations": [
+        {
+          "badge": null,
+          "name": "符文熔铸：战争的准备",
+          "note": "双手鲜血 DK 在熔炉旁给自己的剑刻灰烬冰河，五个号都刻好再走。",
+          "note_override_applied": true,
+          "note_show_on": [],
+          "note_visible": true,
+          "pending": true,
+          "suppress_action_kinds": [],
+          "task_id": 12842
+        },
+        {
+          "badge": "shared",
+          "name": "无尽的饥渴",
+          "note": "点黑锋叛徒身后的骷髅锁链机关放人，等他变成敌对再击杀。",
+          "note_override_applied": true,
+          "note_show_on": [],
+          "note_visible": true,
+          "pending": false,
+          "suppress_action_kinds": [],
+          "task_id": 12848
+        },
+        {
+          "badge": null,
+          "name": "阿彻鲁斯之眼",
+          "note": null,
+          "note_override_applied": true,
+          "note_show_on": [],
+          "note_visible": false,
+          "pending": false,
+          "suppress_action_kinds": [],
+          "task_id": 12636
+        }
+      ],
+      "timing": {
+        "center_minutes": null,
+        "range_minutes": null,
+        "status": "requirements"
+      },
+      "title": "符文熔铸与黑锋叛徒"
+    },
+    {
+      "action_ids": [
+        "a0023",
+        "a0024",
+        "a0025",
+        "a0026",
+        "a0027",
+        "a0028",
+        "a0029",
+        "a0030"
+      ],
+      "lines": [
+        {
+          "action_ids": [
+            "a0023"
+          ],
+          "location_ref": "dk-start-009",
+          "task_refs": [],
+          "text": "黑锋要塞·巫妖王平台",
+          "type": "location"
+        },
+        {
+          "action_ids": [
+            "a0024",
+            "a0025"
+          ],
+          "actor": {
+            "kind": "npc",
+            "name": "巫妖王"
+          },
+          "task_refs": [
+            {
+              "kind": "turnin",
+              "name": "阿彻鲁斯之眼",
+              "task_id": 12636
+            },
+            {
+              "kind": "accept",
+              "name": "天降厄运",
+              "task_id": 12641
+            }
+          ],
+          "text": "巫妖王 → 交《阿彻鲁斯之眼》 → 接《天降厄运》",
+          "type": "task_action"
+        },
+        {
+          "action_ids": [
+            "a0026"
+          ],
+          "location_ref": "dk-start-010",
+          "task_refs": [],
+          "text": "阿彻鲁斯之眼控制台",
+          "type": "location"
+        },
+        {
+          "action_ids": [
+            "a0027"
+          ],
+          "actor": null,
+          "task_refs": [
+            {
+              "kind": "objective",
+              "name": "天降厄运",
+              "task_id": 12641
+            }
+          ],
+          "text": "↳ 做《天降厄运》",
+          "type": "task_action"
+        },
+        {
+          "action_ids": [
+            "a0028"
+          ],
+          "location_ref": "dk-start-011",
+          "task_refs": [],
+          "text": "黑锋要塞·巫妖王平台",
+          "type": "location"
+        },
+        {
+          "action_ids": [
+            "a0029",
+            "a0030"
+          ],
+          "actor": {
+            "kind": "npc",
+            "name": "巫妖王"
+          },
+          "task_refs": [
+            {
+              "kind": "turnin",
+              "name": "天降厄运",
+              "task_id": 12641
+            },
+            {
+              "kind": "accept",
+              "name": "天灾的力量",
+              "task_id": 12657
+            }
+          ],
+          "text": "巫妖王 → 交《天降厄运》 → 接《天灾的力量》",
+          "type": "task_action"
+        }
+      ],
+      "step_id": "step-03",
+      "summary": "",
+      "task_presentations": [
+        {
+          "badge": null,
+          "name": "阿彻鲁斯之眼",
+          "note": null,
+          "note_override_applied": true,
+          "note_show_on": [],
+          "note_visible": false,
+          "pending": false,
+          "suppress_action_kinds": [],
+          "task_id": 12636
+        },
+        {
+          "badge": "special",
+          "name": "天降厄运",
+          "note": "五个号先从控制台进入阿彻鲁斯之眼，再由主控用 1 号技能扫描四座标记建筑，进度共享。引导被打断时用 2 号技能放食尸鬼引开守卫。",
+          "note_override_applied": true,
+          "note_show_on": [],
+          "note_visible": true,
+          "pending": false,
+          "suppress_action_kinds": [],
+          "task_id": 12641
+        },
+        {
+          "badge": null,
+          "name": "天灾的力量",
+          "note": null,
+          "note_override_applied": true,
+          "note_show_on": [],
+          "note_visible": false,
+          "pending": false,
+          "suppress_action_kinds": [],
+          "task_id": 12657
+        }
+      ],
+      "timing": {
+        "center_minutes": null,
+        "range_minutes": null,
+        "status": "requirements"
+      },
+      "title": "阿彻鲁斯之眼侦察"
+    },
+    {
+      "action_ids": [
+        "a0031",
+        "a0032",
+        "a0033",
+        "a0034",
+        "a0035",
+        "a0036",
+        "a0037",
+        "a0038",
+        "a0039",
+        "a0040",
+        "a0041",
+        "a0042",
+        "a0043",
+        "a0044",
+        "a0045"
+      ],
+      "lines": [
+        {
+          "action_ids": [
+            "a0031"
+          ],
+          "actor": null,
+          "task_refs": [
+            {
+              "kind": "objective",
+              "name": "天灾的力量",
+              "task_id": 12657
+            }
+          ],
+          "text": "↳ 做《天灾的力量》",
+          "type": "task_action"
+        },
+        {
+          "action_ids": [
+            "a0032"
+          ],
+          "action_kind": "quest_transport",
+          "task_refs": [],
+          "text": "任务传送：巫妖王身后的传送器 → 命令大厅",
+          "type": "route_action"
+        },
+        {
+          "action_ids": [
+            "a0033"
+          ],
+          "location_ref": "dk-start-012",
+          "task_refs": [],
+          "text": "命令大厅",
+          "type": "location"
+        },
+        {
+          "action_ids": [
+            "a0034",
+            "a0035"
+          ],
+          "actor": {
+            "kind": "npc",
+            "name": "大领主达里安·莫格莱尼"
+          },
+          "task_refs": [
+            {
+              "kind": "turnin",
+              "name": "天灾的力量",
+              "task_id": 12657
+            },
+            {
+              "kind": "accept",
+              "name": "向天灾指挥官萨拉诺尔报到",
+              "task_id": 12850
+            }
+          ],
+          "text": "大领主达里安·莫格莱尼 → 交《天灾的力量》 → 接《向天灾指挥官萨拉诺尔报到》",
+          "type": "task_action"
+        },
+        {
+          "action_ids": [
+            "a0036",
+            "a0038"
+          ],
+          "actor": {
+            "kind": "npc",
+            "name": "索瓦尔勋爵"
+          },
+          "location_ref": "dk-start-013",
+          "task_refs": [
+            {
+              "kind": "turnin",
+              "name": "鲜血、冰霜与邪恶的力量",
+              "task_id": 12849
+            }
+          ],
+          "text": "命令大厅·索瓦尔勋爵 → 交《鲜血、冰霜与邪恶的力量》",
+          "type": "task_action"
+        },
+        {
+          "action_ids": [
+            "a0039"
+          ],
+          "location_ref": "dk-start-014",
+          "task_refs": [],
+          "text": "一层展望台",
+          "type": "location"
+        },
+        {
+          "action_ids": [
+            "a0040",
+            "a0041"
+          ],
+          "actor": {
+            "kind": "npc",
+            "name": "天灾指挥官萨拉诺尔"
+          },
+          "task_refs": [
+            {
+              "kind": "turnin",
+              "name": "向天灾指挥官萨拉诺尔报到",
+              "task_id": 12850
+            },
+            {
+              "kind": "accept",
+              "name": "血色收割",
+              "task_id": 12670
+            }
+          ],
+          "text": "天灾指挥官萨拉诺尔 → 交《向天灾指挥官萨拉诺尔报到》 → 接《血色收割》",
+          "type": "task_action"
+        },
+        {
+          "action_ids": [
+            "a0042"
+          ],
+          "action_kind": "quest_transport",
+          "task_refs": [],
+          "text": "任务传送：展望台的狮鹫 → 死亡裂口",
+          "type": "route_action"
+        },
+        {
+          "action_ids": [
+            "a0043"
+          ],
+          "location_ref": "dk-start-015",
+          "task_refs": [],
+          "text": "死亡裂口",
+          "type": "location"
+        },
+        {
+          "action_ids": [
+            "a0044",
+            "a0045"
+          ],
+          "actor": {
+            "kind": "npc",
+            "name": "瓦拉纳王子"
+          },
+          "task_refs": [
+            {
+              "kind": "turnin",
+              "name": "血色收割",
+              "task_id": 12670
+            },
+            {
+              "kind": "accept",
+              "name": "混乱战车，苦痛驭之",
+              "task_id": 12678
+            }
+          ],
+          "text": "瓦拉纳王子 → 交《血色收割》 → 接《混乱战车，苦痛驭之》",
+          "type": "task_action"
+        }
+      ],
+      "step_id": "step-04",
+      "summary": "",
+      "task_presentations": [
+        {
+          "badge": null,
+          "name": "天灾的力量",
+          "note": "巫妖王身后的传送器通往达里安所在的命令大厅。",
+          "note_override_applied": true,
+          "note_show_on": [],
+          "note_visible": true,
+          "pending": false,
+          "suppress_action_kinds": [],
+          "task_id": 12657
+        },
+        {
+          "badge": null,
+          "name": "向天灾指挥官萨拉诺尔报到",
+          "note": null,
+          "note_override_applied": true,
+          "note_show_on": [],
+          "note_visible": false,
+          "pending": false,
+          "suppress_action_kinds": [],
+          "task_id": 12850
+        },
+        {
+          "badge": null,
+          "name": "鲜血、冰霜与邪恶的力量",
+          "note": null,
+          "note_override_applied": true,
+          "note_show_on": [],
+          "note_visible": false,
+          "pending": false,
+          "suppress_action_kinds": [
+            "accept"
+          ],
+          "task_id": 12849
+        },
+        {
+          "badge": null,
+          "name": "血色收割",
+          "note": null,
+          "note_override_applied": true,
+          "note_show_on": [],
+          "note_visible": false,
+          "pending": false,
+          "suppress_action_kinds": [],
+          "task_id": 12670
+        },
+        {
+          "badge": "shared",
+          "name": "混乱战车，苦痛驭之",
+          "note": null,
+          "note_override_applied": true,
+          "note_show_on": [],
+          "note_visible": false,
+          "pending": false,
+          "suppress_action_kinds": [],
+          "task_id": 12678
+        }
+      ],
+      "timing": {
+        "center_minutes": null,
+        "range_minutes": null,
+        "status": "requirements"
+      },
+      "title": "命令大厅报到，下到死亡裂口"
+    },
+    {
+      "action_ids": [
+        "a0046",
+        "a0047",
+        "a0048",
+        "a0049",
+        "a0050",
+        "a0051",
+        "a0052"
+      ],
+      "lines": [
+        {
+          "action_ids": [
+            "a0046"
+          ],
+          "actor": {
+            "kind": "npc",
+            "name": "骑手萨拉纳尔"
+          },
+          "task_refs": [
+            {
+              "kind": "accept",
+              "name": "阿彻鲁斯战马",
+              "task_id": 12680
+            }
+          ],
+          "text": "骑手萨拉纳尔 → 接《阿彻鲁斯战马》",
+          "type": "task_action"
+        },
+        {
+          "action_ids": [
+            "a0047"
+          ],
+          "actor": {
+            "kind": "npc",
+            "name": "遮天者奥里索斯"
+          },
+          "task_refs": [
+            {
+              "kind": "accept",
+              "name": "今夜，我们在海文郡欢宴！",
+              "task_id": 12679
+            }
+          ],
+          "text": "遮天者奥里索斯 → 接《今夜，我们在海文郡欢宴！》",
+          "type": "task_action"
+        },
+        {
+          "action_ids": [
+            "a0048"
+          ],
+          "actor": {
+            "kind": "npc",
+            "name": "战斗召唤者奥尔伦"
+          },
+          "task_refs": [
+            {
+              "kind": "accept",
+              "name": "死亡的挑战",
+              "task_id": 12733
+            }
+          ],
+          "text": "战斗召唤者奥尔伦 → 接《死亡的挑战》",
+          "type": "task_action"
+        },
+        {
+          "action_ids": [
+            "a0049"
+          ],
+          "location_ref": "dk-start-016",
+          "task_refs": [],
+          "text": "死亡裂口·决斗场",
+          "type": "location"
+        },
+        {
+          "action_ids": [
+            "a0050"
+          ],
+          "actor": null,
+          "task_refs": [
+            {
+              "kind": "objective",
+              "name": "死亡的挑战",
+              "task_id": 12733
+            }
+          ],
+          "text": "↳ 做《死亡的挑战》",
+          "type": "task_action"
+        },
+        {
+          "action_ids": [
+            "a0051",
+            "a0052"
+          ],
+          "actor": {
+            "kind": "npc",
+            "name": "战斗召唤者奥尔伦"
+          },
+          "location_ref": "dk-start-017",
+          "task_refs": [
+            {
+              "kind": "turnin",
+              "name": "死亡的挑战",
+              "task_id": 12733
+            }
+          ],
+          "text": "死亡裂口·战斗召唤者奥尔伦 → 交《死亡的挑战》",
+          "type": "task_action"
+        }
+      ],
+      "step_id": "step-05",
+      "summary": "",
+      "task_presentations": [
+        {
+          "badge": "shared",
+          "name": "阿彻鲁斯战马",
+          "note": null,
+          "note_override_applied": true,
+          "note_show_on": [],
+          "note_visible": false,
+          "pending": false,
+          "suppress_action_kinds": [],
+          "task_id": 12680
+        },
+        {
+          "badge": null,
+          "name": "今夜，我们在海文郡欢宴！",
+          "note": null,
+          "note_override_applied": true,
+          "note_show_on": [],
+          "note_visible": false,
+          "pending": true,
+          "suppress_action_kinds": [],
+          "task_id": 12679
+        },
+        {
+          "badge": "shared",
+          "name": "死亡的挑战",
+          "note": "找死亡骑士新兵决斗，赢满 5 场即可。",
+          "note_override_applied": true,
+          "note_show_on": [],
+          "note_visible": true,
+          "pending": false,
+          "suppress_action_kinds": [],
+          "task_id": 12733
+        }
+      ],
+      "timing": {
+        "center_minutes": null,
+        "range_minutes": null,
+        "status": "requirements"
+      },
+      "title": "死亡裂口接任务，找新兵决斗"
+    },
+    {
+      "action_ids": [
+        "a0053",
+        "a0054",
+        "a0055",
+        "a0056",
+        "a0057",
+        "a0058",
+        "a0059",
+        "a0060",
+        "a0061"
+      ],
+      "lines": [
+        {
+          "action_ids": [
+            "a0053"
+          ],
+          "location_ref": "dk-start-018",
+          "task_refs": [],
+          "text": "海文郡马厩",
+          "type": "location"
+        },
+        {
+          "action_ids": [
+            "a0054"
+          ],
+          "actor": null,
+          "task_refs": [
+            {
+              "kind": "objective",
+              "name": "阿彻鲁斯战马",
+              "task_id": 12680
+            }
+          ],
+          "text": "↳ 做《阿彻鲁斯战马》",
+          "type": "task_action"
+        },
+        {
+          "action_ids": [
+            "a0055",
+            "a0056",
+            "a0057"
+          ],
+          "actor": {
+            "kind": "npc",
+            "name": "骑手萨拉纳尔"
+          },
+          "location_ref": "dk-start-019",
+          "task_refs": [
+            {
+              "kind": "turnin",
+              "name": "阿彻鲁斯战马",
+              "task_id": 12680
+            },
+            {
+              "kind": "accept",
+              "name": "进入暗影界",
+              "task_id": 12687
+            }
+          ],
+          "text": "死亡裂口·骑手萨拉纳尔 → 交《阿彻鲁斯战马》 → 接《进入暗影界》",
+          "type": "task_action"
+        },
+        {
+          "action_ids": [
+            "a0058"
+          ],
+          "location_ref": "dk-start-020",
+          "task_refs": [],
+          "text": "暗影界·海文郡马厩",
+          "type": "location"
+        },
+        {
+          "action_ids": [
+            "a0059"
+          ],
+          "actor": null,
+          "task_refs": [
+            {
+              "kind": "objective",
+              "name": "进入暗影界",
+              "task_id": 12687
+            }
+          ],
+          "text": "↳ 做《进入暗影界》",
+          "type": "task_action"
+        },
+        {
+          "action_ids": [
+            "a0060",
+            "a0061"
+          ],
+          "actor": {
+            "kind": "npc",
+            "name": "骑手萨拉纳尔"
+          },
+          "location_ref": "dk-start-021",
+          "task_refs": [
+            {
+              "kind": "turnin",
+              "name": "进入暗影界",
+              "task_id": 12687
+            }
+          ],
+          "text": "死亡裂口·骑手萨拉纳尔 → 交《进入暗影界》",
+          "type": "task_action"
+        }
+      ],
+      "step_id": "step-06",
+      "summary": "",
+      "task_presentations": [
+        {
+          "badge": "shared",
+          "name": "阿彻鲁斯战马",
+          "note": "一个号从海文郡马厩骑任务马回萨拉纳尔身边，其余四号跟随。绕开会把人打下马的管理员基特里克。",
+          "note_override_applied": true,
+          "note_show_on": [],
+          "note_visible": true,
+          "pending": false,
+          "suppress_action_kinds": [],
+          "task_id": 12680
+        },
+        {
+          "badge": "not_shared",
+          "name": "进入暗影界",
+          "note": "每号分别进暗影界杀黑暗骑士，骑他的马回死亡裂口，在萨拉纳尔附近用「骑手的召唤」。",
+          "note_override_applied": true,
+          "note_show_on": [],
+          "note_visible": true,
+          "pending": false,
+          "suppress_action_kinds": [],
+          "task_id": 12687
+        }
+      ],
+      "timing": {
+        "center_minutes": null,
+        "range_minutes": null,
+        "status": "requirements"
+      },
+      "title": "海文郡偷马，进入暗影界"
+    },
+    {
+      "action_ids": [
+        "a0062",
+        "a0063",
+        "a0064",
+        "a0065",
+        "a0066",
+        "a0067",
+        "a0068",
+        "a0069",
+        "a0070",
+        "a0071",
+        "a0072",
+        "a0073",
+        "a0074"
+      ],
+      "lines": [
+        {
+          "action_ids": [
+            "a0062"
+          ],
+          "location_ref": "dk-start-022",
+          "task_refs": [],
+          "text": "海文郡农场",
+          "type": "location"
+        },
+        {
+          "action_ids": [
+            "a0063",
+            "a0064"
+          ],
+          "actor": null,
+          "task_refs": [
+            {
+              "kind": "objective",
+              "name": "混乱战车，苦痛驭之",
+              "task_id": 12678
+            },
+            {
+              "kind": "objective",
+              "name": "今夜，我们在海文郡欢宴！",
+              "task_id": 12679
+            }
+          ],
+          "text": "↳ 做《混乱战车，苦痛驭之》、《今夜，我们在海文郡欢宴！》",
+          "type": "task_action"
+        },
+        {
+          "action_ids": [
+            "a0065"
+          ],
+          "location_ref": "dk-start-023",
+          "task_refs": [],
+          "text": "海文郡邮箱",
+          "type": "location"
+        },
+        {
+          "action_ids": [
+            "a0067"
+          ],
+          "actor": null,
+          "task_refs": [
+            {
+              "kind": "objective",
+              "name": "被遗弃的信件",
+              "task_id": 12711
+            }
+          ],
+          "text": "↳ 做《被遗弃的信件》",
+          "type": "task_action"
+        },
+        {
+          "action_ids": [
+            "a0068"
+          ],
+          "actor": {
+            "kind": "target",
+            "name": "被丢弃的信件"
+          },
+          "task_refs": [
+            {
+              "kind": "turnin",
+              "name": "被遗弃的信件",
+              "task_id": 12711
+            }
+          ],
+          "text": "被丢弃的信件 → 交《被遗弃的信件》",
+          "type": "task_action"
+        },
+        {
+          "action_ids": [
+            "a0069"
+          ],
+          "location_ref": "dk-start-024",
+          "task_refs": [],
+          "text": "死亡裂口",
+          "type": "location"
+        },
+        {
+          "action_ids": [
+            "a0070"
+          ],
+          "actor": {
+            "kind": "npc",
+            "name": "遮天者奥里索斯"
+          },
+          "task_refs": [
+            {
+              "kind": "turnin",
+              "name": "今夜，我们在海文郡欢宴！",
+              "task_id": 12679
+            }
+          ],
+          "text": "遮天者奥里索斯 → 交《今夜，我们在海文郡欢宴！》",
+          "type": "task_action"
+        },
+        {
+          "action_ids": [
+            "a0071",
+            "a0072"
+          ],
+          "actor": {
+            "kind": "npc",
+            "name": "瓦拉纳王子"
+          },
+          "task_refs": [
+            {
+              "kind": "turnin",
+              "name": "混乱战车，苦痛驭之",
+              "task_id": 12678
+            },
+            {
+              "kind": "accept",
+              "name": "收割者戈提克",
+              "task_id": 12697
+            }
+          ],
+          "text": "瓦拉纳王子 → 交《混乱战车，苦痛驭之》 → 接《收割者戈提克》",
+          "type": "task_action"
+        },
+        {
+          "action_ids": [
+            "a0073",
+            "a0074"
+          ],
+          "actor": {
+            "kind": "npc",
+            "name": "收割者戈提克"
+          },
+          "task_refs": [
+            {
+              "kind": "turnin",
+              "name": "收割者戈提克",
+              "task_id": 12697
+            },
+            {
+              "kind": "accept",
+              "name": "收割者的礼物",
+              "task_id": 12698
+            }
+          ],
+          "text": "收割者戈提克 → 交《收割者戈提克》 → 接《收割者的礼物》",
+          "type": "task_action"
+        }
+      ],
+      "step_id": "step-07",
+      "summary": "",
+      "task_presentations": [
+        {
+          "badge": "shared",
+          "name": "混乱战车，苦痛驭之",
+          "note": "",
+          "note_override_applied": true,
+          "note_show_on": [],
+          "note_visible": true,
+          "pending": false,
+          "suppress_action_kinds": [],
+          "task_id": 12678
+        },
+        {
+          "badge": null,
+          "name": "今夜，我们在海文郡欢宴！",
+          "note": "",
+          "note_override_applied": true,
+          "note_show_on": [],
+          "note_visible": true,
+          "pending": true,
+          "suppress_action_kinds": [],
+          "task_id": 12679
+        },
+        {
+          "badge": null,
+          "name": "被遗弃的信件",
+          "note": "信件就在海文郡邮箱上，路过时点开。",
+          "note_override_applied": true,
+          "note_show_on": [],
+          "note_visible": true,
+          "pending": false,
+          "suppress_action_kinds": [
+            "accept"
+          ],
+          "task_id": 12711
+        },
+        {
+          "badge": null,
+          "name": "收割者戈提克",
+          "note": null,
+          "note_override_applied": true,
+          "note_show_on": [],
+          "note_visible": false,
+          "pending": false,
+          "suppress_action_kinds": [],
+          "task_id": 12697
+        },
+        {
+          "badge": "shared",
+          "name": "收割者的礼物",
+          "note": null,
+          "note_override_applied": true,
+          "note_show_on": [],
+          "note_visible": false,
+          "pending": false,
+          "suppress_action_kinds": [],
+          "task_id": 12698
+        }
+      ],
+      "timing": {
+        "center_minutes": null,
+        "range_minutes": null,
+        "status": "requirements"
+      },
+      "title": "海文郡清敌、拾箭与邮箱"
+    },
+    {
+      "action_ids": [
+        "a0075",
+        "a0076",
+        "a0077",
+        "a0078",
+        "a0079",
+        "a0080",
+        "a0081",
+        "a0082"
+      ],
+      "lines": [
+        {
+          "action_ids": [
+            "a0075"
+          ],
+          "location_ref": "dk-start-025",
+          "task_refs": [],
+          "text": "海文郡矿场",
+          "type": "location"
+        },
+        {
+          "action_ids": [
+            "a0076"
+          ],
+          "actor": null,
+          "task_refs": [
+            {
+              "kind": "objective",
+              "name": "收割者的礼物",
+              "task_id": 12698
+            }
+          ],
+          "text": "↳ 做《收割者的礼物》",
+          "type": "task_action"
+        },
+        {
+          "action_ids": [
+            "a0077",
+            "a0078",
+            "a0079"
+          ],
+          "actor": {
+            "kind": "npc",
+            "name": "收割者戈提克"
+          },
+          "location_ref": "dk-start-026",
+          "task_refs": [
+            {
+              "kind": "turnin",
+              "name": "收割者的礼物",
+              "task_id": 12698
+            },
+            {
+              "kind": "accept",
+              "name": "伺机待发",
+              "task_id": 12700
+            }
+          ],
+          "text": "死亡裂口·收割者戈提克 → 交《收割者的礼物》 → 接《伺机待发》",
+          "type": "task_action"
+        },
+        {
+          "action_ids": [
+            "a0080",
+            "a0081",
+            "a0082"
+          ],
+          "actor": {
+            "kind": "npc",
+            "name": "瓦拉纳王子"
+          },
+          "location_ref": "dk-start-027",
+          "task_refs": [
+            {
+              "kind": "turnin",
+              "name": "伺机待发",
+              "task_id": 12700
+            },
+            {
+              "kind": "accept",
+              "name": "炮轰圣光哨站",
+              "task_id": 12701
+            }
+          ],
+          "text": "死亡裂口·瓦拉纳王子 → 交《伺机待发》 → 接《炮轰圣光哨站》",
+          "type": "task_action"
+        }
+      ],
+      "step_id": "step-08",
+      "summary": "",
+      "task_presentations": [
+        {
+          "badge": "shared",
+          "name": "收割者的礼物",
+          "note": "对血色矿工用任务装置，若变成敌对灵魂就换下一个。凑齐 5 只食尸鬼，带进戈提克脚下的圈。",
+          "note_override_applied": true,
+          "note_show_on": [],
+          "note_visible": true,
+          "pending": false,
+          "suppress_action_kinds": [],
+          "task_id": 12698
+        },
+        {
+          "badge": null,
+          "name": "伺机待发",
+          "note": null,
+          "note_override_applied": true,
+          "note_show_on": [],
+          "note_visible": false,
+          "pending": false,
+          "suppress_action_kinds": [],
+          "task_id": 12700
+        },
+        {
+          "badge": "shared",
+          "name": "炮轰圣光哨站",
+          "note": null,
+          "note_override_applied": true,
+          "note_show_on": [],
+          "note_visible": false,
+          "pending": false,
+          "suppress_action_kinds": [],
+          "task_id": 12701
+        }
+      ],
+      "timing": {
+        "center_minutes": null,
+        "range_minutes": null,
+        "status": "requirements"
+      },
+      "title": "海文郡矿场带回食尸鬼"
+    },
+    {
+      "action_ids": [
+        "a0083",
+        "a0084",
+        "a0085",
+        "a0086",
+        "a0087",
+        "a0088",
+        "a0089",
+        "a0090",
+        "a0091",
+        "a0092",
+        "a0093",
+        "a0094",
+        "a0095"
+      ],
+      "lines": [
+        {
+          "action_ids": [
+            "a0083"
+          ],
+          "location_ref": "dk-start-028",
+          "task_refs": [],
+          "text": "海文郡矿洞入口·矿车",
+          "type": "location"
+        },
+        {
+          "action_ids": [
+            "a0084"
+          ],
+          "action_kind": "quest_transport",
+          "task_refs": [],
+          "text": "任务传送：矿洞入口的矿车 → 血色战船",
+          "type": "route_action"
+        },
+        {
+          "action_ids": [
+            "a0085"
+          ],
+          "location_ref": "dk-start-029",
+          "task_refs": [],
+          "text": "血色战船·火炮",
+          "type": "location"
+        },
+        {
+          "action_ids": [
+            "a0086"
+          ],
+          "actor": null,
+          "task_refs": [
+            {
+              "kind": "objective",
+              "name": "炮轰圣光哨站",
+              "task_id": 12701
+            }
+          ],
+          "text": "↳ 做《炮轰圣光哨站》",
+          "type": "task_action"
+        },
+        {
+          "action_ids": [
+            "a0087"
+          ],
+          "action_kind": "quest_transport",
+          "task_refs": [],
+          "text": "任务传送：战船上召唤的天灾狮鹫 → 死亡裂口",
+          "type": "route_action"
+        },
+        {
+          "action_ids": [
+            "a0088",
+            "a0089",
+            "a0090"
+          ],
+          "actor": {
+            "kind": "npc",
+            "name": "瓦拉纳王子"
+          },
+          "location_ref": "dk-start-030",
+          "task_refs": [
+            {
+              "kind": "turnin",
+              "name": "炮轰圣光哨站",
+              "task_id": 12701
+            },
+            {
+              "kind": "accept",
+              "name": "死亡裂口大捷！",
+              "task_id": 12706
+            }
+          ],
+          "text": "死亡裂口·瓦拉纳王子 → 交《炮轰圣光哨站》 → 接《死亡裂口大捷！》",
+          "type": "task_action"
+        },
+        {
+          "action_ids": [
+            "a0091"
+          ],
+          "actor": null,
+          "task_refs": [
+            {
+              "kind": "objective",
+              "name": "死亡裂口大捷！",
+              "task_id": 12706
+            }
+          ],
+          "text": "↳ 做《死亡裂口大捷！》",
+          "type": "task_action"
+        },
+        {
+          "action_ids": [
+            "a0092"
+          ],
+          "action_kind": "quest_transport",
+          "task_refs": [],
+          "text": "任务传送：死亡裂口右侧的狮鹫 → 阿彻鲁斯",
+          "type": "route_action"
+        },
+        {
+          "action_ids": [
+            "a0093"
+          ],
+          "location_ref": "dk-start-031",
+          "task_refs": [],
+          "text": "阿彻鲁斯·命令大厅",
+          "type": "location"
+        },
+        {
+          "action_ids": [
+            "a0094",
+            "a0095"
+          ],
+          "actor": {
+            "kind": "npc",
+            "name": "大领主达里安·莫格莱尼"
+          },
+          "task_refs": [
+            {
+              "kind": "turnin",
+              "name": "死亡裂口大捷！",
+              "task_id": 12706
+            },
+            {
+              "kind": "accept",
+              "name": "巫妖王的意志",
+              "task_id": 12714
+            }
+          ],
+          "text": "大领主达里安·莫格莱尼 → 交《死亡裂口大捷！》 → 接《巫妖王的意志》",
+          "type": "task_action"
+        }
+      ],
+      "step_id": "step-09",
+      "summary": "",
+      "task_presentations": [
+        {
+          "badge": "shared",
+          "name": "炮轰圣光哨站",
+          "note": "海文郡矿洞入口的厕所旁有矿车。坐车上船，用炮打满 100 名守军，计数共享。打完后五个号依次从火炮界面召狮鹫返回。",
+          "note_override_applied": true,
+          "note_show_on": [],
+          "note_visible": true,
+          "pending": false,
+          "suppress_action_kinds": [],
+          "task_id": 12701
+        },
+        {
+          "badge": null,
+          "name": "死亡裂口大捷！",
+          "note": "拿着瓦拉纳的报告，坐死亡裂口右边的狮鹫上阿彻鲁斯，找达里安交。",
+          "note_override_applied": true,
+          "note_show_on": [],
+          "note_visible": true,
+          "pending": false,
+          "suppress_action_kinds": [],
+          "task_id": 12706
+        },
+        {
+          "badge": null,
+          "name": "巫妖王的意志",
+          "note": null,
+          "note_override_applied": true,
+          "note_show_on": [],
+          "note_visible": false,
+          "pending": false,
+          "suppress_action_kinds": [],
+          "task_id": 12714
+        }
+      ],
+      "timing": {
+        "center_minutes": null,
+        "range_minutes": null,
+        "status": "requirements"
+      },
+      "title": "炮轰后回死亡裂口，转乘右侧狮鹫上要塞"
+    },
+    {
+      "action_ids": [
+        "a0096",
+        "a0097",
+        "a0098",
+        "a0099",
+        "a0100",
+        "a0101",
+        "a0102",
+        "a0103",
+        "a0104",
+        "a0105",
+        "a0106"
+      ],
+      "lines": [
+        {
+          "action_ids": [
+            "a0096"
+          ],
+          "actor": null,
+          "task_refs": [
+            {
+              "kind": "objective",
+              "name": "巫妖王的意志",
+              "task_id": 12714
+            }
+          ],
+          "text": "↳ 做《巫妖王的意志》",
+          "type": "task_action"
+        },
+        {
+          "action_ids": [
+            "a0097"
+          ],
+          "action_kind": "quest_transport",
+          "task_refs": [],
+          "text": "任务传送：阿彻鲁斯的狮鹫 → 死亡裂口",
+          "type": "route_action"
+        },
+        {
+          "action_ids": [
+            "a0098"
+          ],
+          "location_ref": "dk-start-032",
+          "task_refs": [],
+          "text": "死亡裂口",
+          "type": "location"
+        },
+        {
+          "action_ids": [
+            "a0099",
+            "a0100"
+          ],
+          "actor": {
+            "kind": "npc",
+            "name": "瓦拉纳王子"
+          },
+          "task_refs": [
+            {
+              "kind": "turnin",
+              "name": "巫妖王的意志",
+              "task_id": 12714
+            },
+            {
+              "kind": "accept",
+              "name": "追忆墓穴",
+              "task_id": 12715
+            }
+          ],
+          "text": "瓦拉纳王子 → 交《巫妖王的意志》 → 接《追忆墓穴》",
+          "type": "task_action"
+        },
+        {
+          "action_ids": [
+            "a0101",
+            "a0102"
+          ],
+          "actor": {
+            "kind": "npc",
+            "name": "药剂师诺斯"
+          },
+          "location_ref": "dk-start-033",
+          "task_refs": [
+            {
+              "kind": "accept",
+              "name": "药剂师的要求",
+              "task_id": 12716
+            }
+          ],
+          "text": "追忆墓穴外·药剂师诺斯 → 接《药剂师的要求》",
+          "type": "task_action"
+        },
+        {
+          "action_ids": [
+            "a0103"
+          ],
+          "location_ref": "dk-start-034",
+          "task_refs": [],
+          "text": "追忆墓穴",
+          "type": "location"
+        },
+        {
+          "action_ids": [
+            "a0104",
+            "a0105"
+          ],
+          "actor": {
+            "kind": "npc",
+            "name": "凯雷塞斯王子"
+          },
+          "task_refs": [
+            {
+              "kind": "turnin",
+              "name": "追忆墓穴",
+              "task_id": 12715
+            },
+            {
+              "kind": "accept",
+              "name": "无路可逃，无处可藏",
+              "task_id": 12719
+            }
+          ],
+          "text": "凯雷塞斯王子 → 交《追忆墓穴》 → 接《无路可逃，无处可藏》",
+          "type": "task_action"
+        },
+        {
+          "action_ids": [
+            "a0106"
+          ],
+          "actor": {
+            "kind": "npc",
+            "name": "瑞文戴尔男爵"
+          },
+          "task_refs": [
+            {
+              "kind": "accept",
+              "name": "羊入虎口",
+              "task_id": 12722
+            }
+          ],
+          "text": "瑞文戴尔男爵 → 接《羊入虎口》",
+          "type": "task_action"
+        }
+      ],
+      "step_id": "step-10",
+      "summary": "",
+      "task_presentations": [
+        {
+          "badge": null,
+          "name": "巫妖王的意志",
+          "note": "从阿彻鲁斯坐狮鹫回地面，找死亡裂口的瓦拉纳王子。",
+          "note_override_applied": true,
+          "note_show_on": [],
+          "note_visible": true,
+          "pending": false,
+          "suppress_action_kinds": [],
+          "task_id": 12714
+        },
+        {
+          "badge": null,
+          "name": "追忆墓穴",
+          "note": null,
+          "note_override_applied": true,
+          "note_show_on": [],
+          "note_visible": false,
+          "pending": false,
+          "suppress_action_kinds": [],
+          "task_id": 12715
+        },
+        {
+          "badge": "not_shared",
+          "name": "药剂师的要求",
+          "note": null,
+          "note_override_applied": true,
+          "note_show_on": [],
+          "note_visible": false,
+          "pending": false,
+          "suppress_action_kinds": [],
+          "task_id": 12716
+        },
+        {
+          "badge": "special",
+          "name": "无路可逃，无处可藏",
+          "note": null,
+          "note_override_applied": true,
+          "note_show_on": [],
+          "note_visible": false,
+          "pending": false,
+          "suppress_action_kinds": [],
+          "task_id": 12719
+        },
+        {
+          "badge": "shared",
+          "name": "羊入虎口",
+          "note": null,
+          "note_override_applied": true,
+          "note_show_on": [],
+          "note_visible": false,
+          "pending": false,
+          "suppress_action_kinds": [],
+          "task_id": 12722
+        }
+      ],
+      "timing": {
+        "center_minutes": null,
+        "range_minutes": null,
+        "status": "requirements"
+      },
+      "title": "坐狮鹫回地面，前往追忆墓穴"
+    },
+    {
+      "action_ids": [
+        "a0107",
+        "a0108",
+        "a0109",
+        "a0110",
+        "a0111",
+        "a0112",
+        "a0113"
+      ],
+      "lines": [
+        {
+          "action_ids": [
+            "a0107"
+          ],
+          "location_ref": "dk-start-035",
+          "task_refs": [],
+          "text": "新阿瓦隆·空锅",
+          "type": "location"
+        },
+        {
+          "action_ids": [
+            "a0108"
+          ],
+          "actor": null,
+          "task_refs": [
+            {
+              "kind": "objective",
+              "name": "药剂师的要求",
+              "task_id": 12716
+            }
+          ],
+          "text": "↳ 做《药剂师的要求》",
+          "type": "task_action"
+        },
+        {
+          "action_ids": [
+            "a0109"
+          ],
+          "location_ref": "dk-start-036",
+          "task_refs": [],
+          "text": "新阿瓦隆熔炉·铁链",
+          "type": "location"
+        },
+        {
+          "action_ids": [
+            "a0110"
+          ],
+          "location_ref": "dk-start-037",
+          "task_refs": [],
+          "text": "新阿瓦隆街区",
+          "type": "location"
+        },
+        {
+          "action_ids": [
+            "a0111"
+          ],
+          "actor": null,
+          "task_refs": [
+            {
+              "kind": "objective",
+              "name": "羊入虎口",
+              "task_id": 12722
+            }
+          ],
+          "text": "↳ 做《羊入虎口》",
+          "type": "task_action"
+        },
+        {
+          "action_ids": [
+            "a0112"
+          ],
+          "location_ref": "dk-start-038",
+          "task_refs": [],
+          "text": "新阿瓦隆市政厅",
+          "type": "location"
+        },
+        {
+          "action_ids": [
+            "a0113"
+          ],
+          "actor": null,
+          "task_refs": [
+            {
+              "kind": "objective",
+              "name": "无路可逃，无处可藏",
+              "task_id": 12719
+            }
+          ],
+          "text": "↳ 做《无路可逃，无处可藏》",
+          "type": "task_action"
+        }
+      ],
+      "step_id": "step-11",
+      "summary": "",
+      "task_presentations": [
+        {
+          "badge": "not_shared",
+          "name": "药剂师的要求",
+          "note": "每号收齐空锅 1 口、铁链 1 条、十字军徽记 10 枚再交。",
+          "note_override_applied": true,
+          "note_show_on": [],
+          "note_visible": true,
+          "pending": false,
+          "suppress_action_kinds": [],
+          "task_id": 12716
+        },
+        {
+          "badge": "shared",
+          "name": "羊入虎口",
+          "note": "",
+          "note_override_applied": true,
+          "note_show_on": [],
+          "note_visible": true,
+          "pending": false,
+          "suppress_action_kinds": [],
+          "task_id": 12722
+        },
+        {
+          "badge": "special",
+          "name": "无路可逃，无处可藏",
+          "note": "击杀奎比镇长共享。新阿瓦隆市政厅内桌边的户籍册要五个号依次拾取。",
+          "note_override_applied": true,
+          "note_show_on": [],
+          "note_visible": true,
+          "pending": false,
+          "suppress_action_kinds": [],
+          "task_id": 12719
+        }
+      ],
+      "timing": {
+        "center_minutes": null,
+        "range_minutes": null,
+        "status": "requirements"
+      },
+      "title": "新阿瓦隆收材料，去市政厅拿户籍册"
+    },
+    {
+      "action_ids": [
+        "a0114",
+        "a0115",
+        "a0116",
+        "a0117",
+        "a0118",
+        "a0119",
+        "a0120",
+        "a0121",
+        "a0122"
+      ],
+      "lines": [
+        {
+          "action_ids": [
+            "a0114"
+          ],
+          "location_ref": "dk-start-039",
+          "task_refs": [],
+          "text": "追忆墓穴",
+          "type": "location"
+        },
+        {
+          "action_ids": [
+            "a0115",
+            "a0116"
+          ],
+          "actor": {
+            "kind": "npc",
+            "name": "凯雷塞斯王子"
+          },
+          "task_refs": [
+            {
+              "kind": "turnin",
+              "name": "无路可逃，无处可藏",
+              "task_id": 12719
+            },
+            {
+              "kind": "accept",
+              "name": "说服者",
+              "task_id": 12720
+            }
+          ],
+          "text": "凯雷塞斯王子 → 交《无路可逃，无处可藏》 → 接《说服者》",
+          "type": "task_action"
+        },
+        {
+          "action_ids": [
+            "a0117"
+          ],
+          "actor": {
+            "kind": "npc",
+            "name": "瑞文戴尔男爵"
+          },
+          "task_refs": [
+            {
+              "kind": "turnin",
+              "name": "羊入虎口",
+              "task_id": 12722
+            }
+          ],
+          "text": "瑞文戴尔男爵 → 交《羊入虎口》",
+          "type": "task_action"
+        },
+        {
+          "action_ids": [
+            "a0118",
+            "a0119",
+            "a0120"
+          ],
+          "actor": {
+            "kind": "npc",
+            "name": "药剂师诺斯"
+          },
+          "location_ref": "dk-start-040",
+          "task_refs": [
+            {
+              "kind": "turnin",
+              "name": "药剂师的要求",
+              "task_id": 12716
+            },
+            {
+              "kind": "accept",
+              "name": "诺斯的特殊药剂",
+              "task_id": 12717
+            }
+          ],
+          "text": "追忆墓穴外·药剂师诺斯 → 交《药剂师的要求》 → 接《诺斯的特殊药剂》",
+          "type": "task_action"
+        },
+        {
+          "action_ids": [
+            "a0121"
+          ],
+          "location_ref": "dk-start-041",
+          "task_refs": [],
+          "text": "天灾之锅",
+          "type": "location"
+        },
+        {
+          "action_ids": [
+            "a0122"
+          ],
+          "actor": {
+            "kind": "target",
+            "name": "天灾之锅"
+          },
+          "task_refs": [
+            {
+              "kind": "turnin",
+              "name": "诺斯的特殊药剂",
+              "task_id": 12717
+            }
+          ],
+          "text": "天灾之锅 → 交《诺斯的特殊药剂》",
+          "type": "task_action"
+        }
+      ],
+      "step_id": "step-12",
+      "summary": "",
+      "task_presentations": [
+        {
+          "badge": "special",
+          "name": "无路可逃，无处可藏",
+          "note": null,
+          "note_override_applied": true,
+          "note_show_on": [],
+          "note_visible": false,
+          "pending": false,
+          "suppress_action_kinds": [],
+          "task_id": 12719
+        },
+        {
+          "badge": "not_shared",
+          "name": "说服者",
+          "note": null,
+          "note_override_applied": true,
+          "note_show_on": [],
+          "note_visible": false,
+          "pending": false,
+          "suppress_action_kinds": [],
+          "task_id": 12720
+        },
+        {
+          "badge": "shared",
+          "name": "羊入虎口",
+          "note": null,
+          "note_override_applied": true,
+          "note_show_on": [],
+          "note_visible": false,
+          "pending": false,
+          "suppress_action_kinds": [],
+          "task_id": 12722
+        },
+        {
+          "badge": "not_shared",
+          "name": "药剂师的要求",
+          "note": null,
+          "note_override_applied": true,
+          "note_show_on": [],
+          "note_visible": false,
+          "pending": false,
+          "suppress_action_kinds": [],
+          "task_id": 12716
+        },
+        {
+          "badge": null,
+          "name": "诺斯的特殊药剂",
+          "note": null,
+          "note_override_applied": true,
+          "note_show_on": [],
+          "note_visible": false,
+          "pending": false,
+          "suppress_action_kinds": [],
+          "task_id": 12717
+        }
+      ],
+      "timing": {
+        "center_minutes": null,
+        "range_minutes": null,
+        "status": "requirements"
+      },
+      "title": "追忆墓穴交接，把徽记投入天灾之锅"
+    },
+    {
+      "action_ids": [
+        "a0123",
+        "a0124",
+        "a0125",
+        "a0126",
+        "a0127",
+        "a0128",
+        "a0129",
+        "a0130",
+        "a0131"
+      ],
+      "lines": [
+        {
+          "action_ids": [
+            "a0123"
+          ],
+          "location_ref": "dk-start-042",
+          "task_refs": [],
+          "text": "新阿瓦隆·血色十字军",
+          "type": "location"
+        },
+        {
+          "action_ids": [
+            "a0124"
+          ],
+          "actor": null,
+          "task_refs": [
+            {
+              "kind": "objective",
+              "name": "说服者",
+              "task_id": 12720
+            }
+          ],
+          "text": "↳ 做《说服者》",
+          "type": "task_action"
+        },
+        {
+          "action_ids": [
+            "a0125",
+            "a0126",
+            "a0127"
+          ],
+          "actor": {
+            "kind": "npc",
+            "name": "凯雷塞斯王子"
+          },
+          "location_ref": "dk-start-043",
+          "task_refs": [
+            {
+              "kind": "turnin",
+              "name": "说服者",
+              "task_id": 12720
+            },
+            {
+              "kind": "accept",
+              "name": "深入血色敌后",
+              "task_id": 12723
+            }
+          ],
+          "text": "追忆墓穴·凯雷塞斯王子 → 交《说服者》 → 接《深入血色敌后》",
+          "type": "task_action"
+        },
+        {
+          "action_ids": [
+            "a0128"
+          ],
+          "location_ref": "dk-start-044",
+          "task_refs": [],
+          "text": "血色旅店",
+          "type": "location"
+        },
+        {
+          "action_ids": [
+            "a0129",
+            "a0130"
+          ],
+          "actor": {
+            "kind": "npc",
+            "name": "奥尔巴兹·血毒"
+          },
+          "task_refs": [
+            {
+              "kind": "turnin",
+              "name": "深入血色敌后",
+              "task_id": 12723
+            },
+            {
+              "kind": "accept",
+              "name": "十字军的巡逻路线",
+              "task_id": 12724
+            }
+          ],
+          "text": "奥尔巴兹·血毒 → 交《深入血色敌后》 → 接《十字军的巡逻路线》",
+          "type": "task_action"
+        },
+        {
+          "action_ids": [
+            "a0131"
+          ],
+          "actor": {
+            "kind": "npc",
+            "name": "萨萨里安"
+          },
+          "task_refs": [
+            {
+              "kind": "accept",
+              "name": "死亡骑士的兄弟情谊",
+              "task_id": 12725
+            }
+          ],
+          "text": "萨萨里安 → 接《死亡骑士的兄弟情谊》",
+          "type": "task_action"
+        }
+      ],
+      "step_id": "step-13",
+      "summary": "",
+      "task_presentations": [
+        {
+          "badge": "not_shared",
+          "name": "说服者",
+          "note": "动手前各号打开精致的珠宝箱，装备凯雷塞斯的说服者。用普通攻击打血色十字军，目标停顿就停手等对白。每号完成后立刻换回自己的双手武器。",
+          "note_override_applied": true,
+          "note_show_on": [],
+          "note_visible": true,
+          "pending": false,
+          "suppress_action_kinds": [],
+          "task_id": 12720
+        },
+        {
+          "badge": null,
+          "name": "深入血色敌后",
+          "note": null,
+          "note_override_applied": true,
+          "note_show_on": [],
+          "note_visible": false,
+          "pending": false,
+          "suppress_action_kinds": [],
+          "task_id": 12723
+        },
+        {
+          "badge": "sequential_loot",
+          "name": "十字军的巡逻路线",
+          "note": null,
+          "note_override_applied": true,
+          "note_show_on": [],
+          "note_visible": false,
+          "pending": false,
+          "suppress_action_kinds": [],
+          "task_id": 12724
+        },
+        {
+          "badge": null,
+          "name": "死亡骑士的兄弟情谊",
+          "note": null,
+          "note_override_applied": true,
+          "note_show_on": [],
+          "note_visible": false,
+          "pending": false,
+          "suppress_action_kinds": [],
+          "task_id": 12725
+        }
+      ],
+      "timing": {
+        "center_minutes": null,
+        "range_minutes": null,
+        "status": "requirements"
+      },
+      "title": "用说服者审问，再到血色旅店报到"
+    },
+    {
+      "action_ids": [
+        "a0132",
+        "a0133",
+        "a0134",
+        "a0135",
+        "a0136",
+        "a0137",
+        "a0138",
+        "a0139",
+        "a0140",
+        "a0141"
+      ],
+      "lines": [
+        {
+          "action_ids": [
+            "a0132"
+          ],
+          "location_ref": "dk-start-045",
+          "task_refs": [],
+          "text": "血色城堡二楼·大房间",
+          "type": "location"
+        },
+        {
+          "action_ids": [
+            "a0133"
+          ],
+          "actor": null,
+          "task_refs": [
+            {
+              "kind": "objective",
+              "name": "十字军的巡逻路线",
+              "task_id": 12724
+            }
+          ],
+          "text": "↳ 做《十字军的巡逻路线》",
+          "type": "task_action"
+        },
+        {
+          "action_ids": [
+            "a0134"
+          ],
+          "location_ref": "dk-start-046",
+          "task_refs": [],
+          "text": "血色城堡地下室",
+          "type": "location"
+        },
+        {
+          "action_ids": [
+            "a0135",
+            "a0136"
+          ],
+          "actor": {
+            "kind": "npc",
+            "name": "库尔迪拉·织亡者"
+          },
+          "task_refs": [
+            {
+              "kind": "turnin",
+              "name": "死亡骑士的兄弟情谊",
+              "task_id": 12725
+            },
+            {
+              "kind": "accept",
+              "name": "杀出一条血路",
+              "task_id": 12727
+            }
+          ],
+          "text": "库尔迪拉·织亡者 → 交《死亡骑士的兄弟情谊》 → 接《杀出一条血路》",
+          "type": "task_action"
+        },
+        {
+          "action_ids": [
+            "a0137"
+          ],
+          "actor": null,
+          "task_refs": [
+            {
+              "kind": "objective",
+              "name": "杀出一条血路",
+              "task_id": 12727
+            }
+          ],
+          "text": "↳ 做《杀出一条血路》",
+          "type": "task_action"
+        },
+        {
+          "action_ids": [
+            "a0138"
+          ],
+          "location_ref": "dk-start-047",
+          "task_refs": [],
+          "text": "血色旅店",
+          "type": "location"
+        },
+        {
+          "action_ids": [
+            "a0139",
+            "a0140"
+          ],
+          "actor": {
+            "kind": "npc",
+            "name": "萨萨里安"
+          },
+          "task_refs": [
+            {
+              "kind": "turnin",
+              "name": "杀出一条血路",
+              "task_id": 12727
+            },
+            {
+              "kind": "accept",
+              "name": "复仇的呐喊！",
+              "task_id": 12738
+            }
+          ],
+          "text": "萨萨里安 → 交《杀出一条血路》 → 接《复仇的呐喊！》",
+          "type": "task_action"
+        },
+        {
+          "action_ids": [
+            "a0141"
+          ],
+          "actor": {
+            "kind": "npc",
+            "name": "奥尔巴兹·血毒"
+          },
+          "task_refs": [
+            {
+              "kind": "turnin",
+              "name": "十字军的巡逻路线",
+              "task_id": 12724
+            }
+          ],
+          "text": "奥尔巴兹·血毒 → 交《十字军的巡逻路线》",
+          "type": "task_action"
+        }
+      ],
+      "step_id": "step-14",
+      "summary": "",
+      "task_presentations": [
+        {
+          "badge": "sequential_loot",
+          "name": "十字军的巡逻路线",
+          "note": "新阿瓦隆巡逻日程表在血色城堡二楼大房间的大桌子上，五个号依次拾取，拿齐再出城堡。",
+          "note_override_applied": true,
+          "note_show_on": [],
+          "note_visible": true,
+          "pending": false,
+          "suppress_action_kinds": [],
+          "task_id": 12724
+        },
+        {
+          "badge": null,
+          "name": "死亡骑士的兄弟情谊",
+          "note": null,
+          "note_override_applied": true,
+          "note_show_on": [],
+          "note_visible": false,
+          "pending": false,
+          "suppress_action_kinds": [],
+          "task_id": 12725
+        },
+        {
+          "badge": "shared",
+          "name": "杀出一条血路",
+          "note": "在血色城堡地下室释放库尔迪拉，站进他的反魔法领域打完几波怪。击杀瓦洛斯后拾取他的徽记。",
+          "note_override_applied": true,
+          "note_show_on": [],
+          "note_visible": true,
+          "pending": false,
+          "suppress_action_kinds": [],
+          "task_id": 12727
+        },
+        {
+          "badge": null,
+          "name": "复仇的呐喊！",
+          "note": null,
+          "note_override_applied": true,
+          "note_show_on": [],
+          "note_visible": false,
+          "pending": false,
+          "suppress_action_kinds": [],
+          "task_id": 12738
+        }
+      ],
+      "timing": {
+        "center_minutes": null,
+        "range_minutes": null,
+        "status": "requirements"
+      },
+      "title": "血色城堡取表、救人，回血色旅店交任务"
+    },
+    {
+      "action_ids": [
+        "a0142",
+        "a0143",
+        "a0144",
+        "a0145",
+        "a0146",
+        "a0147",
+        "a0148",
+        "a0149",
+        "a0150",
+        "a0151",
+        "a0152"
+      ],
+      "lines": [
+        {
+          "action_ids": [
+            "a0142"
+          ],
+          "location_ref": "dk-start-048",
+          "task_refs": [],
+          "text": "赤色烈焰礼拜堂",
+          "type": "location"
+        },
+        {
+          "action_ids": [
+            "a0143",
+            "a0144"
+          ],
+          "actor": {
+            "kind": "npc",
+            "name": "骑士团指挥官普雷菲斯特"
+          },
+          "task_refs": [
+            {
+              "kind": "turnin",
+              "name": "复仇的呐喊！",
+              "task_id": 12738
+            },
+            {
+              "kind": "accept",
+              "name": "特殊的怜悯",
+              "task_id": 12748
+            }
+          ],
+          "text": "骑士团指挥官普雷菲斯特 → 交《复仇的呐喊！》 → 接《特殊的怜悯》",
+          "type": "task_action"
+        },
+        {
+          "action_ids": [
+            "a0145"
+          ],
+          "location_ref": "dk-start-049",
+          "task_refs": [],
+          "text": "礼拜堂旁的牢房",
+          "type": "location"
+        },
+        {
+          "action_ids": [
+            "a0146"
+          ],
+          "actor": null,
+          "task_refs": [
+            {
+              "kind": "objective",
+              "name": "特殊的怜悯",
+              "task_id": 12748
+            }
+          ],
+          "text": "↳ 做《特殊的怜悯》",
+          "type": "task_action"
+        },
+        {
+          "action_ids": [
+            "a0147"
+          ],
+          "location_ref": "dk-start-050",
+          "task_refs": [],
+          "text": "赤色烈焰礼拜堂",
+          "type": "location"
+        },
+        {
+          "action_ids": [
+            "a0148",
+            "a0149"
+          ],
+          "actor": {
+            "kind": "npc",
+            "name": "骑士团指挥官普雷菲斯特"
+          },
+          "task_refs": [
+            {
+              "kind": "turnin",
+              "name": "特殊的怜悯",
+              "task_id": 12748
+            },
+            {
+              "kind": "accept",
+              "name": "欢迎回家",
+              "task_id": 12751
+            }
+          ],
+          "text": "骑士团指挥官普雷菲斯特 → 交《特殊的怜悯》 → 接《欢迎回家》",
+          "type": "task_action"
+        },
+        {
+          "action_ids": [
+            "a0150"
+          ],
+          "location_ref": "dk-start-051",
+          "task_refs": [],
+          "text": "血色旅店",
+          "type": "location"
+        },
+        {
+          "action_ids": [
+            "a0151"
+          ],
+          "actor": {
+            "kind": "npc",
+            "name": "萨萨里安"
+          },
+          "task_refs": [
+            {
+              "kind": "turnin",
+              "name": "欢迎回家",
+              "task_id": 12751
+            }
+          ],
+          "text": "萨萨里安 → 交《欢迎回家》",
+          "type": "task_action"
+        },
+        {
+          "action_ids": [
+            "a0152"
+          ],
+          "actor": {
+            "kind": "npc",
+            "name": "奥尔巴兹·血毒"
+          },
+          "task_refs": [
+            {
+              "kind": "accept",
+              "name": "悬崖伏击",
+              "task_id": 12754
+            }
+          ],
+          "text": "奥尔巴兹·血毒 → 接《悬崖伏击》",
+          "type": "task_action"
+        }
+      ],
+      "step_id": "step-15",
+      "summary": "",
+      "task_presentations": [
+        {
+          "badge": null,
+          "name": "复仇的呐喊！",
+          "note": null,
+          "note_override_applied": true,
+          "note_show_on": [],
+          "note_visible": false,
+          "pending": false,
+          "suppress_action_kinds": [],
+          "task_id": 12738
+        },
+        {
+          "badge": "shared",
+          "name": "特殊的怜悯",
+          "note": "兽人要找牢房里的库格·铁腭，等对白结束再动手。",
+          "note_override_applied": true,
+          "note_show_on": [],
+          "note_visible": true,
+          "pending": false,
+          "suppress_action_kinds": [],
+          "task_id": 12748
+        },
+        {
+          "badge": null,
+          "name": "欢迎回家",
+          "note": null,
+          "note_override_applied": true,
+          "note_show_on": [],
+          "note_visible": false,
+          "pending": false,
+          "suppress_action_kinds": [],
+          "task_id": 12751
+        },
+        {
+          "badge": "special",
+          "name": "悬崖伏击",
+          "note": null,
+          "note_override_applied": true,
+          "note_show_on": [],
+          "note_visible": false,
+          "pending": false,
+          "suppress_action_kinds": [],
+          "task_id": 12754
+        }
+      ],
+      "timing": {
+        "center_minutes": null,
+        "range_minutes": null,
+        "status": "requirements"
+      },
+      "title": "礼拜堂找库格·铁腭，回血色旅店复命"
+    },
+    {
+      "action_ids": [
+        "a0153",
+        "a0154",
+        "a0155",
+        "a0156",
+        "a0157",
+        "a0158",
+        "a0159",
+        "a0160",
+        "a0161",
+        "a0162",
+        "a0163",
+        "a0164"
+      ],
+      "lines": [
+        {
+          "action_ids": [
+            "a0153"
+          ],
+          "location_ref": "dk-start-052",
+          "task_refs": [],
+          "text": "血色悬崖·伪装点",
+          "type": "location"
+        },
+        {
+          "action_ids": [
+            "a0154"
+          ],
+          "actor": null,
+          "task_refs": [
+            {
+              "kind": "objective",
+              "name": "悬崖伏击",
+              "task_id": 12754
+            }
+          ],
+          "text": "↳ 做《悬崖伏击》",
+          "type": "task_action"
+        },
+        {
+          "action_ids": [
+            "a0155",
+            "a0156",
+            "a0157"
+          ],
+          "actor": {
+            "kind": "npc",
+            "name": "奥尔巴兹·血毒"
+          },
+          "location_ref": "dk-start-053",
+          "task_refs": [
+            {
+              "kind": "turnin",
+              "name": "悬崖伏击",
+              "task_id": 12754
+            },
+            {
+              "kind": "accept",
+              "name": "命运的交汇点",
+              "task_id": 12755
+            }
+          ],
+          "text": "血色旅店·奥尔巴兹·血毒 → 交《悬崖伏击》 → 接《命运的交汇点》",
+          "type": "task_action"
+        },
+        {
+          "action_ids": [
+            "a0158"
+          ],
+          "actor": null,
+          "task_refs": [
+            {
+              "kind": "objective",
+              "name": "命运的交汇点",
+              "task_id": 12755
+            }
+          ],
+          "text": "↳ 做《命运的交汇点》",
+          "type": "task_action"
+        },
+        {
+          "action_ids": [
+            "a0159",
+            "a0160",
+            "a0161"
+          ],
+          "actor": {
+            "kind": "npc",
+            "name": "阿比迪斯将军"
+          },
+          "location_ref": "dk-start-054",
+          "task_refs": [
+            {
+              "kind": "turnin",
+              "name": "命运的交汇点",
+              "task_id": 12755
+            },
+            {
+              "kind": "accept",
+              "name": "血色先锋军",
+              "task_id": 12756
+            }
+          ],
+          "text": "国王港·阿比迪斯将军 → 交《命运的交汇点》 → 接《血色先锋军》",
+          "type": "task_action"
+        },
+        {
+          "action_ids": [
+            "a0162",
+            "a0163",
+            "a0164"
+          ],
+          "actor": {
+            "kind": "npc",
+            "name": "奥尔巴兹·血毒"
+          },
+          "location_ref": "dk-start-055",
+          "task_refs": [
+            {
+              "kind": "turnin",
+              "name": "血色先锋军",
+              "task_id": 12756
+            },
+            {
+              "kind": "accept",
+              "name": "血色十字军进犯……",
+              "task_id": 12757
+            }
+          ],
+          "text": "血色旅店·奥尔巴兹·血毒 → 交《血色先锋军》 → 接《血色十字军进犯……》",
+          "type": "task_action"
+        }
+      ],
+      "step_id": "step-16",
+      "summary": "",
+      "task_presentations": [
+        {
+          "badge": "special",
+          "name": "悬崖伏击",
+          "note": "在血色悬崖用简易伪装引出信使。击杀进度共享，只杀一次，五个号依次从同一具尸体拿齐衣物和信件。",
+          "note_override_applied": true,
+          "note_show_on": [],
+          "note_visible": true,
+          "pending": false,
+          "suppress_action_kinds": [],
+          "task_id": 12754
+        },
+        {
+          "badge": null,
+          "name": "命运的交汇点",
+          "note": "保持血色信使伪装到国王港，把信交给阿比迪斯将军。",
+          "note_override_applied": true,
+          "note_show_on": [],
+          "note_visible": true,
+          "pending": false,
+          "suppress_action_kinds": [],
+          "task_id": 12755
+        },
+        {
+          "badge": null,
+          "name": "血色先锋军",
+          "note": null,
+          "note_override_applied": true,
+          "note_show_on": [],
+          "note_visible": false,
+          "pending": false,
+          "suppress_action_kinds": [],
+          "task_id": 12756
+        },
+        {
+          "badge": null,
+          "name": "血色十字军进犯……",
+          "note": null,
+          "note_override_applied": true,
+          "note_show_on": [],
+          "note_visible": false,
+          "pending": false,
+          "suppress_action_kinds": [],
+          "task_id": 12757
+        }
+      ],
+      "timing": {
+        "center_minutes": null,
+        "range_minutes": null,
+        "status": "requirements"
+      },
+      "title": "伏击信使，伪装去国王港送信"
+    },
+    {
+      "action_ids": [
+        "a0165",
+        "a0166",
+        "a0167",
+        "a0168",
+        "a0169",
+        "a0170",
+        "a0171",
+        "a0172"
+      ],
+      "lines": [
+        {
+          "action_ids": [
+            "a0165"
+          ],
+          "action_kind": "fixed_transport",
+          "task_refs": [],
+          "text": "固定交通：血色旅店传送门 → 阿彻鲁斯",
+          "type": "route_action"
+        },
+        {
+          "action_ids": [
+            "a0166"
+          ],
+          "location_ref": "dk-start-056",
+          "task_refs": [],
+          "text": "阿彻鲁斯·命令大厅",
+          "type": "location"
+        },
+        {
+          "action_ids": [
+            "a0167",
+            "a0168"
+          ],
+          "actor": {
+            "kind": "npc",
+            "name": "大领主达里安·莫格莱尼"
+          },
+          "task_refs": [
+            {
+              "kind": "turnin",
+              "name": "血色十字军进犯……",
+              "task_id": 12757
+            },
+            {
+              "kind": "accept",
+              "name": "血色十字军的末日",
+              "task_id": 12778
+            }
+          ],
+          "text": "大领主达里安·莫格莱尼 → 交《血色十字军进犯……》 → 接《血色十字军的末日》",
+          "type": "task_action"
+        },
+        {
+          "action_ids": [
+            "a0169"
+          ],
+          "action_kind": "quest_transport",
+          "task_refs": [],
+          "text": "任务传送：阿彻鲁斯的狮鹫 → 死亡裂口",
+          "type": "route_action"
+        },
+        {
+          "action_ids": [
+            "a0170",
+            "a0171",
+            "a0172"
+          ],
+          "actor": {
+            "kind": "npc",
+            "name": "巫妖王"
+          },
+          "location_ref": "dk-start-057",
+          "task_refs": [
+            {
+              "kind": "turnin",
+              "name": "血色十字军的末日",
+              "task_id": 12778
+            },
+            {
+              "kind": "accept",
+              "name": "万物的终结……",
+              "task_id": 12779
+            }
+          ],
+          "text": "死亡裂口·巫妖王 → 交《血色十字军的末日》 → 接《万物的终结……》",
+          "type": "task_action"
+        }
+      ],
+      "step_id": "step-17",
+      "summary": "",
+      "task_presentations": [
+        {
+          "badge": null,
+          "name": "血色十字军进犯……",
+          "note": null,
+          "note_override_applied": true,
+          "note_show_on": [],
+          "note_visible": false,
+          "pending": false,
+          "suppress_action_kinds": [],
+          "task_id": 12757
+        },
+        {
+          "badge": null,
+          "name": "血色十字军的末日",
+          "note": null,
+          "note_override_applied": true,
+          "note_show_on": [],
+          "note_visible": false,
+          "pending": false,
+          "suppress_action_kinds": [],
+          "task_id": 12778
+        },
+        {
+          "badge": "shared",
+          "name": "万物的终结……",
+          "note": null,
+          "note_override_applied": true,
+          "note_show_on": [],
+          "note_visible": false,
+          "pending": false,
+          "suppress_action_kinds": [],
+          "task_id": 12779
+        }
+      ],
+      "timing": {
+        "center_minutes": null,
+        "range_minutes": null,
+        "status": "requirements"
+      },
+      "title": "旅店传送回阿彻鲁斯，找死亡裂口的巫妖王"
+    },
+    {
+      "action_ids": [
+        "a0173",
+        "a0174",
+        "a0175",
+        "a0176",
+        "a0177"
+      ],
+      "lines": [
+        {
+          "action_ids": [
+            "a0173"
+          ],
+          "actor": null,
+          "task_refs": [
+            {
+              "kind": "objective",
+              "name": "万物的终结……",
+              "task_id": 12779
+            }
+          ],
+          "text": "↳ 做《万物的终结……》",
+          "type": "task_action"
+        },
+        {
+          "action_ids": [
+            "a0174"
+          ],
+          "location_ref": "dk-start-058",
+          "task_refs": [],
+          "text": "新阿瓦隆上空·弩车区",
+          "type": "location"
+        },
+        {
+          "action_ids": [
+            "a0175",
+            "a0176",
+            "a0177"
+          ],
+          "actor": {
+            "kind": "npc",
+            "name": "巫妖王"
+          },
+          "location_ref": "dk-start-059",
+          "task_refs": [
+            {
+              "kind": "turnin",
+              "name": "万物的终结……",
+              "task_id": 12779
+            },
+            {
+              "kind": "accept",
+              "name": "巫妖王的命令",
+              "task_id": 12800
+            }
+          ],
+          "text": "死亡裂口·巫妖王 → 交《万物的终结……》 → 接《巫妖王的命令》",
+          "type": "task_action"
+        }
+      ],
+      "step_id": "step-18",
+      "summary": "",
+      "task_presentations": [
+        {
+          "badge": "shared",
+          "name": "万物的终结……",
+          "note": "用号角上冰霜巨龙。五个号先停到地面打不到的安全高空，再打士兵和弩炮，计数共享。缺能量就吞噬敌人，打满先飞回巫妖王身边再下龙。",
+          "note_override_applied": true,
+          "note_show_on": [],
+          "note_visible": true,
+          "pending": false,
+          "suppress_action_kinds": [],
+          "task_id": 12779
+        },
+        {
+          "badge": null,
+          "name": "巫妖王的命令",
+          "note": null,
+          "note_override_applied": true,
+          "note_show_on": [],
+          "note_visible": false,
+          "pending": false,
+          "suppress_action_kinds": [],
+          "task_id": 12800
+        }
+      ],
+      "timing": {
+        "center_minutes": null,
+        "range_minutes": null,
+        "status": "requirements"
+      },
+      "title": "冰霜巨龙清场，回到巫妖王身边"
+    },
+    {
+      "action_ids": [
+        "a0178",
+        "a0179",
+        "a0180",
+        "a0181",
+        "a0182",
+        "a0183",
+        "a0184",
+        "a0185"
+      ],
+      "lines": [
+        {
+          "action_ids": [
+            "a0178"
+          ],
+          "actor": null,
+          "task_refs": [
+            {
+              "kind": "objective",
+              "name": "巫妖王的命令",
+              "task_id": 12800
+            }
+          ],
+          "text": "↳ 做《巫妖王的命令》",
+          "type": "task_action"
+        },
+        {
+          "action_ids": [
+            "a0179"
+          ],
+          "location_ref": "dk-start-060",
+          "task_refs": [],
+          "text": "布劳缪克磨坊",
+          "type": "location"
+        },
+        {
+          "action_ids": [
+            "a0180",
+            "a0181"
+          ],
+          "actor": {
+            "kind": "npc",
+            "name": "天灾指挥官萨拉诺尔"
+          },
+          "task_refs": [
+            {
+              "kind": "turnin",
+              "name": "巫妖王的命令",
+              "task_id": 12800
+            },
+            {
+              "kind": "accept",
+              "name": "黎明之光",
+              "task_id": 12801
+            }
+          ],
+          "text": "天灾指挥官萨拉诺尔 → 交《巫妖王的命令》 → 接《黎明之光》",
+          "type": "task_action"
+        },
+        {
+          "action_ids": [
+            "a0182"
+          ],
+          "actor": null,
+          "task_refs": [
+            {
+              "kind": "objective",
+              "name": "黎明之光",
+              "task_id": 12801
+            }
+          ],
+          "text": "↳ 做《黎明之光》",
+          "type": "task_action"
+        },
+        {
+          "action_ids": [
+            "a0183"
+          ],
+          "location_ref": "dk-start-061",
+          "task_refs": [],
+          "text": "圣光之愿礼拜堂",
+          "type": "location"
+        },
+        {
+          "action_ids": [
+            "a0184",
+            "a0185"
+          ],
+          "actor": {
+            "kind": "npc",
+            "name": "大领主达里安·莫格莱尼"
+          },
+          "task_refs": [
+            {
+              "kind": "turnin",
+              "name": "黎明之光",
+              "task_id": 12801
+            },
+            {
+              "kind": "accept",
+              "name": "夺回阿彻鲁斯",
+              "task_id": 13165
+            }
+          ],
+          "text": "大领主达里安·莫格莱尼 → 交《黎明之光》 → 接《夺回阿彻鲁斯》",
+          "type": "task_action"
+        }
+      ],
+      "step_id": "step-19",
+      "summary": "",
+      "task_presentations": [
+        {
+          "badge": null,
+          "name": "巫妖王的命令",
+          "note": "跟小地图箭头找能穿过去的洞口，到布劳缪克磨坊找天灾指挥官萨拉诺尔。",
+          "note_override_applied": true,
+          "note_show_on": [],
+          "note_visible": true,
+          "pending": false,
+          "suppress_action_kinds": [],
+          "task_id": 12800
+        },
+        {
+          "badge": "shared",
+          "name": "黎明之光",
+          "note": "找达里安对话开场，五个号跟大部队到圣光之愿礼拜堂，等战斗和整段对白结束再交。",
+          "note_override_applied": true,
+          "note_show_on": [],
+          "note_visible": true,
+          "pending": false,
+          "suppress_action_kinds": [],
+          "task_id": 12801
+        },
+        {
+          "badge": null,
+          "name": "夺回阿彻鲁斯",
+          "note": null,
+          "note_override_applied": true,
+          "note_show_on": [],
+          "note_visible": false,
+          "pending": false,
+          "suppress_action_kinds": [],
+          "task_id": 13165
+        }
+      ],
+      "timing": {
+        "center_minutes": null,
+        "range_minutes": null,
+        "status": "requirements"
+      },
+      "title": "在磨坊集结，跟随达里安完成黎明之光"
+    },
+    {
+      "action_ids": [
+        "a0186",
+        "a0187",
+        "a0188",
+        "a0189",
+        "a0190",
+        "a0191",
+        "a0192",
+        "a0193",
+        "a0194",
+        "a0195",
+        "a0196",
+        "a0197",
+        "a0198"
+      ],
+      "lines": [
+        {
+          "action_ids": [
+            "a0186"
+          ],
+          "action_kind": "fixed_transport",
+          "task_refs": [],
+          "text": "固定交通：圣光之愿礼拜堂的黑锋之门 → 黑锋要塞",
+          "type": "route_action"
+        },
+        {
+          "action_ids": [
+            "a0187"
+          ],
+          "location_ref": "dk-start-062",
+          "task_refs": [],
+          "text": "黑锋要塞·命令大厅",
+          "type": "location"
+        },
+        {
+          "action_ids": [
+            "a0188",
+            "a0189"
+          ],
+          "actor": {
+            "kind": "npc",
+            "name": "大领主达里安·莫格莱尼"
+          },
+          "task_refs": [
+            {
+              "kind": "turnin",
+              "name": "夺回阿彻鲁斯",
+              "task_id": 13165
+            },
+            {
+              "kind": "accept",
+              "name": "黑锋要塞之战",
+              "task_id": 13166
+            }
+          ],
+          "text": "大领主达里安·莫格莱尼 → 交《夺回阿彻鲁斯》 → 接《黑锋要塞之战》",
+          "type": "task_action"
+        },
+        {
+          "action_ids": [
+            "a0190"
+          ],
+          "location_ref": "dk-start-063",
+          "task_refs": [],
+          "text": "黑锋要塞·帕奇维克",
+          "type": "location"
+        },
+        {
+          "action_ids": [
+            "a0191"
+          ],
+          "actor": null,
+          "task_refs": [
+            {
+              "kind": "objective",
+              "name": "黑锋要塞之战",
+              "task_id": 13166
+            }
+          ],
+          "text": "↳ 做《黑锋要塞之战》",
+          "type": "task_action"
+        },
+        {
+          "action_ids": [
+            "a0192"
+          ],
+          "location_ref": "dk-start-064",
+          "task_refs": [],
+          "text": "黑锋要塞·命令大厅",
+          "type": "location"
+        },
+        {
+          "action_ids": [
+            "a0193",
+            "a0194"
+          ],
+          "actor": {
+            "kind": "npc",
+            "name": "大领主达里安·莫格莱尼"
+          },
+          "task_refs": [
+            {
+              "kind": "turnin",
+              "name": "黑锋要塞之战",
+              "task_id": 13166
+            },
+            {
+              "kind": "accept",
+              "name": "酋长的祝福",
+              "task_id": 13189
+            }
+          ],
+          "text": "大领主达里安·莫格莱尼 → 交《黑锋要塞之战》 → 接《酋长的祝福》",
+          "type": "task_action"
+        },
+        {
+          "action_ids": [
+            "a0195"
+          ],
+          "location_ref": "dk-start-065",
+          "task_refs": [],
+          "text": "黑锋要塞·奥格瑞玛传送门",
+          "type": "location"
+        },
+        {
+          "action_ids": [
+            "a0196"
+          ],
+          "action_kind": "fixed_transport",
+          "task_refs": [],
+          "text": "固定交通：黑锋要塞传送门 → 奥格瑞玛",
+          "type": "route_action"
+        },
+        {
+          "action_ids": [
+            "a0197"
+          ],
+          "location_ref": "dk-start-066",
+          "task_refs": [],
+          "text": "奥格瑞玛·格罗玛什堡垒",
+          "type": "location"
+        },
+        {
+          "action_ids": [
+            "a0198"
+          ],
+          "actor": {
+            "kind": "npc",
+            "name": "萨尔"
+          },
+          "task_refs": [
+            {
+              "kind": "turnin",
+              "name": "酋长的祝福",
+              "task_id": 13189
+            }
+          ],
+          "text": "萨尔 → 交《酋长的祝福》",
+          "type": "task_action"
+        }
+      ],
+      "step_id": "step-20",
+      "summary": "",
+      "task_presentations": [
+        {
+          "badge": null,
+          "name": "夺回阿彻鲁斯",
+          "note": null,
+          "note_override_applied": true,
+          "note_show_on": [],
+          "note_visible": false,
+          "pending": false,
+          "suppress_action_kinds": [],
+          "task_id": 13165
+        },
+        {
+          "badge": "shared",
+          "name": "黑锋要塞之战",
+          "note": "清掉 10 个天灾亡灵后，五号一起协助击杀帕奇维克。",
+          "note_override_applied": true,
+          "note_show_on": [],
+          "note_visible": true,
+          "pending": false,
+          "suppress_action_kinds": [],
+          "task_id": 13166
+        },
+        {
+          "badge": null,
+          "name": "酋长的祝福",
+          "note": null,
+          "note_override_applied": true,
+          "note_show_on": [],
+          "note_visible": false,
+          "pending": false,
+          "suppress_action_kinds": [],
+          "task_id": 13189
+        }
+      ],
+      "timing": {
+        "center_minutes": null,
+        "range_minutes": null,
+        "status": "requirements"
+      },
+      "title": "夺回黑锋要塞，去奥格瑞玛见萨尔"
+    }
+  ]
+}

@@ -16,6 +16,10 @@
 
 只读`docs/verified-routes/CURRENT.md`。如果只是继续游戏，不加载Route Lifecycle全部规则；只有现场反馈需要写回长期事实、路线、Observation或规则时，才回SOP分类。
 
+### 重开五个兽人 DK / 出生区复跑
+
+打开[正式路线工作台](data/routes/route-atlas-workbench.html)，在路线选择器选「DK 出生区（兽人五开）」。
+
 ### DK职业/战斗配置
 
 读`docs/verified-routes/DK-COMBAT-NOTES.md`。

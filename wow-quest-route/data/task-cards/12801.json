@@ -1,0 +1,136 @@
+{
+  "schema_version": 1,
+  "task_id": 12801,
+  "identity": {
+    "name_zhcn": "黎明之光",
+    "name_en": "The Light of Dawn",
+    "faction": "both",
+    "repeatability": "once",
+    "game_variant_id": "timewalking-wotlk-cn",
+    "version_scope": "TitanReforged-Wotlk-ChinaRegion / 时光服"
+  },
+  "coverage": {
+    "availability": "verified",
+    "rewards": "verified",
+    "guide": "verified"
+  },
+  "availability": {
+    "quest_level": 55,
+    "min_level": 55,
+    "pre_any": [
+      12800
+    ],
+    "pre_all": [],
+    "parent_active": [],
+    "exclusive_with": [],
+    "required_reputation": null,
+    "required_class": [
+      "death_knight"
+    ],
+    "required_race": [],
+    "hidden_requirements": [],
+    "required_skill": []
+  },
+  "rewards": {
+    "reward_money_copper": 33300,
+    "fixed_items": [],
+    "choice_items_desc_by_sell": [
+      {
+        "item_id": 38632,
+        "quantity": 1,
+        "name_zhcn": "黑锋重剑",
+        "name_en": "Greatsword of the Ebon Blade",
+        "sell_price_each_copper": 36,
+        "sell_price_total_copper": 36
+      },
+      {
+        "item_id": 38633,
+        "quantity": 1,
+        "name_zhcn": "黑锋巨斧",
+        "name_en": "Greataxe of the Ebon Blade",
+        "sell_price_each_copper": 36,
+        "sell_price_total_copper": 36
+      }
+    ],
+    "fixed_items_sell_total_copper": 0,
+    "choice_item_max_sell_copper": 36,
+    "gear_sale_max_copper": 36,
+    "reputation_rewards": [
+      {
+        "faction_id": 1098,
+        "amount": 3000
+      }
+    ],
+    "no_money_from_xp": false,
+    "full_xp": 16340
+  },
+  "guide": [
+    "接取：天灾指挥官萨拉诺尔。",
+    "击败银色黎明的部队，揭开黎明之光的秘密。",
+    "如果你活着从战场上归来，就去向大领主达里安·莫格莱尼复命。",
+    "找达里安对话开场，五个号跟大部队到圣光之愿礼拜堂，等战斗和整段对白结束再交。",
+    "任务进度共享。",
+    "交付：大领主达里安·莫格莱尼。"
+  ],
+  "fivebox": {
+    "status": "shared"
+  },
+  "timing_rule_ref": null,
+  "evidence": [
+    {
+      "evidence_id": "questie",
+      "source_type": "questie",
+      "source_ref": "data/sources/questie/Questie.zip (sha256 3c31d28a9c18189f3e245cdfb5b806210612e66da91c3661757c363724957861), effective quest 12801, zhCN",
+      "observed_at": null,
+      "version_scope": "Questie WotLK 11.34.0",
+      "confidence": "verified",
+      "supports_fields": [
+        "identity",
+        "availability",
+        "guide"
+      ]
+    },
+    {
+      "evidence_id": "wotlk-rewards",
+      "source_type": "local_db",
+      "source_ref": "AzerothCore quest_template 5dc7e6c92ea6875a5fc68cf5d3e33150e86cda5819a11af0c59217b24c63a37f, item_template bd4859be01946ca1521f7896f558f665e1e1d98890757a3df30e717b62768cc6, task_id=12801; Questie 11.34.0 zhCN/XP/reputation",
+      "observed_at": null,
+      "version_scope": "WotLK 基础奖励",
+      "confidence": "verified",
+      "supports_fields": [
+        "rewards"
+      ]
+    },
+    {
+      "evidence_id": "dk-live-run",
+      "source_type": "user_live",
+      "source_ref": "docs/analysis/2026-09-14-dk-starting-zone-first-run.md §2–3《黎明之光》",
+      "observed_at": "2026-09-14",
+      "version_scope": "第二组兽人双手鲜血 DK × 5",
+      "confidence": "verified",
+      "supports_fields": [
+        "fivebox.status",
+        "guide"
+      ]
+    },
+    {
+      "evidence_id": "dk-guide",
+      "source_type": "derived",
+      "source_ref": "docs/verified-routes/DK-STARTING-ZONE-NOTES.md《黎明之光》",
+      "observed_at": null,
+      "version_scope": "时光服 DK 出生区",
+      "confidence": "verified",
+      "supports_fields": [
+        "guide"
+      ]
+    }
+  ],
+  "presentation": {
+    "note_override": {
+      "scope": "all",
+      "text": "找达里安对话开场，五个号跟大部队到圣光之愿礼拜堂，等战斗和整段对白结束再交。",
+      "source_ref": "docs/analysis/2026-09-14-dk-starting-zone-first-run.md §2–3《黎明之光》",
+      "reason": "保留五开执行或任务定位所需的提醒。"
+    }
+  }
+}

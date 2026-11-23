@@ -1,0 +1,110 @@
+{
+  "schema_version": 1,
+  "task_id": 12722,
+  "identity": {
+    "name_zhcn": "羊入虎口",
+    "name_en": "Lambs To The Slaughter",
+    "faction": "both",
+    "repeatability": "once",
+    "game_variant_id": "timewalking-wotlk-cn",
+    "version_scope": "TitanReforged-Wotlk-ChinaRegion / 时光服"
+  },
+  "coverage": {
+    "availability": "verified",
+    "rewards": "verified",
+    "guide": "verified"
+  },
+  "availability": {
+    "quest_level": 55,
+    "min_level": 55,
+    "pre_any": [
+      12715
+    ],
+    "pre_all": [],
+    "parent_active": [],
+    "exclusive_with": [],
+    "required_reputation": null,
+    "required_class": [
+      "death_knight"
+    ],
+    "required_race": [],
+    "hidden_requirements": [],
+    "required_skill": []
+  },
+  "rewards": {
+    "reward_money_copper": 8500,
+    "fixed_items": [
+      {
+        "item_id": 38670,
+        "quantity": 1,
+        "name_zhcn": "杀戮胫甲",
+        "name_en": "Greaves of the Slaughter",
+        "sell_price_each_copper": 15,
+        "sell_price_total_copper": 15
+      }
+    ],
+    "choice_items_desc_by_sell": [],
+    "fixed_items_sell_total_copper": 15,
+    "choice_item_max_sell_copper": 0,
+    "gear_sale_max_copper": 15,
+    "reputation_rewards": [],
+    "no_money_from_xp": false,
+    "full_xp": 12250
+  },
+  "guide": [
+    "接取：瑞文戴尔男爵。",
+    "追忆墓穴的瑞文戴尔男爵命令你去消灭10个血色十字军士兵和15个新阿瓦隆预备兵。",
+    "任务进度共享。",
+    "交付：瑞文戴尔男爵。"
+  ],
+  "fivebox": {
+    "status": "shared"
+  },
+  "timing_rule_ref": "shared-kill-count",
+  "evidence": [
+    {
+      "evidence_id": "questie",
+      "source_type": "questie",
+      "source_ref": "data/sources/questie/Questie.zip (sha256 3c31d28a9c18189f3e245cdfb5b806210612e66da91c3661757c363724957861), effective quest 12722, zhCN",
+      "observed_at": null,
+      "version_scope": "Questie WotLK 11.34.0",
+      "confidence": "verified",
+      "supports_fields": [
+        "identity",
+        "availability",
+        "guide"
+      ]
+    },
+    {
+      "evidence_id": "wotlk-rewards",
+      "source_type": "local_db",
+      "source_ref": "AzerothCore quest_template 5dc7e6c92ea6875a5fc68cf5d3e33150e86cda5819a11af0c59217b24c63a37f, item_template bd4859be01946ca1521f7896f558f665e1e1d98890757a3df30e717b62768cc6, task_id=12722; Questie 11.34.0 zhCN/XP/reputation",
+      "observed_at": null,
+      "version_scope": "WotLK 基础奖励",
+      "confidence": "verified",
+      "supports_fields": [
+        "rewards"
+      ]
+    },
+    {
+      "evidence_id": "dk-live-run",
+      "source_type": "user_live",
+      "source_ref": "docs/analysis/2026-09-14-dk-starting-zone-first-run.md §2–3《羊入虎口》",
+      "observed_at": "2026-09-14",
+      "version_scope": "第二组兽人双手鲜血 DK × 5",
+      "confidence": "verified",
+      "supports_fields": [
+        "fivebox.status",
+        "guide"
+      ]
+    }
+  ],
+  "presentation": {
+    "note_override": {
+      "scope": "all",
+      "text": "",
+      "source_ref": "docs/analysis/2026-09-14-dk-starting-zone-first-run.md §2–3《羊入虎口》",
+      "reason": "按任务动作和插件指引即可完成。"
+    }
+  }
+}

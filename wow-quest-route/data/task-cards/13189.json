@@ -1,0 +1,95 @@
+{
+  "schema_version": 1,
+  "task_id": 13189,
+  "identity": {
+    "name_zhcn": "酋长的祝福",
+    "name_en": "Warchief's Blessing",
+    "faction": "horde",
+    "repeatability": "once",
+    "game_variant_id": "timewalking-wotlk-cn",
+    "version_scope": "TitanReforged-Wotlk-ChinaRegion / 时光服"
+  },
+  "coverage": {
+    "availability": "verified",
+    "rewards": "partial",
+    "guide": "verified"
+  },
+  "availability": {
+    "quest_level": 55,
+    "min_level": 55,
+    "pre_any": [
+      13166
+    ],
+    "pre_all": [],
+    "parent_active": [],
+    "exclusive_with": [],
+    "required_reputation": null,
+    "required_class": [
+      "death_knight"
+    ],
+    "required_race": [
+      "orc",
+      "undead",
+      "tauren",
+      "troll",
+      "blood_elf"
+    ],
+    "hidden_requirements": [],
+    "required_skill": []
+  },
+  "rewards": {
+    "full_xp": 12250,
+    "reputation_rewards": [
+      {
+        "faction_id": 76,
+        "amount": 6000
+      }
+    ],
+    "no_money_from_xp": true
+  },
+  "guide": [
+    "接取：大领主达里安·莫格莱尼。",
+    "前往奥格瑞玛，将信交给部落的萨尔酋长。",
+    "黑锋要塞有通往奥格瑞玛的传送门。",
+    "交付：萨尔。"
+  ],
+  "fivebox": {
+    "status": "not_applicable"
+  },
+  "timing_rule_ref": "zero-independent-service",
+  "evidence": [
+    {
+      "evidence_id": "questie",
+      "source_type": "questie",
+      "source_ref": "data/sources/questie/Questie.zip (sha256 3c31d28a9c18189f3e245cdfb5b806210612e66da91c3661757c363724957861), effective quest 13189, zhCN",
+      "observed_at": null,
+      "version_scope": "Questie WotLK 11.34.0",
+      "confidence": "verified",
+      "supports_fields": [
+        "identity",
+        "availability",
+        "guide",
+        "rewards"
+      ]
+    },
+    {
+      "evidence_id": "objective-kind",
+      "source_type": "derived",
+      "source_ref": "docs/rules/execution-and-mechanics.md §4；Questie 13189 任务目标",
+      "observed_at": null,
+      "version_scope": "Questie WotLK 11.34.0",
+      "confidence": "verified",
+      "supports_fields": [
+        "fivebox.status"
+      ]
+    }
+  ],
+  "presentation": {
+    "note_override": {
+      "scope": "all",
+      "text": "",
+      "source_ref": "data/sources/questie/Questie.zip (sha256 3c31d28a9c18189f3e245cdfb5b806210612e66da91c3661757c363724957861), effective quest 13189, zhCN",
+      "reason": "按任务动作和插件指引即可完成。"
+    }
+  }
+}

@@ -1,0 +1,120 @@
+{
+  "schema_version": 1,
+  "task_id": 12757,
+  "identity": {
+    "name_zhcn": "血色十字军进犯……",
+    "name_en": "Scarlet Armies Approach...",
+    "faction": "both",
+    "repeatability": "once",
+    "game_variant_id": "timewalking-wotlk-cn",
+    "version_scope": "TitanReforged-Wotlk-ChinaRegion / 时光服"
+  },
+  "coverage": {
+    "availability": "verified",
+    "rewards": "verified",
+    "guide": "verified"
+  },
+  "availability": {
+    "quest_level": 55,
+    "min_level": 55,
+    "pre_any": [
+      12756
+    ],
+    "pre_all": [],
+    "parent_active": [],
+    "exclusive_with": [],
+    "required_reputation": null,
+    "required_class": [
+      "death_knight"
+    ],
+    "required_race": [],
+    "hidden_requirements": [],
+    "required_skill": []
+  },
+  "rewards": {
+    "reward_money_copper": 25000,
+    "fixed_items": [
+      {
+        "item_id": 38663,
+        "quantity": 1,
+        "name_zhcn": "浸血的萨隆邪铁肩铠",
+        "name_en": "Blood-soaked Saronite Plated Spaulders",
+        "sell_price_each_copper": 14,
+        "sell_price_total_copper": 14
+      }
+    ],
+    "choice_items_desc_by_sell": [],
+    "fixed_items_sell_total_copper": 14,
+    "choice_item_max_sell_copper": 0,
+    "gear_sale_max_copper": 14,
+    "reputation_rewards": [],
+    "no_money_from_xp": false,
+    "full_xp": 16340
+  },
+  "guide": [
+    "接取：奥尔巴兹·血毒。",
+    "将《救赎之路》交给黑锋要塞阿彻鲁斯内的大领主达里安·莫格莱尼。",
+    "从血色旅店的传送门回阿彻鲁斯，向达里安交书。",
+    "交付：大领主达里安·莫格莱尼。"
+  ],
+  "fivebox": {
+    "status": "not_applicable"
+  },
+  "timing_rule_ref": "zero-independent-service",
+  "evidence": [
+    {
+      "evidence_id": "questie",
+      "source_type": "questie",
+      "source_ref": "data/sources/questie/Questie.zip (sha256 3c31d28a9c18189f3e245cdfb5b806210612e66da91c3661757c363724957861), effective quest 12757, zhCN",
+      "observed_at": null,
+      "version_scope": "Questie WotLK 11.34.0",
+      "confidence": "verified",
+      "supports_fields": [
+        "identity",
+        "availability",
+        "guide"
+      ]
+    },
+    {
+      "evidence_id": "wotlk-rewards",
+      "source_type": "local_db",
+      "source_ref": "AzerothCore quest_template 5dc7e6c92ea6875a5fc68cf5d3e33150e86cda5819a11af0c59217b24c63a37f, item_template bd4859be01946ca1521f7896f558f665e1e1d98890757a3df30e717b62768cc6, task_id=12757; Questie 11.34.0 zhCN/XP/reputation",
+      "observed_at": null,
+      "version_scope": "WotLK 基础奖励",
+      "confidence": "verified",
+      "supports_fields": [
+        "rewards"
+      ]
+    },
+    {
+      "evidence_id": "objective-kind",
+      "source_type": "derived",
+      "source_ref": "docs/rules/execution-and-mechanics.md §4；Questie 12757 任务目标",
+      "observed_at": null,
+      "version_scope": "Questie WotLK 11.34.0",
+      "confidence": "verified",
+      "supports_fields": [
+        "fivebox.status"
+      ]
+    },
+    {
+      "evidence_id": "dk-completion",
+      "source_type": "user_live",
+      "source_ref": "data/journey/current-second-dk.json 同源脱敏核验：该角色完成集合含 12757；Journey 无该任务接交时间，Questie 链为 12756 → 12757 → 12778。",
+      "observed_at": null,
+      "version_scope": "第二组兽人 DK",
+      "confidence": "verified",
+      "supports_fields": [
+        "guide"
+      ]
+    }
+  ],
+  "presentation": {
+    "note_override": {
+      "scope": "all",
+      "text": "",
+      "source_ref": "data/sources/questie/Questie.zip (sha256 3c31d28a9c18189f3e245cdfb5b806210612e66da91c3661757c363724957861), effective quest 12757, zhCN",
+      "reason": "按任务动作和插件指引即可完成。"
+    }
+  }
+}

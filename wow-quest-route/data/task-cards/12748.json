@@ -1,0 +1,104 @@
+{
+  "schema_version": 1,
+  "task_id": 12748,
+  "identity": {
+    "name_zhcn": "特殊的怜悯",
+    "name_en": "A Special Surprise",
+    "faction": "horde",
+    "repeatability": "once",
+    "game_variant_id": "timewalking-wotlk-cn",
+    "version_scope": "TitanReforged-Wotlk-ChinaRegion / 时光服"
+  },
+  "coverage": {
+    "availability": "verified",
+    "rewards": "verified",
+    "guide": "verified"
+  },
+  "availability": {
+    "quest_level": 55,
+    "min_level": 55,
+    "pre_any": [
+      12738
+    ],
+    "pre_all": [],
+    "parent_active": [],
+    "exclusive_with": [],
+    "required_reputation": null,
+    "required_class": [
+      "death_knight"
+    ],
+    "required_race": [
+      "orc"
+    ],
+    "hidden_requirements": [],
+    "required_skill": []
+  },
+  "rewards": {
+    "reward_money_copper": 8500,
+    "fixed_items": [],
+    "choice_items_desc_by_sell": [],
+    "fixed_items_sell_total_copper": 0,
+    "choice_item_max_sell_copper": 0,
+    "gear_sale_max_copper": 0,
+    "reputation_rewards": [],
+    "no_money_from_xp": false,
+    "full_xp": 12250
+  },
+  "guide": [
+    "接取：骑士团指挥官普雷菲斯特。",
+    "赤色烈焰礼拜堂的骑士团指挥官普雷菲斯特希望你去探视牢房里的银色黎明俘虏，库格·铁腭，并结束他的痛苦。",
+    "兽人要找牢房里的库格·铁腭，等对白结束再动手。",
+    "任务进度共享。",
+    "交付：骑士团指挥官普雷菲斯特。"
+  ],
+  "fivebox": {
+    "status": "shared"
+  },
+  "timing_rule_ref": null,
+  "evidence": [
+    {
+      "evidence_id": "questie",
+      "source_type": "questie",
+      "source_ref": "data/sources/questie/Questie.zip (sha256 3c31d28a9c18189f3e245cdfb5b806210612e66da91c3661757c363724957861), effective quest 12748, zhCN",
+      "observed_at": null,
+      "version_scope": "Questie WotLK 11.34.0",
+      "confidence": "verified",
+      "supports_fields": [
+        "identity",
+        "availability",
+        "guide"
+      ]
+    },
+    {
+      "evidence_id": "wotlk-rewards",
+      "source_type": "local_db",
+      "source_ref": "AzerothCore quest_template 5dc7e6c92ea6875a5fc68cf5d3e33150e86cda5819a11af0c59217b24c63a37f, item_template bd4859be01946ca1521f7896f558f665e1e1d98890757a3df30e717b62768cc6, task_id=12748; Questie 11.34.0 zhCN/XP/reputation",
+      "observed_at": null,
+      "version_scope": "WotLK 基础奖励",
+      "confidence": "verified",
+      "supports_fields": [
+        "rewards"
+      ]
+    },
+    {
+      "evidence_id": "dk-live-run",
+      "source_type": "user_live",
+      "source_ref": "docs/analysis/2026-09-14-dk-starting-zone-first-run.md §2–3《特殊的怜悯》；原文误记 12747，data/journey/current-second-dk.json 记录 12748，Questie 的 12748 限兽人，目标为库格·铁腭",
+      "observed_at": "2026-09-14",
+      "version_scope": "第二组兽人双手鲜血 DK × 5",
+      "confidence": "verified",
+      "supports_fields": [
+        "fivebox.status",
+        "guide"
+      ]
+    }
+  ],
+  "presentation": {
+    "note_override": {
+      "scope": "all",
+      "text": "兽人要找牢房里的库格·铁腭，等对白结束再动手。",
+      "source_ref": "docs/analysis/2026-09-14-dk-starting-zone-first-run.md §2–3《特殊的怜悯》；原文误记 12747，data/journey/current-second-dk.json 记录 12748，Questie 的 12748 限兽人，目标为库格·铁腭",
+      "reason": "保留五开执行或任务定位所需的提醒。"
+    }
+  }
+}

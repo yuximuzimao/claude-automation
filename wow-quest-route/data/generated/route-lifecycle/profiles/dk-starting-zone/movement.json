@@ -1,0 +1,2050 @@
+{
+  "canonical_edge_count": 65,
+  "edges": [
+    {
+      "cross_zone": false,
+      "edge_id": "a0001->a0005",
+      "from_location_ref": "dk-start-001",
+      "from_visit_id": "a0001",
+      "from_zone_id": 4298,
+      "legacy_transport": null,
+      "movement_mode": "ride",
+      "movement_mode_source": "default_ground_mount",
+      "operation_kind": "self_move",
+      "source": "canonical_profile",
+      "to_location_ref": "dk-start-002",
+      "to_visit_id": "a0005",
+      "to_zone_id": 4298
+    },
+    {
+      "cross_zone": false,
+      "edge_id": "a0005->a0008",
+      "from_location_ref": "dk-start-002",
+      "from_visit_id": "a0005",
+      "from_zone_id": 4298,
+      "legacy_transport": null,
+      "movement_mode": "ride",
+      "movement_mode_source": "default_ground_mount",
+      "operation_kind": "self_move",
+      "source": "canonical_profile",
+      "to_location_ref": "dk-start-003",
+      "to_visit_id": "a0008",
+      "to_zone_id": 4298
+    },
+    {
+      "cross_zone": false,
+      "edge_id": "a0008->a0010",
+      "from_location_ref": "dk-start-003",
+      "from_visit_id": "a0008",
+      "from_zone_id": 4298,
+      "legacy_transport": null,
+      "movement_mode": "ride",
+      "movement_mode_source": "default_ground_mount",
+      "operation_kind": "self_move",
+      "source": "canonical_profile",
+      "to_location_ref": "dk-start-004",
+      "to_visit_id": "a0010",
+      "to_zone_id": 4298
+    },
+    {
+      "cross_zone": false,
+      "edge_id": "a0010->a0013",
+      "from_location_ref": "dk-start-004",
+      "from_visit_id": "a0010",
+      "from_zone_id": 4298,
+      "legacy_transport": null,
+      "movement_mode": "ride",
+      "movement_mode_source": "default_ground_mount",
+      "operation_kind": "self_move",
+      "source": "canonical_profile",
+      "to_location_ref": "dk-start-005",
+      "to_visit_id": "a0013",
+      "to_zone_id": 4298
+    },
+    {
+      "cross_zone": false,
+      "edge_id": "a0013->a0015",
+      "from_location_ref": "dk-start-005",
+      "from_visit_id": "a0013",
+      "from_zone_id": 4298,
+      "legacy_transport": null,
+      "movement_mode": "ride",
+      "movement_mode_source": "default_ground_mount",
+      "operation_kind": "self_move",
+      "source": "canonical_profile",
+      "to_location_ref": "dk-start-006",
+      "to_visit_id": "a0015",
+      "to_zone_id": 4298
+    },
+    {
+      "cross_zone": false,
+      "edge_id": "a0015->a0018",
+      "from_location_ref": "dk-start-006",
+      "from_visit_id": "a0015",
+      "from_zone_id": 4298,
+      "legacy_transport": null,
+      "movement_mode": "ride",
+      "movement_mode_source": "default_ground_mount",
+      "operation_kind": "self_move",
+      "source": "canonical_profile",
+      "to_location_ref": "dk-start-007",
+      "to_visit_id": "a0018",
+      "to_zone_id": 4298
+    },
+    {
+      "cross_zone": false,
+      "edge_id": "a0018->a0020",
+      "from_location_ref": "dk-start-007",
+      "from_visit_id": "a0018",
+      "from_zone_id": 4298,
+      "legacy_transport": null,
+      "movement_mode": "ride",
+      "movement_mode_source": "default_ground_mount",
+      "operation_kind": "self_move",
+      "source": "canonical_profile",
+      "to_location_ref": "dk-start-008",
+      "to_visit_id": "a0020",
+      "to_zone_id": 4298
+    },
+    {
+      "cross_zone": false,
+      "edge_id": "a0020->a0023",
+      "from_location_ref": "dk-start-008",
+      "from_visit_id": "a0020",
+      "from_zone_id": 4298,
+      "legacy_transport": null,
+      "movement_mode": "ride",
+      "movement_mode_source": "default_ground_mount",
+      "operation_kind": "self_move",
+      "source": "canonical_profile",
+      "to_location_ref": "dk-start-009",
+      "to_visit_id": "a0023",
+      "to_zone_id": 4298
+    },
+    {
+      "cross_zone": false,
+      "edge_id": "a0023->a0026",
+      "from_location_ref": "dk-start-009",
+      "from_visit_id": "a0023",
+      "from_zone_id": 4298,
+      "legacy_transport": null,
+      "movement_mode": "ride",
+      "movement_mode_source": "default_ground_mount",
+      "operation_kind": "self_move",
+      "source": "canonical_profile",
+      "to_location_ref": "dk-start-010",
+      "to_visit_id": "a0026",
+      "to_zone_id": 4298
+    },
+    {
+      "cross_zone": false,
+      "edge_id": "a0026->a0028",
+      "from_location_ref": "dk-start-010",
+      "from_visit_id": "a0026",
+      "from_zone_id": 4298,
+      "legacy_transport": null,
+      "movement_mode": "ride",
+      "movement_mode_source": "default_ground_mount",
+      "operation_kind": "self_move",
+      "source": "canonical_profile",
+      "to_location_ref": "dk-start-011",
+      "to_visit_id": "a0028",
+      "to_zone_id": 4298
+    },
+    {
+      "cross_zone": false,
+      "edge_id": "a0028->a0033",
+      "from_location_ref": "dk-start-011",
+      "from_visit_id": "a0028",
+      "from_zone_id": 4298,
+      "legacy_transport": null,
+      "movement_action": {
+        "action_id": "a0032",
+        "action_kind": "quest_transport",
+        "from_name": "巫妖王身后的传送器",
+        "operation_kind": "quest_transport",
+        "to_name": "命令大厅"
+      },
+      "movement_action_id": "a0032",
+      "operation_kind": "quest_transport",
+      "source": "canonical_profile",
+      "to_location_ref": "dk-start-012",
+      "to_visit_id": "a0033",
+      "to_zone_id": 4298
+    },
+    {
+      "cross_zone": false,
+      "edge_id": "a0033->a0036",
+      "from_location_ref": "dk-start-012",
+      "from_visit_id": "a0033",
+      "from_zone_id": 4298,
+      "legacy_transport": null,
+      "movement_mode": "ride",
+      "movement_mode_source": "default_ground_mount",
+      "operation_kind": "self_move",
+      "source": "canonical_profile",
+      "to_location_ref": "dk-start-013",
+      "to_visit_id": "a0036",
+      "to_zone_id": 4298
+    },
+    {
+      "cross_zone": false,
+      "edge_id": "a0036->a0039",
+      "from_location_ref": "dk-start-013",
+      "from_visit_id": "a0036",
+      "from_zone_id": 4298,
+      "legacy_transport": null,
+      "movement_mode": "ride",
+      "movement_mode_source": "default_ground_mount",
+      "operation_kind": "self_move",
+      "source": "canonical_profile",
+      "to_location_ref": "dk-start-014",
+      "to_visit_id": "a0039",
+      "to_zone_id": 4298
+    },
+    {
+      "cross_zone": false,
+      "edge_id": "a0039->a0043",
+      "from_location_ref": "dk-start-014",
+      "from_visit_id": "a0039",
+      "from_zone_id": 4298,
+      "legacy_transport": null,
+      "movement_action": {
+        "action_id": "a0042",
+        "action_kind": "quest_transport",
+        "from_name": "展望台的狮鹫",
+        "operation_kind": "quest_transport",
+        "to_name": "死亡裂口"
+      },
+      "movement_action_id": "a0042",
+      "operation_kind": "quest_transport",
+      "source": "canonical_profile",
+      "to_location_ref": "dk-start-015",
+      "to_visit_id": "a0043",
+      "to_zone_id": 4298
+    },
+    {
+      "cross_zone": false,
+      "edge_id": "a0043->a0049",
+      "from_location_ref": "dk-start-015",
+      "from_visit_id": "a0043",
+      "from_zone_id": 4298,
+      "legacy_transport": null,
+      "movement_mode": "ride",
+      "movement_mode_source": "default_ground_mount",
+      "operation_kind": "self_move",
+      "source": "canonical_profile",
+      "to_location_ref": "dk-start-016",
+      "to_visit_id": "a0049",
+      "to_zone_id": 4298
+    },
+    {
+      "cross_zone": false,
+      "edge_id": "a0049->a0051",
+      "from_location_ref": "dk-start-016",
+      "from_visit_id": "a0049",
+      "from_zone_id": 4298,
+      "legacy_transport": null,
+      "movement_mode": "ride",
+      "movement_mode_source": "default_ground_mount",
+      "operation_kind": "self_move",
+      "source": "canonical_profile",
+      "to_location_ref": "dk-start-017",
+      "to_visit_id": "a0051",
+      "to_zone_id": 4298
+    },
+    {
+      "cross_zone": false,
+      "edge_id": "a0051->a0053",
+      "from_location_ref": "dk-start-017",
+      "from_visit_id": "a0051",
+      "from_zone_id": 4298,
+      "legacy_transport": null,
+      "movement_mode": "ride",
+      "movement_mode_source": "default_ground_mount",
+      "operation_kind": "self_move",
+      "source": "canonical_profile",
+      "to_location_ref": "dk-start-018",
+      "to_visit_id": "a0053",
+      "to_zone_id": 4298
+    },
+    {
+      "cross_zone": false,
+      "edge_id": "a0053->a0055",
+      "from_location_ref": "dk-start-018",
+      "from_visit_id": "a0053",
+      "from_zone_id": 4298,
+      "legacy_transport": null,
+      "movement_mode": "ride",
+      "movement_mode_source": "default_ground_mount",
+      "operation_kind": "self_move",
+      "source": "canonical_profile",
+      "to_location_ref": "dk-start-019",
+      "to_visit_id": "a0055",
+      "to_zone_id": 4298
+    },
+    {
+      "cross_zone": false,
+      "edge_id": "a0055->a0058",
+      "from_location_ref": "dk-start-019",
+      "from_visit_id": "a0055",
+      "from_zone_id": 4298,
+      "legacy_transport": null,
+      "movement_mode": "ride",
+      "movement_mode_source": "default_ground_mount",
+      "operation_kind": "self_move",
+      "source": "canonical_profile",
+      "to_location_ref": "dk-start-020",
+      "to_visit_id": "a0058",
+      "to_zone_id": 4298
+    },
+    {
+      "cross_zone": false,
+      "edge_id": "a0058->a0060",
+      "from_location_ref": "dk-start-020",
+      "from_visit_id": "a0058",
+      "from_zone_id": 4298,
+      "legacy_transport": null,
+      "movement_mode": "ride",
+      "movement_mode_source": "default_ground_mount",
+      "operation_kind": "self_move",
+      "source": "canonical_profile",
+      "to_location_ref": "dk-start-021",
+      "to_visit_id": "a0060",
+      "to_zone_id": 4298
+    },
+    {
+      "cross_zone": false,
+      "edge_id": "a0060->a0062",
+      "from_location_ref": "dk-start-021",
+      "from_visit_id": "a0060",
+      "from_zone_id": 4298,
+      "legacy_transport": null,
+      "movement_mode": "ride",
+      "movement_mode_source": "default_ground_mount",
+      "operation_kind": "self_move",
+      "source": "canonical_profile",
+      "to_location_ref": "dk-start-022",
+      "to_visit_id": "a0062",
+      "to_zone_id": 4298
+    },
+    {
+      "cross_zone": false,
+      "edge_id": "a0062->a0065",
+      "from_location_ref": "dk-start-022",
+      "from_visit_id": "a0062",
+      "from_zone_id": 4298,
+      "legacy_transport": null,
+      "movement_mode": "ride",
+      "movement_mode_source": "default_ground_mount",
+      "operation_kind": "self_move",
+      "source": "canonical_profile",
+      "to_location_ref": "dk-start-023",
+      "to_visit_id": "a0065",
+      "to_zone_id": 4298
+    },
+    {
+      "cross_zone": false,
+      "edge_id": "a0065->a0069",
+      "from_location_ref": "dk-start-023",
+      "from_visit_id": "a0065",
+      "from_zone_id": 4298,
+      "legacy_transport": null,
+      "movement_mode": "ride",
+      "movement_mode_source": "default_ground_mount",
+      "operation_kind": "self_move",
+      "source": "canonical_profile",
+      "to_location_ref": "dk-start-024",
+      "to_visit_id": "a0069",
+      "to_zone_id": 4298
+    },
+    {
+      "cross_zone": false,
+      "edge_id": "a0069->a0075",
+      "from_location_ref": "dk-start-024",
+      "from_visit_id": "a0069",
+      "from_zone_id": 4298,
+      "legacy_transport": null,
+      "movement_mode": "ride",
+      "movement_mode_source": "default_ground_mount",
+      "operation_kind": "self_move",
+      "source": "canonical_profile",
+      "to_location_ref": "dk-start-025",
+      "to_visit_id": "a0075",
+      "to_zone_id": 4298
+    },
+    {
+      "cross_zone": false,
+      "edge_id": "a0075->a0077",
+      "from_location_ref": "dk-start-025",
+      "from_visit_id": "a0075",
+      "from_zone_id": 4298,
+      "legacy_transport": null,
+      "movement_mode": "ride",
+      "movement_mode_source": "default_ground_mount",
+      "operation_kind": "self_move",
+      "source": "canonical_profile",
+      "to_location_ref": "dk-start-026",
+      "to_visit_id": "a0077",
+      "to_zone_id": 4298
+    },
+    {
+      "cross_zone": false,
+      "edge_id": "a0077->a0080",
+      "from_location_ref": "dk-start-026",
+      "from_visit_id": "a0077",
+      "from_zone_id": 4298,
+      "legacy_transport": null,
+      "movement_mode": "ride",
+      "movement_mode_source": "default_ground_mount",
+      "operation_kind": "self_move",
+      "source": "canonical_profile",
+      "to_location_ref": "dk-start-027",
+      "to_visit_id": "a0080",
+      "to_zone_id": 4298
+    },
+    {
+      "cross_zone": false,
+      "edge_id": "a0080->a0083",
+      "from_location_ref": "dk-start-027",
+      "from_visit_id": "a0080",
+      "from_zone_id": 4298,
+      "legacy_transport": null,
+      "movement_mode": "ride",
+      "movement_mode_source": "default_ground_mount",
+      "operation_kind": "self_move",
+      "source": "canonical_profile",
+      "to_location_ref": "dk-start-028",
+      "to_visit_id": "a0083",
+      "to_zone_id": 4298
+    },
+    {
+      "cross_zone": false,
+      "edge_id": "a0083->a0085",
+      "from_location_ref": "dk-start-028",
+      "from_visit_id": "a0083",
+      "from_zone_id": 4298,
+      "legacy_transport": null,
+      "movement_action": {
+        "action_id": "a0084",
+        "action_kind": "quest_transport",
+        "from_name": "矿洞入口的矿车",
+        "operation_kind": "quest_transport",
+        "to_name": "血色战船"
+      },
+      "movement_action_id": "a0084",
+      "operation_kind": "quest_transport",
+      "source": "canonical_profile",
+      "to_location_ref": "dk-start-029",
+      "to_visit_id": "a0085",
+      "to_zone_id": 4298
+    },
+    {
+      "cross_zone": false,
+      "edge_id": "a0085->a0088",
+      "from_location_ref": "dk-start-029",
+      "from_visit_id": "a0085",
+      "from_zone_id": 4298,
+      "legacy_transport": null,
+      "movement_action": {
+        "action_id": "a0087",
+        "action_kind": "quest_transport",
+        "from_name": "战船上召唤的天灾狮鹫",
+        "operation_kind": "quest_transport",
+        "to_name": "死亡裂口"
+      },
+      "movement_action_id": "a0087",
+      "operation_kind": "quest_transport",
+      "source": "canonical_profile",
+      "to_location_ref": "dk-start-030",
+      "to_visit_id": "a0088",
+      "to_zone_id": 4298
+    },
+    {
+      "cross_zone": false,
+      "edge_id": "a0088->a0093",
+      "from_location_ref": "dk-start-030",
+      "from_visit_id": "a0088",
+      "from_zone_id": 4298,
+      "legacy_transport": null,
+      "movement_action": {
+        "action_id": "a0092",
+        "action_kind": "quest_transport",
+        "from_name": "死亡裂口右侧的狮鹫",
+        "operation_kind": "quest_transport",
+        "to_name": "阿彻鲁斯"
+      },
+      "movement_action_id": "a0092",
+      "operation_kind": "quest_transport",
+      "source": "canonical_profile",
+      "to_location_ref": "dk-start-031",
+      "to_visit_id": "a0093",
+      "to_zone_id": 4298
+    },
+    {
+      "cross_zone": false,
+      "edge_id": "a0093->a0098",
+      "from_location_ref": "dk-start-031",
+      "from_visit_id": "a0093",
+      "from_zone_id": 4298,
+      "legacy_transport": null,
+      "movement_action": {
+        "action_id": "a0097",
+        "action_kind": "quest_transport",
+        "from_name": "阿彻鲁斯的狮鹫",
+        "operation_kind": "quest_transport",
+        "to_name": "死亡裂口"
+      },
+      "movement_action_id": "a0097",
+      "operation_kind": "quest_transport",
+      "source": "canonical_profile",
+      "to_location_ref": "dk-start-032",
+      "to_visit_id": "a0098",
+      "to_zone_id": 4298
+    },
+    {
+      "cross_zone": false,
+      "edge_id": "a0098->a0101",
+      "from_location_ref": "dk-start-032",
+      "from_visit_id": "a0098",
+      "from_zone_id": 4298,
+      "legacy_transport": null,
+      "movement_mode": "ride",
+      "movement_mode_source": "default_ground_mount",
+      "operation_kind": "self_move",
+      "source": "canonical_profile",
+      "to_location_ref": "dk-start-033",
+      "to_visit_id": "a0101",
+      "to_zone_id": 4298
+    },
+    {
+      "cross_zone": false,
+      "edge_id": "a0101->a0103",
+      "from_location_ref": "dk-start-033",
+      "from_visit_id": "a0101",
+      "from_zone_id": 4298,
+      "legacy_transport": null,
+      "movement_mode": "ride",
+      "movement_mode_source": "default_ground_mount",
+      "operation_kind": "self_move",
+      "source": "canonical_profile",
+      "to_location_ref": "dk-start-034",
+      "to_visit_id": "a0103",
+      "to_zone_id": 4298
+    },
+    {
+      "cross_zone": false,
+      "edge_id": "a0103->a0107",
+      "from_location_ref": "dk-start-034",
+      "from_visit_id": "a0103",
+      "from_zone_id": 4298,
+      "legacy_transport": null,
+      "movement_mode": "ride",
+      "movement_mode_source": "default_ground_mount",
+      "operation_kind": "self_move",
+      "source": "canonical_profile",
+      "to_location_ref": "dk-start-035",
+      "to_visit_id": "a0107",
+      "to_zone_id": 4298
+    },
+    {
+      "cross_zone": false,
+      "edge_id": "a0107->a0109",
+      "from_location_ref": "dk-start-035",
+      "from_visit_id": "a0107",
+      "from_zone_id": 4298,
+      "legacy_transport": null,
+      "movement_mode": "ride",
+      "movement_mode_source": "default_ground_mount",
+      "operation_kind": "self_move",
+      "source": "canonical_profile",
+      "to_location_ref": "dk-start-036",
+      "to_visit_id": "a0109",
+      "to_zone_id": 4298
+    },
+    {
+      "cross_zone": false,
+      "edge_id": "a0109->a0110",
+      "from_location_ref": "dk-start-036",
+      "from_visit_id": "a0109",
+      "from_zone_id": 4298,
+      "legacy_transport": null,
+      "movement_mode": "ride",
+      "movement_mode_source": "default_ground_mount",
+      "operation_kind": "self_move",
+      "source": "canonical_profile",
+      "to_location_ref": "dk-start-037",
+      "to_visit_id": "a0110",
+      "to_zone_id": 4298
+    },
+    {
+      "cross_zone": false,
+      "edge_id": "a0110->a0112",
+      "from_location_ref": "dk-start-037",
+      "from_visit_id": "a0110",
+      "from_zone_id": 4298,
+      "legacy_transport": null,
+      "movement_mode": "ride",
+      "movement_mode_source": "default_ground_mount",
+      "operation_kind": "self_move",
+      "source": "canonical_profile",
+      "to_location_ref": "dk-start-038",
+      "to_visit_id": "a0112",
+      "to_zone_id": 4298
+    },
+    {
+      "cross_zone": false,
+      "edge_id": "a0112->a0114",
+      "from_location_ref": "dk-start-038",
+      "from_visit_id": "a0112",
+      "from_zone_id": 4298,
+      "legacy_transport": null,
+      "movement_mode": "ride",
+      "movement_mode_source": "default_ground_mount",
+      "operation_kind": "self_move",
+      "source": "canonical_profile",
+      "to_location_ref": "dk-start-039",
+      "to_visit_id": "a0114",
+      "to_zone_id": 4298
+    },
+    {
+      "cross_zone": false,
+      "edge_id": "a0114->a0118",
+      "from_location_ref": "dk-start-039",
+      "from_visit_id": "a0114",
+      "from_zone_id": 4298,
+      "legacy_transport": null,
+      "movement_mode": "ride",
+      "movement_mode_source": "default_ground_mount",
+      "operation_kind": "self_move",
+      "source": "canonical_profile",
+      "to_location_ref": "dk-start-040",
+      "to_visit_id": "a0118",
+      "to_zone_id": 4298
+    },
+    {
+      "cross_zone": false,
+      "edge_id": "a0118->a0121",
+      "from_location_ref": "dk-start-040",
+      "from_visit_id": "a0118",
+      "from_zone_id": 4298,
+      "legacy_transport": null,
+      "movement_mode": "ride",
+      "movement_mode_source": "default_ground_mount",
+      "operation_kind": "self_move",
+      "source": "canonical_profile",
+      "to_location_ref": "dk-start-041",
+      "to_visit_id": "a0121",
+      "to_zone_id": 4298
+    },
+    {
+      "cross_zone": false,
+      "edge_id": "a0121->a0123",
+      "from_location_ref": "dk-start-041",
+      "from_visit_id": "a0121",
+      "from_zone_id": 4298,
+      "legacy_transport": null,
+      "movement_mode": "ride",
+      "movement_mode_source": "default_ground_mount",
+      "operation_kind": "self_move",
+      "source": "canonical_profile",
+      "to_location_ref": "dk-start-042",
+      "to_visit_id": "a0123",
+      "to_zone_id": 4298
+    },
+    {
+      "cross_zone": false,
+      "edge_id": "a0123->a0125",
+      "from_location_ref": "dk-start-042",
+      "from_visit_id": "a0123",
+      "from_zone_id": 4298,
+      "legacy_transport": null,
+      "movement_mode": "ride",
+      "movement_mode_source": "default_ground_mount",
+      "operation_kind": "self_move",
+      "source": "canonical_profile",
+      "to_location_ref": "dk-start-043",
+      "to_visit_id": "a0125",
+      "to_zone_id": 4298
+    },
+    {
+      "cross_zone": false,
+      "edge_id": "a0125->a0128",
+      "from_location_ref": "dk-start-043",
+      "from_visit_id": "a0125",
+      "from_zone_id": 4298,
+      "legacy_transport": null,
+      "movement_mode": "ride",
+      "movement_mode_source": "default_ground_mount",
+      "operation_kind": "self_move",
+      "source": "canonical_profile",
+      "to_location_ref": "dk-start-044",
+      "to_visit_id": "a0128",
+      "to_zone_id": 4298
+    },
+    {
+      "cross_zone": false,
+      "edge_id": "a0128->a0132",
+      "from_location_ref": "dk-start-044",
+      "from_visit_id": "a0128",
+      "from_zone_id": 4298,
+      "legacy_transport": null,
+      "movement_mode": "ride",
+      "movement_mode_source": "default_ground_mount",
+      "operation_kind": "self_move",
+      "source": "canonical_profile",
+      "to_location_ref": "dk-start-045",
+      "to_visit_id": "a0132",
+      "to_zone_id": 4298
+    },
+    {
+      "cross_zone": false,
+      "edge_id": "a0132->a0134",
+      "from_location_ref": "dk-start-045",
+      "from_visit_id": "a0132",
+      "from_zone_id": 4298,
+      "legacy_transport": null,
+      "movement_mode": "ride",
+      "movement_mode_source": "default_ground_mount",
+      "operation_kind": "self_move",
+      "source": "canonical_profile",
+      "to_location_ref": "dk-start-046",
+      "to_visit_id": "a0134",
+      "to_zone_id": 4298
+    },
+    {
+      "cross_zone": false,
+      "edge_id": "a0134->a0138",
+      "from_location_ref": "dk-start-046",
+      "from_visit_id": "a0134",
+      "from_zone_id": 4298,
+      "legacy_transport": null,
+      "movement_mode": "ride",
+      "movement_mode_source": "default_ground_mount",
+      "operation_kind": "self_move",
+      "source": "canonical_profile",
+      "to_location_ref": "dk-start-047",
+      "to_visit_id": "a0138",
+      "to_zone_id": 4298
+    },
+    {
+      "cross_zone": false,
+      "edge_id": "a0138->a0142",
+      "from_location_ref": "dk-start-047",
+      "from_visit_id": "a0138",
+      "from_zone_id": 4298,
+      "legacy_transport": null,
+      "movement_mode": "ride",
+      "movement_mode_source": "default_ground_mount",
+      "operation_kind": "self_move",
+      "source": "canonical_profile",
+      "to_location_ref": "dk-start-048",
+      "to_visit_id": "a0142",
+      "to_zone_id": 4298
+    },
+    {
+      "cross_zone": false,
+      "edge_id": "a0142->a0145",
+      "from_location_ref": "dk-start-048",
+      "from_visit_id": "a0142",
+      "from_zone_id": 4298,
+      "legacy_transport": null,
+      "movement_mode": "ride",
+      "movement_mode_source": "default_ground_mount",
+      "operation_kind": "self_move",
+      "source": "canonical_profile",
+      "to_location_ref": "dk-start-049",
+      "to_visit_id": "a0145",
+      "to_zone_id": 4298
+    },
+    {
+      "cross_zone": false,
+      "edge_id": "a0145->a0147",
+      "from_location_ref": "dk-start-049",
+      "from_visit_id": "a0145",
+      "from_zone_id": 4298,
+      "legacy_transport": null,
+      "movement_mode": "ride",
+      "movement_mode_source": "default_ground_mount",
+      "operation_kind": "self_move",
+      "source": "canonical_profile",
+      "to_location_ref": "dk-start-050",
+      "to_visit_id": "a0147",
+      "to_zone_id": 4298
+    },
+    {
+      "cross_zone": false,
+      "edge_id": "a0147->a0150",
+      "from_location_ref": "dk-start-050",
+      "from_visit_id": "a0147",
+      "from_zone_id": 4298,
+      "legacy_transport": null,
+      "movement_mode": "ride",
+      "movement_mode_source": "default_ground_mount",
+      "operation_kind": "self_move",
+      "source": "canonical_profile",
+      "to_location_ref": "dk-start-051",
+      "to_visit_id": "a0150",
+      "to_zone_id": 4298
+    },
+    {
+      "cross_zone": false,
+      "edge_id": "a0150->a0153",
+      "from_location_ref": "dk-start-051",
+      "from_visit_id": "a0150",
+      "from_zone_id": 4298,
+      "legacy_transport": null,
+      "movement_mode": "ride",
+      "movement_mode_source": "default_ground_mount",
+      "operation_kind": "self_move",
+      "source": "canonical_profile",
+      "to_location_ref": "dk-start-052",
+      "to_visit_id": "a0153",
+      "to_zone_id": 4298
+    },
+    {
+      "cross_zone": false,
+      "edge_id": "a0153->a0155",
+      "from_location_ref": "dk-start-052",
+      "from_visit_id": "a0153",
+      "from_zone_id": 4298,
+      "legacy_transport": null,
+      "movement_mode": "ride",
+      "movement_mode_source": "default_ground_mount",
+      "operation_kind": "self_move",
+      "source": "canonical_profile",
+      "to_location_ref": "dk-start-053",
+      "to_visit_id": "a0155",
+      "to_zone_id": 4298
+    },
+    {
+      "cross_zone": false,
+      "edge_id": "a0155->a0159",
+      "from_location_ref": "dk-start-053",
+      "from_visit_id": "a0155",
+      "from_zone_id": 4298,
+      "legacy_transport": null,
+      "movement_mode": "ride",
+      "movement_mode_source": "default_ground_mount",
+      "operation_kind": "self_move",
+      "source": "canonical_profile",
+      "to_location_ref": "dk-start-054",
+      "to_visit_id": "a0159",
+      "to_zone_id": 4298
+    },
+    {
+      "cross_zone": false,
+      "edge_id": "a0159->a0162",
+      "from_location_ref": "dk-start-054",
+      "from_visit_id": "a0159",
+      "from_zone_id": 4298,
+      "legacy_transport": null,
+      "movement_mode": "ride",
+      "movement_mode_source": "default_ground_mount",
+      "operation_kind": "self_move",
+      "source": "canonical_profile",
+      "to_location_ref": "dk-start-055",
+      "to_visit_id": "a0162",
+      "to_zone_id": 4298
+    },
+    {
+      "cross_zone": false,
+      "edge_id": "a0162->a0166",
+      "from_location_ref": "dk-start-055",
+      "from_visit_id": "a0162",
+      "from_zone_id": 4298,
+      "legacy_transport": null,
+      "movement_action": {
+        "action_id": "a0165",
+        "action_kind": "fixed_transport",
+        "from_name": "血色旅店传送门",
+        "operation_kind": "fixed_transport",
+        "to_name": "阿彻鲁斯"
+      },
+      "movement_action_id": "a0165",
+      "operation_kind": "fixed_transport",
+      "source": "canonical_profile",
+      "to_location_ref": "dk-start-056",
+      "to_visit_id": "a0166",
+      "to_zone_id": 4298
+    },
+    {
+      "cross_zone": false,
+      "edge_id": "a0166->a0170",
+      "from_location_ref": "dk-start-056",
+      "from_visit_id": "a0166",
+      "from_zone_id": 4298,
+      "legacy_transport": null,
+      "movement_action": {
+        "action_id": "a0169",
+        "action_kind": "quest_transport",
+        "from_name": "阿彻鲁斯的狮鹫",
+        "operation_kind": "quest_transport",
+        "to_name": "死亡裂口"
+      },
+      "movement_action_id": "a0169",
+      "operation_kind": "quest_transport",
+      "source": "canonical_profile",
+      "to_location_ref": "dk-start-057",
+      "to_visit_id": "a0170",
+      "to_zone_id": 4298
+    },
+    {
+      "cross_zone": false,
+      "edge_id": "a0170->a0174",
+      "from_location_ref": "dk-start-057",
+      "from_visit_id": "a0170",
+      "from_zone_id": 4298,
+      "legacy_transport": null,
+      "movement_mode": "fly",
+      "movement_mode_source": "explicit",
+      "operation_kind": "self_move",
+      "source": "canonical_profile",
+      "to_location_ref": "dk-start-058",
+      "to_visit_id": "a0174",
+      "to_zone_id": 4298
+    },
+    {
+      "cross_zone": false,
+      "edge_id": "a0174->a0175",
+      "from_location_ref": "dk-start-058",
+      "from_visit_id": "a0174",
+      "from_zone_id": 4298,
+      "legacy_transport": null,
+      "movement_mode": "fly",
+      "movement_mode_source": "explicit",
+      "operation_kind": "self_move",
+      "source": "canonical_profile",
+      "to_location_ref": "dk-start-059",
+      "to_visit_id": "a0175",
+      "to_zone_id": 4298
+    },
+    {
+      "cross_zone": false,
+      "edge_id": "a0175->a0179",
+      "from_location_ref": "dk-start-059",
+      "from_visit_id": "a0175",
+      "from_zone_id": 4298,
+      "legacy_transport": null,
+      "movement_mode": "ride",
+      "movement_mode_source": "default_ground_mount",
+      "operation_kind": "self_move",
+      "source": "canonical_profile",
+      "to_location_ref": "dk-start-060",
+      "to_visit_id": "a0179",
+      "to_zone_id": 4298
+    },
+    {
+      "cross_zone": false,
+      "edge_id": "a0179->a0183",
+      "from_location_ref": "dk-start-060",
+      "from_visit_id": "a0179",
+      "from_zone_id": 4298,
+      "legacy_transport": null,
+      "movement_mode": "ride",
+      "movement_mode_source": "default_ground_mount",
+      "operation_kind": "self_move",
+      "source": "canonical_profile",
+      "to_location_ref": "dk-start-061",
+      "to_visit_id": "a0183",
+      "to_zone_id": 4298
+    },
+    {
+      "cross_zone": true,
+      "edge_id": "a0183->a0187",
+      "from_location_ref": "dk-start-061",
+      "from_visit_id": "a0183",
+      "from_zone_id": 4298,
+      "legacy_transport": null,
+      "movement_action": {
+        "action_id": "a0186",
+        "action_kind": "fixed_transport",
+        "from_name": "圣光之愿礼拜堂的黑锋之门",
+        "operation_kind": "fixed_transport",
+        "to_name": "黑锋要塞"
+      },
+      "movement_action_id": "a0186",
+      "operation_kind": "fixed_transport",
+      "source": "canonical_profile",
+      "to_location_ref": "dk-start-062",
+      "to_visit_id": "a0187",
+      "to_zone_id": 139
+    },
+    {
+      "cross_zone": false,
+      "edge_id": "a0187->a0190",
+      "from_location_ref": "dk-start-062",
+      "from_visit_id": "a0187",
+      "from_zone_id": 139,
+      "legacy_transport": null,
+      "movement_mode": "ride",
+      "movement_mode_source": "default_ground_mount",
+      "operation_kind": "self_move",
+      "source": "canonical_profile",
+      "to_location_ref": "dk-start-063",
+      "to_visit_id": "a0190",
+      "to_zone_id": 139
+    },
+    {
+      "cross_zone": false,
+      "edge_id": "a0190->a0192",
+      "from_location_ref": "dk-start-063",
+      "from_visit_id": "a0190",
+      "from_zone_id": 139,
+      "legacy_transport": null,
+      "movement_mode": "ride",
+      "movement_mode_source": "default_ground_mount",
+      "operation_kind": "self_move",
+      "source": "canonical_profile",
+      "to_location_ref": "dk-start-064",
+      "to_visit_id": "a0192",
+      "to_zone_id": 139
+    },
+    {
+      "cross_zone": false,
+      "edge_id": "a0192->a0195",
+      "from_location_ref": "dk-start-064",
+      "from_visit_id": "a0192",
+      "from_zone_id": 139,
+      "legacy_transport": null,
+      "movement_mode": "ride",
+      "movement_mode_source": "default_ground_mount",
+      "operation_kind": "self_move",
+      "source": "canonical_profile",
+      "to_location_ref": "dk-start-065",
+      "to_visit_id": "a0195",
+      "to_zone_id": 139
+    },
+    {
+      "cross_zone": true,
+      "edge_id": "a0195->a0197",
+      "from_location_ref": "dk-start-065",
+      "from_visit_id": "a0195",
+      "from_zone_id": 139,
+      "legacy_transport": null,
+      "movement_action": {
+        "action_id": "a0196",
+        "action_kind": "fixed_transport",
+        "from_name": "黑锋要塞传送门",
+        "operation_kind": "fixed_transport",
+        "to_name": "奥格瑞玛"
+      },
+      "movement_action_id": "a0196",
+      "operation_kind": "fixed_transport",
+      "source": "canonical_profile",
+      "to_location_ref": "dk-start-066",
+      "to_visit_id": "a0197",
+      "to_zone_id": 1637
+    }
+  ],
+  "exit_movement_actions": [],
+  "input_fingerprint": "156b809334271658b95208015427222bd81e92d9ff042638980ae79fd7491f93",
+  "issues": [],
+  "migration_candidate_count": 0,
+  "primary_zone_id": 4298,
+  "profile_id": "dk-starting-zone",
+  "status": "pass",
+  "unresolved_edge_count": 0,
+  "visits": [
+    {
+      "display_name": "黑锋要塞·巫妖王平台",
+      "handoff_ref": null,
+      "incoming_movement": null,
+      "legacy_transport": null,
+      "location_ref": "dk-start-001",
+      "location_role": "map_anchor",
+      "ordinal": 1,
+      "visit_id": "a0001",
+      "x": 51.34,
+      "y": 35.2,
+      "zone_id": 4298
+    },
+    {
+      "display_name": "黑锋要塞·训练区",
+      "handoff_ref": null,
+      "incoming_movement": {
+        "kind": "self_move"
+      },
+      "legacy_transport": null,
+      "location_ref": "dk-start-002",
+      "location_role": "map_anchor",
+      "ordinal": 2,
+      "visit_id": "a0005",
+      "x": 47.75,
+      "y": 29.16,
+      "zone_id": 4298
+    },
+    {
+      "display_name": "符文熔炉",
+      "handoff_ref": null,
+      "incoming_movement": {
+        "kind": "self_move"
+      },
+      "legacy_transport": null,
+      "location_ref": "dk-start-003",
+      "location_role": "map_anchor",
+      "ordinal": 3,
+      "visit_id": "a0008",
+      "x": 47.83,
+      "y": 27.42,
+      "zone_id": 4298
+    },
+    {
+      "display_name": "训练区·教官拉苏维奥斯",
+      "handoff_ref": null,
+      "incoming_movement": {
+        "kind": "self_move"
+      },
+      "legacy_transport": null,
+      "location_ref": "dk-start-004",
+      "location_role": "map_anchor",
+      "ordinal": 4,
+      "visit_id": "a0010",
+      "x": 47.75,
+      "y": 29.16,
+      "zone_id": 4298
+    },
+    {
+      "display_name": "符文熔炉",
+      "handoff_ref": null,
+      "incoming_movement": {
+        "kind": "self_move"
+      },
+      "legacy_transport": null,
+      "location_ref": "dk-start-005",
+      "location_role": "map_anchor",
+      "ordinal": 5,
+      "visit_id": "a0013",
+      "x": 47.83,
+      "y": 27.42,
+      "zone_id": 4298
+    },
+    {
+      "display_name": "训练区·教官拉苏维奥斯",
+      "handoff_ref": null,
+      "incoming_movement": {
+        "kind": "self_move"
+      },
+      "legacy_transport": null,
+      "location_ref": "dk-start-006",
+      "location_role": "map_anchor",
+      "ordinal": 6,
+      "visit_id": "a0015",
+      "x": 47.75,
+      "y": 29.16,
+      "zone_id": 4298
+    },
+    {
+      "display_name": "训练区·锁链机关",
+      "handoff_ref": null,
+      "incoming_movement": {
+        "kind": "self_move"
+      },
+      "legacy_transport": null,
+      "location_ref": "dk-start-007",
+      "location_role": "map_anchor",
+      "ordinal": 7,
+      "visit_id": "a0018",
+      "x": 48.3,
+      "y": 29.38,
+      "zone_id": 4298
+    },
+    {
+      "display_name": "训练区·教官拉苏维奥斯",
+      "handoff_ref": null,
+      "incoming_movement": {
+        "kind": "self_move"
+      },
+      "legacy_transport": null,
+      "location_ref": "dk-start-008",
+      "location_role": "map_anchor",
+      "ordinal": 8,
+      "visit_id": "a0020",
+      "x": 47.75,
+      "y": 29.16,
+      "zone_id": 4298
+    },
+    {
+      "display_name": "黑锋要塞·巫妖王平台",
+      "handoff_ref": null,
+      "incoming_movement": {
+        "kind": "self_move"
+      },
+      "legacy_transport": null,
+      "location_ref": "dk-start-009",
+      "location_role": "map_anchor",
+      "ordinal": 9,
+      "visit_id": "a0023",
+      "x": 51.34,
+      "y": 35.2,
+      "zone_id": 4298
+    },
+    {
+      "display_name": "阿彻鲁斯之眼控制台",
+      "handoff_ref": null,
+      "incoming_movement": {
+        "kind": "self_move"
+      },
+      "legacy_transport": null,
+      "location_ref": "dk-start-010",
+      "location_role": "map_anchor",
+      "ordinal": 10,
+      "visit_id": "a0026",
+      "x": 52.18,
+      "y": 35.24,
+      "zone_id": 4298
+    },
+    {
+      "display_name": "黑锋要塞·巫妖王平台",
+      "handoff_ref": null,
+      "incoming_movement": {
+        "kind": "self_move"
+      },
+      "legacy_transport": null,
+      "location_ref": "dk-start-011",
+      "location_role": "map_anchor",
+      "ordinal": 11,
+      "visit_id": "a0028",
+      "x": 51.34,
+      "y": 35.2,
+      "zone_id": 4298
+    },
+    {
+      "display_name": "命令大厅",
+      "handoff_ref": null,
+      "incoming_movement": {
+        "action_id": "a0032",
+        "kind": "action"
+      },
+      "legacy_transport": null,
+      "location_ref": "dk-start-012",
+      "location_role": "map_anchor",
+      "ordinal": 12,
+      "visit_id": "a0033",
+      "x": 48.87,
+      "y": 29.74,
+      "zone_id": 4298
+    },
+    {
+      "display_name": "命令大厅·索瓦尔勋爵",
+      "handoff_ref": null,
+      "incoming_movement": {
+        "kind": "self_move"
+      },
+      "legacy_transport": null,
+      "location_ref": "dk-start-013",
+      "location_role": "map_anchor",
+      "ordinal": 13,
+      "visit_id": "a0036",
+      "x": 47.47,
+      "y": 26.55,
+      "zone_id": 4298
+    },
+    {
+      "display_name": "一层展望台",
+      "handoff_ref": null,
+      "incoming_movement": {
+        "kind": "self_move"
+      },
+      "legacy_transport": null,
+      "location_ref": "dk-start-014",
+      "location_role": "map_anchor",
+      "ordinal": 14,
+      "visit_id": "a0039",
+      "x": 50.71,
+      "y": 35.29,
+      "zone_id": 4298
+    },
+    {
+      "display_name": "死亡裂口",
+      "handoff_ref": null,
+      "incoming_movement": {
+        "action_id": "a0042",
+        "kind": "action"
+      },
+      "legacy_transport": null,
+      "location_ref": "dk-start-015",
+      "location_role": "map_anchor",
+      "ordinal": 15,
+      "visit_id": "a0043",
+      "x": 52.27,
+      "y": 33.97,
+      "zone_id": 4298
+    },
+    {
+      "display_name": "死亡裂口·决斗场",
+      "handoff_ref": null,
+      "incoming_movement": {
+        "kind": "self_move"
+      },
+      "legacy_transport": null,
+      "location_ref": "dk-start-016",
+      "location_role": "map_anchor",
+      "ordinal": 16,
+      "visit_id": "a0049",
+      "x": 53.31,
+      "y": 31.96,
+      "zone_id": 4298
+    },
+    {
+      "display_name": "死亡裂口·战斗召唤者奥尔伦",
+      "handoff_ref": null,
+      "incoming_movement": {
+        "kind": "self_move"
+      },
+      "legacy_transport": null,
+      "location_ref": "dk-start-017",
+      "location_role": "map_anchor",
+      "ordinal": 17,
+      "visit_id": "a0051",
+      "x": 55.04,
+      "y": 33.95,
+      "zone_id": 4298
+    },
+    {
+      "display_name": "海文郡马厩",
+      "handoff_ref": null,
+      "incoming_movement": {
+        "kind": "self_move"
+      },
+      "legacy_transport": null,
+      "location_ref": "dk-start-018",
+      "location_role": "map_anchor",
+      "ordinal": 18,
+      "visit_id": "a0053",
+      "x": 57.74,
+      "y": 41.27,
+      "zone_id": 4298
+    },
+    {
+      "display_name": "死亡裂口·骑手萨拉纳尔",
+      "handoff_ref": null,
+      "incoming_movement": {
+        "kind": "self_move"
+      },
+      "legacy_transport": null,
+      "location_ref": "dk-start-019",
+      "location_role": "map_anchor",
+      "ordinal": 19,
+      "visit_id": "a0055",
+      "x": 52.28,
+      "y": 34.89,
+      "zone_id": 4298
+    },
+    {
+      "display_name": "暗影界·海文郡马厩",
+      "handoff_ref": null,
+      "incoming_movement": {
+        "kind": "self_move"
+      },
+      "legacy_transport": null,
+      "location_ref": "dk-start-020",
+      "location_role": "map_anchor",
+      "ordinal": 20,
+      "visit_id": "a0058",
+      "x": 56.71,
+      "y": 41.75,
+      "zone_id": 4298
+    },
+    {
+      "display_name": "死亡裂口·骑手萨拉纳尔",
+      "handoff_ref": null,
+      "incoming_movement": {
+        "kind": "self_move"
+      },
+      "legacy_transport": null,
+      "location_ref": "dk-start-021",
+      "location_role": "map_anchor",
+      "ordinal": 21,
+      "visit_id": "a0060",
+      "x": 52.28,
+      "y": 34.89,
+      "zone_id": 4298
+    },
+    {
+      "display_name": "海文郡农场",
+      "handoff_ref": null,
+      "incoming_movement": {
+        "kind": "self_move"
+      },
+      "legacy_transport": null,
+      "location_ref": "dk-start-022",
+      "location_role": "map_anchor",
+      "ordinal": 22,
+      "visit_id": "a0062",
+      "x": 54.77,
+      "y": 44.08,
+      "zone_id": 4298
+    },
+    {
+      "display_name": "海文郡邮箱",
+      "handoff_ref": null,
+      "incoming_movement": {
+        "kind": "self_move"
+      },
+      "legacy_transport": null,
+      "location_ref": "dk-start-023",
+      "location_role": "map_anchor",
+      "ordinal": 23,
+      "visit_id": "a0065",
+      "x": 55.26,
+      "y": 46.18,
+      "zone_id": 4298
+    },
+    {
+      "display_name": "死亡裂口",
+      "handoff_ref": null,
+      "incoming_movement": {
+        "kind": "self_move"
+      },
+      "legacy_transport": null,
+      "location_ref": "dk-start-024",
+      "location_role": "map_anchor",
+      "ordinal": 24,
+      "visit_id": "a0069",
+      "x": 52.27,
+      "y": 33.97,
+      "zone_id": 4298
+    },
+    {
+      "display_name": "海文郡矿场",
+      "handoff_ref": null,
+      "incoming_movement": {
+        "kind": "self_move"
+      },
+      "legacy_transport": null,
+      "location_ref": "dk-start-025",
+      "location_role": "map_anchor",
+      "ordinal": 25,
+      "visit_id": "a0075",
+      "x": 58.95,
+      "y": 30.89,
+      "zone_id": 4298
+    },
+    {
+      "display_name": "死亡裂口·收割者戈提克",
+      "handoff_ref": null,
+      "incoming_movement": {
+        "kind": "self_move"
+      },
+      "legacy_transport": null,
+      "location_ref": "dk-start-026",
+      "location_role": "map_anchor",
+      "ordinal": 26,
+      "visit_id": "a0077",
+      "x": 54.08,
+      "y": 35.04,
+      "zone_id": 4298
+    },
+    {
+      "display_name": "死亡裂口·瓦拉纳王子",
+      "handoff_ref": null,
+      "incoming_movement": {
+        "kind": "self_move"
+      },
+      "legacy_transport": null,
+      "location_ref": "dk-start-027",
+      "location_role": "map_anchor",
+      "ordinal": 27,
+      "visit_id": "a0080",
+      "x": 52.27,
+      "y": 33.97,
+      "zone_id": 4298
+    },
+    {
+      "display_name": "海文郡矿洞入口·矿车",
+      "handoff_ref": null,
+      "incoming_movement": {
+        "kind": "self_move"
+      },
+      "legacy_transport": null,
+      "location_ref": "dk-start-028",
+      "location_role": "map_anchor",
+      "ordinal": 28,
+      "visit_id": "a0083",
+      "x": 58.53,
+      "y": 33.0,
+      "zone_id": 4298
+    },
+    {
+      "display_name": "血色战船·火炮",
+      "handoff_ref": null,
+      "incoming_movement": {
+        "action_id": "a0084",
+        "kind": "action"
+      },
+      "legacy_transport": null,
+      "location_ref": "dk-start-029",
+      "location_role": "map_anchor",
+      "ordinal": 29,
+      "visit_id": "a0085",
+      "x": 67.77,
+      "y": 39.29,
+      "zone_id": 4298
+    },
+    {
+      "display_name": "死亡裂口·瓦拉纳王子",
+      "handoff_ref": null,
+      "incoming_movement": {
+        "action_id": "a0087",
+        "kind": "action"
+      },
+      "legacy_transport": null,
+      "location_ref": "dk-start-030",
+      "location_role": "map_anchor",
+      "ordinal": 30,
+      "visit_id": "a0088",
+      "x": 52.27,
+      "y": 33.97,
+      "zone_id": 4298
+    },
+    {
+      "display_name": "阿彻鲁斯·命令大厅",
+      "handoff_ref": null,
+      "incoming_movement": {
+        "action_id": "a0092",
+        "kind": "action"
+      },
+      "legacy_transport": null,
+      "location_ref": "dk-start-031",
+      "location_role": "map_anchor",
+      "ordinal": 31,
+      "visit_id": "a0093",
+      "x": 48.87,
+      "y": 29.74,
+      "zone_id": 4298
+    },
+    {
+      "display_name": "死亡裂口",
+      "handoff_ref": null,
+      "incoming_movement": {
+        "action_id": "a0097",
+        "kind": "action"
+      },
+      "legacy_transport": null,
+      "location_ref": "dk-start-032",
+      "location_role": "map_anchor",
+      "ordinal": 32,
+      "visit_id": "a0098",
+      "x": 53.46,
+      "y": 36.56,
+      "zone_id": 4298
+    },
+    {
+      "display_name": "追忆墓穴外·药剂师诺斯",
+      "handoff_ref": null,
+      "incoming_movement": {
+        "kind": "self_move"
+      },
+      "legacy_transport": null,
+      "location_ref": "dk-start-033",
+      "location_role": "map_anchor",
+      "ordinal": 33,
+      "visit_id": "a0101",
+      "x": 55.89,
+      "y": 52.4,
+      "zone_id": 4298
+    },
+    {
+      "display_name": "追忆墓穴",
+      "handoff_ref": null,
+      "incoming_movement": {
+        "kind": "self_move"
+      },
+      "legacy_transport": null,
+      "location_ref": "dk-start-034",
+      "location_role": "map_anchor",
+      "ordinal": 34,
+      "visit_id": "a0103",
+      "x": 54.3,
+      "y": 57.3,
+      "zone_id": 4298
+    },
+    {
+      "display_name": "新阿瓦隆·空锅",
+      "handoff_ref": null,
+      "incoming_movement": {
+        "kind": "self_move"
+      },
+      "legacy_transport": null,
+      "location_ref": "dk-start-035",
+      "location_role": "map_anchor",
+      "ordinal": 35,
+      "visit_id": "a0107",
+      "x": 57.86,
+      "y": 61.83,
+      "zone_id": 4298
+    },
+    {
+      "display_name": "新阿瓦隆熔炉·铁链",
+      "handoff_ref": null,
+      "incoming_movement": {
+        "kind": "self_move"
+      },
+      "legacy_transport": null,
+      "location_ref": "dk-start-036",
+      "location_role": "map_anchor",
+      "ordinal": 36,
+      "visit_id": "a0109",
+      "x": 62.05,
+      "y": 60.23,
+      "zone_id": 4298
+    },
+    {
+      "display_name": "新阿瓦隆街区",
+      "handoff_ref": null,
+      "incoming_movement": {
+        "kind": "self_move"
+      },
+      "legacy_transport": null,
+      "location_ref": "dk-start-037",
+      "location_role": "map_anchor",
+      "ordinal": 37,
+      "visit_id": "a0110",
+      "x": 56.81,
+      "y": 68.58,
+      "zone_id": 4298
+    },
+    {
+      "display_name": "新阿瓦隆市政厅",
+      "handoff_ref": null,
+      "incoming_movement": {
+        "kind": "self_move"
+      },
+      "legacy_transport": null,
+      "location_ref": "dk-start-038",
+      "location_role": "map_anchor",
+      "ordinal": 38,
+      "visit_id": "a0112",
+      "x": 52.46,
+      "y": 71.0,
+      "zone_id": 4298
+    },
+    {
+      "display_name": "追忆墓穴",
+      "handoff_ref": null,
+      "incoming_movement": {
+        "kind": "self_move"
+      },
+      "legacy_transport": null,
+      "location_ref": "dk-start-039",
+      "location_role": "map_anchor",
+      "ordinal": 39,
+      "visit_id": "a0114",
+      "x": 54.3,
+      "y": 57.3,
+      "zone_id": 4298
+    },
+    {
+      "display_name": "追忆墓穴外·药剂师诺斯",
+      "handoff_ref": null,
+      "incoming_movement": {
+        "kind": "self_move"
+      },
+      "legacy_transport": null,
+      "location_ref": "dk-start-040",
+      "location_role": "map_anchor",
+      "ordinal": 40,
+      "visit_id": "a0118",
+      "x": 55.89,
+      "y": 52.4,
+      "zone_id": 4298
+    },
+    {
+      "display_name": "天灾之锅",
+      "handoff_ref": null,
+      "incoming_movement": {
+        "kind": "self_move"
+      },
+      "legacy_transport": null,
+      "location_ref": "dk-start-041",
+      "location_role": "map_anchor",
+      "ordinal": 41,
+      "visit_id": "a0121",
+      "x": 56.23,
+      "y": 51.91,
+      "zone_id": 4298
+    },
+    {
+      "display_name": "新阿瓦隆·血色十字军",
+      "handoff_ref": null,
+      "incoming_movement": {
+        "kind": "self_move"
+      },
+      "legacy_transport": null,
+      "location_ref": "dk-start-042",
+      "location_role": "map_anchor",
+      "ordinal": 42,
+      "visit_id": "a0123",
+      "x": 55.49,
+      "y": 64.63,
+      "zone_id": 4298
+    },
+    {
+      "display_name": "追忆墓穴·凯雷塞斯王子",
+      "handoff_ref": null,
+      "incoming_movement": {
+        "kind": "self_move"
+      },
+      "legacy_transport": null,
+      "location_ref": "dk-start-043",
+      "location_role": "map_anchor",
+      "ordinal": 43,
+      "visit_id": "a0125",
+      "x": 54.3,
+      "y": 57.3,
+      "zone_id": 4298
+    },
+    {
+      "display_name": "血色旅店",
+      "handoff_ref": null,
+      "incoming_movement": {
+        "kind": "self_move"
+      },
+      "legacy_transport": null,
+      "location_ref": "dk-start-044",
+      "location_role": "map_anchor",
+      "ordinal": 44,
+      "visit_id": "a0128",
+      "x": 56.24,
+      "y": 79.85,
+      "zone_id": 4298
+    },
+    {
+      "display_name": "血色城堡二楼·大房间",
+      "handoff_ref": null,
+      "incoming_movement": {
+        "kind": "self_move"
+      },
+      "legacy_transport": null,
+      "location_ref": "dk-start-045",
+      "location_role": "map_anchor",
+      "ordinal": 45,
+      "visit_id": "a0132",
+      "x": 62.99,
+      "y": 68.31,
+      "zone_id": 4298
+    },
+    {
+      "display_name": "血色城堡地下室",
+      "handoff_ref": null,
+      "incoming_movement": {
+        "kind": "self_move"
+      },
+      "legacy_transport": null,
+      "location_ref": "dk-start-046",
+      "location_role": "map_anchor",
+      "ordinal": 46,
+      "visit_id": "a0134",
+      "x": 62.95,
+      "y": 67.9,
+      "zone_id": 4298
+    },
+    {
+      "display_name": "血色旅店",
+      "handoff_ref": null,
+      "incoming_movement": {
+        "kind": "self_move"
+      },
+      "legacy_transport": null,
+      "location_ref": "dk-start-047",
+      "location_role": "map_anchor",
+      "ordinal": 47,
+      "visit_id": "a0138",
+      "x": 56.27,
+      "y": 80.16,
+      "zone_id": 4298
+    },
+    {
+      "display_name": "赤色烈焰礼拜堂",
+      "handoff_ref": null,
+      "incoming_movement": {
+        "kind": "self_move"
+      },
+      "legacy_transport": null,
+      "location_ref": "dk-start-048",
+      "location_role": "map_anchor",
+      "ordinal": 48,
+      "visit_id": "a0142",
+      "x": 52.86,
+      "y": 81.38,
+      "zone_id": 4298
+    },
+    {
+      "display_name": "礼拜堂旁的牢房",
+      "handoff_ref": null,
+      "incoming_movement": {
+        "kind": "self_move"
+      },
+      "legacy_transport": null,
+      "location_ref": "dk-start-049",
+      "location_role": "map_anchor",
+      "ordinal": 49,
+      "visit_id": "a0145",
+      "x": 53.77,
+      "y": 83.27,
+      "zone_id": 4298
+    },
+    {
+      "display_name": "赤色烈焰礼拜堂",
+      "handoff_ref": null,
+      "incoming_movement": {
+        "kind": "self_move"
+      },
+      "legacy_transport": null,
+      "location_ref": "dk-start-050",
+      "location_role": "map_anchor",
+      "ordinal": 50,
+      "visit_id": "a0147",
+      "x": 52.86,
+      "y": 81.38,
+      "zone_id": 4298
+    },
+    {
+      "display_name": "血色旅店",
+      "handoff_ref": null,
+      "incoming_movement": {
+        "kind": "self_move"
+      },
+      "legacy_transport": null,
+      "location_ref": "dk-start-051",
+      "location_role": "map_anchor",
+      "ordinal": 51,
+      "visit_id": "a0150",
+      "x": 56.27,
+      "y": 80.16,
+      "zone_id": 4298
+    },
+    {
+      "display_name": "血色悬崖·伪装点",
+      "handoff_ref": null,
+      "incoming_movement": {
+        "kind": "self_move"
+      },
+      "legacy_transport": null,
+      "location_ref": "dk-start-052",
+      "location_role": "map_anchor",
+      "ordinal": 52,
+      "visit_id": "a0153",
+      "x": 60.9,
+      "y": 75.5,
+      "zone_id": 4298
+    },
+    {
+      "display_name": "血色旅店·奥尔巴兹·血毒",
+      "handoff_ref": null,
+      "incoming_movement": {
+        "kind": "self_move"
+      },
+      "legacy_transport": null,
+      "location_ref": "dk-start-053",
+      "location_role": "map_anchor",
+      "ordinal": 53,
+      "visit_id": "a0155",
+      "x": 56.24,
+      "y": 79.85,
+      "zone_id": 4298
+    },
+    {
+      "display_name": "国王港·阿比迪斯将军",
+      "handoff_ref": null,
+      "incoming_movement": {
+        "kind": "self_move"
+      },
+      "legacy_transport": null,
+      "location_ref": "dk-start-054",
+      "location_role": "map_anchor",
+      "ordinal": 54,
+      "visit_id": "a0159",
+      "x": 65.66,
+      "y": 83.81,
+      "zone_id": 4298
+    },
+    {
+      "display_name": "血色旅店·奥尔巴兹·血毒",
+      "handoff_ref": null,
+      "incoming_movement": {
+        "kind": "self_move"
+      },
+      "legacy_transport": null,
+      "location_ref": "dk-start-055",
+      "location_role": "map_anchor",
+      "ordinal": 55,
+      "visit_id": "a0162",
+      "x": 56.24,
+      "y": 79.85,
+      "zone_id": 4298
+    },
+    {
+      "display_name": "阿彻鲁斯·命令大厅",
+      "handoff_ref": null,
+      "incoming_movement": {
+        "action_id": "a0165",
+        "kind": "action"
+      },
+      "legacy_transport": null,
+      "location_ref": "dk-start-056",
+      "location_role": "map_anchor",
+      "ordinal": 56,
+      "visit_id": "a0166",
+      "x": 48.87,
+      "y": 29.74,
+      "zone_id": 4298
+    },
+    {
+      "display_name": "死亡裂口·巫妖王",
+      "handoff_ref": null,
+      "incoming_movement": {
+        "action_id": "a0169",
+        "kind": "action"
+      },
+      "legacy_transport": null,
+      "location_ref": "dk-start-057",
+      "location_role": "map_anchor",
+      "ordinal": 57,
+      "visit_id": "a0170",
+      "x": 53.57,
+      "y": 36.86,
+      "zone_id": 4298
+    },
+    {
+      "display_name": "新阿瓦隆上空·弩车区",
+      "handoff_ref": null,
+      "incoming_movement": {
+        "kind": "self_move",
+        "mode": "fly"
+      },
+      "legacy_transport": null,
+      "location_ref": "dk-start-058",
+      "location_role": "map_anchor",
+      "ordinal": 58,
+      "visit_id": "a0174",
+      "x": 57.49,
+      "y": 71.83,
+      "zone_id": 4298
+    },
+    {
+      "display_name": "死亡裂口·巫妖王",
+      "handoff_ref": null,
+      "incoming_movement": {
+        "kind": "self_move",
+        "mode": "fly"
+      },
+      "legacy_transport": null,
+      "location_ref": "dk-start-059",
+      "location_role": "map_anchor",
+      "ordinal": 59,
+      "visit_id": "a0175",
+      "x": 53.57,
+      "y": 36.86,
+      "zone_id": 4298
+    },
+    {
+      "display_name": "布劳缪克磨坊",
+      "handoff_ref": null,
+      "incoming_movement": {
+        "kind": "self_move"
+      },
+      "legacy_transport": null,
+      "location_ref": "dk-start-060",
+      "location_role": "map_anchor",
+      "ordinal": 60,
+      "visit_id": "a0179",
+      "x": 34.07,
+      "y": 30.34,
+      "zone_id": 4298
+    },
+    {
+      "display_name": "圣光之愿礼拜堂",
+      "handoff_ref": null,
+      "incoming_movement": {
+        "kind": "self_move"
+      },
+      "legacy_transport": null,
+      "location_ref": "dk-start-061",
+      "location_role": "map_anchor",
+      "ordinal": 61,
+      "visit_id": "a0183",
+      "x": 39.06,
+      "y": 39.16,
+      "zone_id": 4298
+    },
+    {
+      "display_name": "黑锋要塞·命令大厅",
+      "handoff_ref": null,
+      "incoming_movement": {
+        "action_id": "a0186",
+        "kind": "action"
+      },
+      "legacy_transport": null,
+      "location_ref": "dk-start-062",
+      "location_role": "map_anchor",
+      "ordinal": 62,
+      "visit_id": "a0187",
+      "x": 83.43,
+      "y": 49.44,
+      "zone_id": 139
+    },
+    {
+      "display_name": "黑锋要塞·帕奇维克",
+      "handoff_ref": null,
+      "incoming_movement": {
+        "kind": "self_move"
+      },
+      "legacy_transport": null,
+      "location_ref": "dk-start-063",
+      "location_role": "map_anchor",
+      "ordinal": 63,
+      "visit_id": "a0190",
+      "x": 81.97,
+      "y": 46.4,
+      "zone_id": 139
+    },
+    {
+      "display_name": "黑锋要塞·命令大厅",
+      "handoff_ref": null,
+      "incoming_movement": {
+        "kind": "self_move"
+      },
+      "legacy_transport": null,
+      "location_ref": "dk-start-064",
+      "location_role": "map_anchor",
+      "ordinal": 64,
+      "visit_id": "a0192",
+      "x": 83.43,
+      "y": 49.44,
+      "zone_id": 139
+    },
+    {
+      "display_name": "黑锋要塞·奥格瑞玛传送门",
+      "handoff_ref": null,
+      "incoming_movement": {
+        "kind": "self_move"
+      },
+      "legacy_transport": null,
+      "location_ref": "dk-start-065",
+      "location_role": "map_anchor",
+      "ordinal": 65,
+      "visit_id": "a0195",
+      "x": 84.55,
+      "y": 50.45,
+      "zone_id": 139
+    },
+    {
+      "display_name": "奥格瑞玛·格罗玛什堡垒",
+      "handoff_ref": null,
+      "incoming_movement": {
+        "action_id": "a0196",
+        "kind": "action"
+      },
+      "legacy_transport": null,
+      "location_ref": "dk-start-066",
+      "location_role": "map_anchor",
+      "ordinal": 66,
+      "visit_id": "a0197",
+      "x": 31.61,
+      "y": 37.83,
+      "zone_id": 1637
+    }
+  ]
+}

@@ -441,6 +441,10 @@
         "footer": {
           "type": "string"
         },
+        "primary_map_only": {
+          "type": "boolean",
+          "description": "Only project visit coordinates in the primary zone onto this map image."
+        },
         "map_image": {
           "type": "string",
           "minLength": 1

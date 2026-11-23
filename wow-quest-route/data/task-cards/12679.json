@@ -1,0 +1,113 @@
+{
+  "schema_version": 1,
+  "task_id": 12679,
+  "identity": {
+    "name_zhcn": "今夜，我们在海文郡欢宴！",
+    "name_en": "Tonight We Dine In Havenshire",
+    "faction": "both",
+    "repeatability": "once",
+    "game_variant_id": "timewalking-wotlk-cn",
+    "version_scope": "TitanReforged-Wotlk-ChinaRegion / 时光服"
+  },
+  "coverage": {
+    "availability": "verified",
+    "rewards": "verified",
+    "guide": "partial"
+  },
+  "availability": {
+    "quest_level": 55,
+    "min_level": 55,
+    "pre_any": [
+      12670
+    ],
+    "pre_all": [],
+    "parent_active": [],
+    "exclusive_with": [],
+    "required_reputation": null,
+    "required_class": [
+      "death_knight"
+    ],
+    "required_race": [],
+    "hidden_requirements": [],
+    "required_skill": []
+  },
+  "rewards": {
+    "reward_money_copper": 8500,
+    "fixed_items": [],
+    "choice_items_desc_by_sell": [
+      {
+        "item_id": 38664,
+        "quantity": 1,
+        "name_zhcn": "遮天者的邪恶披风",
+        "name_en": "Sky Darkener's Shroud of the Unholy",
+        "sell_price_each_copper": 8,
+        "sell_price_total_copper": 8
+      },
+      {
+        "item_id": 39320,
+        "quantity": 1,
+        "name_zhcn": "遮天者的鲜血披风",
+        "name_en": "Sky Darkener's Shroud of Blood",
+        "sell_price_each_copper": 8,
+        "sell_price_total_copper": 8
+      },
+      {
+        "item_id": 39322,
+        "quantity": 1,
+        "name_zhcn": "北风斗篷",
+        "name_en": "Shroud of the North Wind",
+        "sell_price_each_copper": 8,
+        "sell_price_total_copper": 8
+      }
+    ],
+    "fixed_items_sell_total_copper": 0,
+    "choice_item_max_sell_copper": 8,
+    "gear_sale_max_copper": 8,
+    "reputation_rewards": [],
+    "no_money_from_xp": false,
+    "full_xp": 12250
+  },
+  "guide": [
+    "接取：遮天者奥里索斯。",
+    "死亡裂口的遮天者奥里索斯要你去回收15支萨隆邪铁箭矢。",
+    "交付：遮天者奥里索斯。"
+  ],
+  "fivebox": {
+    "status": "pending"
+  },
+  "timing_rule_ref": null,
+  "evidence": [
+    {
+      "evidence_id": "questie",
+      "source_type": "questie",
+      "source_ref": "data/sources/questie/Questie.zip (sha256 3c31d28a9c18189f3e245cdfb5b806210612e66da91c3661757c363724957861), effective quest 12679, zhCN",
+      "observed_at": null,
+      "version_scope": "Questie WotLK 11.34.0",
+      "confidence": "verified",
+      "supports_fields": [
+        "identity",
+        "availability",
+        "guide"
+      ]
+    },
+    {
+      "evidence_id": "wotlk-rewards",
+      "source_type": "local_db",
+      "source_ref": "AzerothCore quest_template 5dc7e6c92ea6875a5fc68cf5d3e33150e86cda5819a11af0c59217b24c63a37f, item_template bd4859be01946ca1521f7896f558f665e1e1d98890757a3df30e717b62768cc6, task_id=12679; Questie 11.34.0 zhCN/XP/reputation",
+      "observed_at": null,
+      "version_scope": "WotLK 基础奖励",
+      "confidence": "verified",
+      "supports_fields": [
+        "rewards"
+      ]
+    }
+  ],
+  "presentation": {
+    "note_override": {
+      "scope": "all",
+      "text": "",
+      "source_ref": "data/sources/questie/Questie.zip (sha256 3c31d28a9c18189f3e245cdfb5b806210612e66da91c3661757c363724957861), effective quest 12679, zhCN",
+      "reason": "按任务动作和插件指引即可完成。"
+    }
+  }
+}

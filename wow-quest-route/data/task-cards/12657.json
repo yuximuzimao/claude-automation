@@ -1,0 +1,110 @@
+{
+  "schema_version": 1,
+  "task_id": 12657,
+  "identity": {
+    "name_zhcn": "天灾的力量",
+    "name_en": "The Might Of The Scourge",
+    "faction": "both",
+    "repeatability": "once",
+    "game_variant_id": "timewalking-wotlk-cn",
+    "version_scope": "TitanReforged-Wotlk-ChinaRegion / 时光服"
+  },
+  "coverage": {
+    "availability": "verified",
+    "rewards": "verified",
+    "guide": "verified"
+  },
+  "availability": {
+    "quest_level": 55,
+    "min_level": 55,
+    "pre_any": [
+      12641
+    ],
+    "pre_all": [],
+    "parent_active": [],
+    "exclusive_with": [],
+    "required_reputation": null,
+    "required_class": [
+      "death_knight"
+    ],
+    "required_race": [],
+    "hidden_requirements": [],
+    "required_skill": []
+  },
+  "rewards": {
+    "reward_money_copper": 0,
+    "fixed_items": [
+      {
+        "item_id": 38662,
+        "quantity": 1,
+        "name_zhcn": "黑锋项链",
+        "name_en": "Bladed Ebon Amulet",
+        "sell_price_each_copper": 575,
+        "sell_price_total_copper": 575
+      }
+    ],
+    "choice_items_desc_by_sell": [],
+    "fixed_items_sell_total_copper": 575,
+    "choice_item_max_sell_copper": 0,
+    "gear_sale_max_copper": 575,
+    "reputation_rewards": [],
+    "no_money_from_xp": false,
+    "full_xp": 12250
+  },
+  "guide": [
+    "接取：巫妖王。",
+    "巫妖王要你带着他的命令去找黑锋要塞内的大领主达里安·莫格莱尼。",
+    "使用巫妖王身后的传送器，前往大领主达里安·莫格莱尼所在的命令大厅。",
+    "巫妖王身后的传送器通往达里安所在的命令大厅。",
+    "交付：大领主达里安·莫格莱尼。"
+  ],
+  "fivebox": {
+    "status": "not_applicable"
+  },
+  "timing_rule_ref": "zero-independent-service",
+  "evidence": [
+    {
+      "evidence_id": "questie",
+      "source_type": "questie",
+      "source_ref": "data/sources/questie/Questie.zip (sha256 3c31d28a9c18189f3e245cdfb5b806210612e66da91c3661757c363724957861), effective quest 12657, zhCN",
+      "observed_at": null,
+      "version_scope": "Questie WotLK 11.34.0",
+      "confidence": "verified",
+      "supports_fields": [
+        "identity",
+        "availability",
+        "guide"
+      ]
+    },
+    {
+      "evidence_id": "wotlk-rewards",
+      "source_type": "local_db",
+      "source_ref": "AzerothCore quest_template 5dc7e6c92ea6875a5fc68cf5d3e33150e86cda5819a11af0c59217b24c63a37f, item_template bd4859be01946ca1521f7896f558f665e1e1d98890757a3df30e717b62768cc6, task_id=12657; Questie 11.34.0 zhCN/XP/reputation",
+      "observed_at": null,
+      "version_scope": "WotLK 基础奖励",
+      "confidence": "verified",
+      "supports_fields": [
+        "rewards"
+      ]
+    },
+    {
+      "evidence_id": "objective-kind",
+      "source_type": "derived",
+      "source_ref": "docs/rules/execution-and-mechanics.md §4；Questie 12657 任务目标",
+      "observed_at": null,
+      "version_scope": "Questie WotLK 11.34.0",
+      "confidence": "verified",
+      "supports_fields": [
+        "fivebox.status"
+      ]
+    }
+  ],
+  "presentation": {
+    "note_override": {
+      "scope": "all",
+      "text": "巫妖王身后的传送器通往达里安所在的命令大厅。",
+      "source_ref": "data/sources/questie/Questie.zip (sha256 3c31d28a9c18189f3e245cdfb5b806210612e66da91c3661757c363724957861), effective quest 12657, zhCN",
+      "reason": "保留五开执行或任务定位所需的提醒。"
+    }
+  }
+}

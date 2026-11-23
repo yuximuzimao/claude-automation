@@ -13,7 +13,8 @@
 | 飞行点记录 | `verified-routes/FLIGHT-POINTS.md` |
 | 圣骑战斗记录 | `verified-routes/PALADIN-COMBAT-NOTES.md` |
 | DK战斗记录 | `verified-routes/DK-COMBAT-NOTES.md` |
-| DK出生区任务攻略 | `verified-routes/DK-STARTING-ZONE-NOTES.md` |
+| 第二组兽人 DK 出生区（9 月 13～14 日） | [正式 Route Profile](../data/route-profiles/dk-starting-zone.json) · [工作台玩家步骤](../data/routes/player-view/dk_starting_zone.md) |
+| DK 出生区首跑操作笔记（任务卡来源） | `verified-routes/DK-STARTING-ZONE-NOTES.md` |
 | 时光服经验获取异常处理 | `verified-routes/XP-ANOMALY-TROUBLESHOOTING.md` |
 | 当前正式Route Atlas页面 | `../data/routes/route-atlas-workbench.html` |
 
@@ -78,6 +79,7 @@
 - `archive/lib/`
 - `archive/tests/`
 - `archive/tasks/`
+- [兽人 DK 出生区正式路线与步骤合并](archive/neat/2026-11-24-dk-starting-zone.md)
 - 最近阶段归档见 [Leatrix 飞行估时发布](archive/neat/2026-11-24-leatrix-flight-timing-publication.md) 和 [冰冠第二组实跑](archive/neat/2026-11-05-icecrown-shadow-vault-live-run-neat.md)。
 - Route Lifecycle架构迁移历史：`archive/analysis/2026-09-21-route-lifecycle-migration-history.md`
 - Publisher替代期页面/对拍产物：`archive/routes/2026-09-route-lifecycle-publisher-cutover/`

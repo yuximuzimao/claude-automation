@@ -1,0 +1,20 @@
+{
+  "entry_state": null,
+  "exit_state_lower": null,
+  "exit_state_risk_upper": null,
+  "guaranteed_lower_bound": null,
+  "input_fingerprint": "6d4d366fc7d28d2b9913899b107ebbebd6032b8cc83d6af59539bf20a2e08dcb",
+  "issues": [
+    {
+      "kind": "xp_entry_state_required",
+      "profile_id": "dk-starting-zone",
+      "severity": "requirement"
+    }
+  ],
+  "kind": "profile",
+  "level_gates": [],
+  "possible_upper_bound": null,
+  "profile_id": "dk-starting-zone",
+  "status": "requirements",
+  "turnins": []
+}

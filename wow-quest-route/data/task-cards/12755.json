@@ -1,0 +1,111 @@
+{
+  "schema_version": 1,
+  "task_id": 12755,
+  "identity": {
+    "name_zhcn": "命运的交汇点",
+    "name_en": "A Meeting With Fate",
+    "faction": "both",
+    "repeatability": "once",
+    "game_variant_id": "timewalking-wotlk-cn",
+    "version_scope": "TitanReforged-Wotlk-ChinaRegion / 时光服"
+  },
+  "coverage": {
+    "availability": "verified",
+    "rewards": "verified",
+    "guide": "verified"
+  },
+  "availability": {
+    "quest_level": 55,
+    "min_level": 55,
+    "pre_any": [
+      12754
+    ],
+    "pre_all": [],
+    "parent_active": [],
+    "exclusive_with": [],
+    "required_reputation": null,
+    "required_class": [
+      "death_knight"
+    ],
+    "required_race": [],
+    "hidden_requirements": [],
+    "required_skill": []
+  },
+  "rewards": {
+    "reward_money_copper": 0,
+    "fixed_items": [],
+    "choice_items_desc_by_sell": [],
+    "fixed_items_sell_total_copper": 0,
+    "choice_item_max_sell_copper": 0,
+    "gear_sale_max_copper": 0,
+    "reputation_rewards": [],
+    "no_money_from_xp": false,
+    "full_xp": 12250
+  },
+  "guide": [
+    "接取：奥尔巴兹·血毒。",
+    "奥尔巴兹·血毒命令你将血色信使的信件交给国王港的阿比迪斯将军。",
+    "保持血色信使伪装到国王港，把信交给阿比迪斯将军。",
+    "交付：阿比迪斯将军。"
+  ],
+  "fivebox": {
+    "status": "not_applicable"
+  },
+  "timing_rule_ref": "zero-independent-service",
+  "evidence": [
+    {
+      "evidence_id": "questie",
+      "source_type": "questie",
+      "source_ref": "data/sources/questie/Questie.zip (sha256 3c31d28a9c18189f3e245cdfb5b806210612e66da91c3661757c363724957861), effective quest 12755, zhCN",
+      "observed_at": null,
+      "version_scope": "Questie WotLK 11.34.0",
+      "confidence": "verified",
+      "supports_fields": [
+        "identity",
+        "availability",
+        "guide"
+      ]
+    },
+    {
+      "evidence_id": "wotlk-rewards",
+      "source_type": "local_db",
+      "source_ref": "AzerothCore quest_template 5dc7e6c92ea6875a5fc68cf5d3e33150e86cda5819a11af0c59217b24c63a37f, item_template bd4859be01946ca1521f7896f558f665e1e1d98890757a3df30e717b62768cc6, task_id=12755; Questie 11.34.0 zhCN/XP/reputation",
+      "observed_at": null,
+      "version_scope": "WotLK 基础奖励",
+      "confidence": "verified",
+      "supports_fields": [
+        "rewards"
+      ]
+    },
+    {
+      "evidence_id": "dk-guide",
+      "source_type": "derived",
+      "source_ref": "docs/verified-routes/DK-STARTING-ZONE-NOTES.md《命运的交汇点》",
+      "observed_at": null,
+      "version_scope": "时光服 DK 出生区",
+      "confidence": "verified",
+      "supports_fields": [
+        "guide"
+      ]
+    },
+    {
+      "evidence_id": "objective-kind",
+      "source_type": "derived",
+      "source_ref": "docs/rules/execution-and-mechanics.md §4；Questie 12755 任务目标",
+      "observed_at": null,
+      "version_scope": "Questie WotLK 11.34.0",
+      "confidence": "verified",
+      "supports_fields": [
+        "fivebox.status"
+      ]
+    }
+  ],
+  "presentation": {
+    "note_override": {
+      "scope": "all",
+      "text": "保持血色信使伪装到国王港，把信交给阿比迪斯将军。",
+      "source_ref": "docs/verified-routes/DK-STARTING-ZONE-NOTES.md",
+      "reason": "保留五开执行或任务定位所需的提醒。"
+    }
+  }
+}

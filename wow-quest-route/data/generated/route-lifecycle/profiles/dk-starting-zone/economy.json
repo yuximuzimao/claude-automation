@@ -1,0 +1,43 @@
+{
+  "characters": [],
+  "cost_coverage": "partial",
+  "gross_copper": null,
+  "gross_gph": null,
+  "input_fingerprint": "4a5bef95fa18740a2a3c8966d23b186e65175a134a1554922002fd7e6aaa1499",
+  "issues": [
+    {
+      "kind": "upstream_stage8_requirements",
+      "profile_id": "dk-starting-zone",
+      "severity": "requirement"
+    },
+    {
+      "kind": "economy_character_state_required",
+      "profile_id": "dk-starting-zone",
+      "severity": "requirement"
+    },
+    {
+      "kind": "route_cost_coverage_incomplete",
+      "note": "No structured current-scope cost input was supplied; known cost remains zero with partial coverage.",
+      "severity": "requirement"
+    },
+    {
+      "kind": "fresh_complete_timing_required_for_gph",
+      "severity": "requirement",
+      "timing_input_fingerprint": "eaac2a34545e7cb839d9ecb375ffbfc9717a5084669fd65c1613a18783b7a3b6",
+      "timing_status": "requirements"
+    }
+  ],
+  "kind": "profile",
+  "known_cost_copper": 0,
+  "known_gross_copper": 0,
+  "matched_observation_count": 0,
+  "model_id": "wotlk-route-economy-v1",
+  "net_copper": null,
+  "net_gph": null,
+  "observation_comparisons": [],
+  "profile_id": "dk-starting-zone",
+  "status": "requirements",
+  "timing_input_fingerprint": "eaac2a34545e7cb839d9ecb375ffbfc9717a5084669fd65c1613a18783b7a3b6",
+  "turnins": [],
+  "xp_input_fingerprint": "6d4d366fc7d28d2b9913899b107ebbebd6032b8cc83d6af59539bf20a2e08dcb"
+}

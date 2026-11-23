@@ -402,6 +402,27 @@ def test_display_preserves_unknown_map_position_as_requirement() -> None:
     assert "display_movement_visit_position_unknown" in {issue["kind"] for issue in report["issues"]}
 
 
+def test_primary_map_keeps_off_zone_actions_without_plotting_foreign_coordinates() -> None:
+    profile = _profile()
+    profile["scope"] = {"primary_zone_id": 100}
+    profile["display"]["primary_map_only"] = True
+    movement = _movement()
+    movement["visits"][0]["zone_id"] = 100
+    movement["visits"][1]["zone_id"] = 200
+    report = project_route_display(
+        profile, cards=_cards(), movement_report=movement,
+        timing_report=_timing(), upstream_statuses=_upstream(),
+    )
+
+    assert report["status"] == "pass"
+    local, foreign = report["map_geometry"]["visits"]
+    assert (local["x"], local["y"]) == (10.0, 20.0)
+    assert (foreign["x"], foreign["y"]) == (None, None)
+    assert foreign["step_id"] == "step-02"
+    assert movement["visits"][1]["x"] == 30.0
+    assert any("交《任务甲》" in line["text"] for line in report["steps"][1]["lines"])
+
+
 def test_display_accepts_non_plottable_transition_context_without_requirement() -> None:
     movement = _movement()
     movement["visits"][1]["location_role"] = "transition_context"

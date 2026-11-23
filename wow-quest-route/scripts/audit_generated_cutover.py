@@ -22,6 +22,7 @@ from lib.route_programs import load_all_route_programs
 
 
 REQUIRED_CUTOVER_PROFILE_IDS = [
+    "dk-starting-zone",
     "hellfire-fivebox",
     "zangarmarsh-fivebox",
     "nagrand-fivebox-67-68",

@@ -112,6 +112,78 @@
       "scope_kind": "profiles",
       "sha256": "da853558f8605116816a518beb2cc66b4b81b3dfd75be1c9722ce851dee430f1"
     },
+    "profiles/dk-starting-zone/display.json": {
+      "artifact_kind": "display",
+      "input_fingerprint": "dd031508708a8b7959530d3ec0f591393eded2d8583ea1d0ec134d942690a07d",
+      "owner": "route_display",
+      "scope_id": "dk-starting-zone",
+      "scope_kind": "profiles",
+      "sha256": "7db1baf14f2494873680c02203ed12f588278f8a73f2d11f9b588870ecf0f8f5"
+    },
+    "profiles/dk-starting-zone/economy.json": {
+      "artifact_kind": "economy",
+      "input_fingerprint": "4a5bef95fa18740a2a3c8966d23b186e65175a134a1554922002fd7e6aaa1499",
+      "owner": "route_economy",
+      "scope_id": "dk-starting-zone",
+      "scope_kind": "profiles",
+      "sha256": "b61993bba9eed47cf786a4d30c6e94d75bb976290610dce6e6509e665f6371b3"
+    },
+    "profiles/dk-starting-zone/movement.json": {
+      "artifact_kind": "movement",
+      "input_fingerprint": "156b809334271658b95208015427222bd81e92d9ff042638980ae79fd7491f93",
+      "owner": "route_movement",
+      "scope_id": "dk-starting-zone",
+      "scope_kind": "profiles",
+      "sha256": "8180f3a98bafd9a2b9266369fbb43d91a31da8b8426c9cd5f2ee4778a6c0c54e"
+    },
+    "profiles/dk-starting-zone/publisher.json": {
+      "artifact_kind": "publisher",
+      "input_fingerprint": "3549929bbedaf64f9291423feb0be66b5fdbba2a2e9e88e070c405982c723c74",
+      "owner": "route_publisher_payload",
+      "scope_id": "dk-starting-zone",
+      "scope_kind": "profiles",
+      "sha256": "a82d7ff79b57dfcf4771d98cc7e2fa8477525e23bb7ee955a9a8b307d554fb37"
+    },
+    "profiles/dk-starting-zone/replay.json": {
+      "artifact_kind": "replay",
+      "input_fingerprint": "a22bc7ecb1053d7317ed9ca8d6bbaaee26a2bc8a9211fbd6dda8ec43a140239f",
+      "owner": "route_replay",
+      "scope_id": "dk-starting-zone",
+      "scope_kind": "profiles",
+      "sha256": "7324dedcafa74d0b839f68cf91a277113fe98e20f9eec183e5f0822334154d57"
+    },
+    "profiles/dk-starting-zone/review-trigger.json": {
+      "artifact_kind": "review-trigger",
+      "input_fingerprint": "2dfb2480e26c17c3efa20553da0c45e7bb8f10db28b562dc3c4477d20dfbf701",
+      "owner": "route_review_trigger",
+      "scope_id": "dk-starting-zone",
+      "scope_kind": "profiles",
+      "sha256": "95587317b339a30a00c8ac48bd911268022a760e72ce56852bd6827b87f04b16"
+    },
+    "profiles/dk-starting-zone/service-context.json": {
+      "artifact_kind": "service-context",
+      "input_fingerprint": "b6d6298524e36cc436fcfa6234a7b2e9adfb7854b070d4edb42dfc8b37eea360",
+      "owner": "route_service_context",
+      "scope_id": "dk-starting-zone",
+      "scope_kind": "profiles",
+      "sha256": "d0816bd3adc43d8ac267192f96004e9abf09f928bcf2ba32db47d61b5f4b87f5"
+    },
+    "profiles/dk-starting-zone/timing.json": {
+      "artifact_kind": "timing",
+      "input_fingerprint": "eaac2a34545e7cb839d9ecb375ffbfc9717a5084669fd65c1613a18783b7a3b6",
+      "owner": "route_timing",
+      "scope_id": "dk-starting-zone",
+      "scope_kind": "profiles",
+      "sha256": "634349d0a525ba4cda07280b73265439d6a9736437373276610f4a397cd94127"
+    },
+    "profiles/dk-starting-zone/xp.json": {
+      "artifact_kind": "xp",
+      "input_fingerprint": "6d4d366fc7d28d2b9913899b107ebbebd6032b8cc83d6af59539bf20a2e08dcb",
+      "owner": "route_xp",
+      "scope_id": "dk-starting-zone",
+      "scope_kind": "profiles",
+      "sha256": "a04512890e8ad5495aeece2d90e1662c5cf2bc9633a75f31494e2cb515b8b36d"
+    },
     "profiles/dragonblight-fivebox/display.json": {
       "artifact_kind": "display",
       "input_fingerprint": "471703d6f59298a3412f3660e2e5f84876d14fb78d18e750a39c21883fbb2765",
