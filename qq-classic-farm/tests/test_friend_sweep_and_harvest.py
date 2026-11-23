@@ -57,10 +57,10 @@ def test_dual_buttons_clicks_recognized_button_center_without_fixed_shared_point
 def test_special_harvest_uses_confirmed_point_without_images():
     anchors = json.loads((ROOT / "data/ui-anchors.json").read_text())
     config = anchors["anchors"]["onekey_harvest"]["platforms"]["qq"]
-    assert special_points([1], config) == [(338, 535)]
+    assert special_points([1, 7], config) == [(338, 535), (422, 577)]
     assert special_points([], config) == []
-    with pytest.raises(ValueError, match="SPECIAL_HARVEST_POINT_NOT_VALIDATED_07"):
-        special_points([1, 7], config)
+    with pytest.raises(ValueError, match="SPECIAL_HARVEST_POINT_NOT_VALIDATED_13"):
+        special_points([1, 13], config)
 
 
 def test_daily_task_resolves_same_dual_button_target(monkeypatch, capsys):

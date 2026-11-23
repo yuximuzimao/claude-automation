@@ -43,7 +43,7 @@ def validate(path, **kwargs):
     lambda j: j['qq']['planting']['ordinary'].update(quantity=True),
     lambda j: j['qq']['planting']['ordinary'].update(quantity=19),
     lambda j: j['qq']['planting']['special'].append(copy.deepcopy(j['qq']['planting']['special'][0])),
-    lambda j: j['qq']['planting']['special'][0].update(plot=7),
+    lambda j: j['qq']['planting']['special'][0].update(plot=13),
     lambda j: j['qq']['daily'].update(tasks=1),
     lambda j: j.update(unexpected=True),
 ])

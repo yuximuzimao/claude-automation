@@ -128,10 +128,12 @@ def test_cleanup_error_does_not_overwrite_child_failure(monkeypatch, capsys, tmp
 def test_every_upgrade_currency_and_level_must_meet_the_plot_thresholds():
     layout = farm.load('ui-layout.json')
     reference = farm.load('farm-planning-reference.json')
-    # Set a gold 08 in this fixture to exercise its published purple thresholds.
-    grades = layout['platforms']['qq']['land_grades']
-    grades['purple_cells'].remove([1, 3])
-    grades['gold_cells'].append([1, 3])
+    # Isolate the two purple thresholds from changes to the live farm layout.
+    gold = [[1, 3], [2, 0]]
+    layout['platforms']['qq']['land_grades'] = {
+        'gold_cells': gold,
+        'blue_cells': [[u, v] for u in range(6) for v in range(4) if [u, v] not in gold],
+    }
     assert [plot['plot'] for plot in farm.eligible_plots(111, 190000000, 1760, layout, reference)] == [8]
     for level, coins, beans in [(110, 190000000, 1760), (111, 189999999, 1760), (111, 190000000, 1759)]:
         assert farm.eligible_plots(level, coins, beans, layout, reference) == []
