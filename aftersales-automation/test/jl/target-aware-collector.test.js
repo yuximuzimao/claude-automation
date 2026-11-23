@@ -3,6 +3,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { inferDecision } = require('../../lib/infer');
+const { shouldAutoExecute } = require('../../lib/server/after-sales-auto-gate');
 
 const {
   collectTicketTargetAware,
@@ -326,6 +327,115 @@ test('多子订单部分ERP搜索失败使用关键错误前缀，推理不得�
 
   assert.equal(collected.collectErrors.some(error => error.startsWith('erp-search:')), true);
   assert.equal(decision.action, 'escalate');
+});
+
+test('排除补发后仅用原单物流，已授权的未发货和安全物流分支照常处理', async () => {
+  for (const shipment of [
+    { status: '待审核', trackings: [], tracking: '', logisticsText: '' },
+    { status: '卖家已发货', trackings: ['ORIGINAL'], tracking: 'ORIGINAL', logisticsText: '已退回商家' },
+  ]) {
+    const original = {
+      sid: '100', platformOrderIds: ['sub-1'], status: shipment.status,
+      tracking: shipment.tracking, trackings: shipment.trackings,
+    };
+    const collected = await collectTicketTargetAware({
+      detailTargetId: 'detail-tab', erpTargetId: 'erp-tab', workOrderNum: WORK_ORDER,
+      accountNote: '顺链-KGOS', type: '仅退款',
+    }, {
+      readTicket: async () => ok({
+        subOrders: [{ id: 'sub-1' }], gifts: [], subBizType: '仅退款',
+        afterSaleReason: '多拍/拍错/不想要',
+      }),
+      erpSearch: async () => ok({
+        subOrderId: 'sub-1', rows: { rows: [original], excludedReshipmentCount: 1 },
+      }),
+      readAllErpLogistics: async (target, rows) => {
+        assert.equal(target, 'erp-tab');
+        assert.deepEqual(rows, [original]);
+        return ok({ results: [{ tracking: shipment.tracking, logisticsText: shipment.logisticsText }] });
+      },
+      getLogistics: async () => ok({ packages: [] }),
+    });
+    assert.deepEqual(collected.erpSearch.rows.rows, [original]);
+    assert.equal(collected.collectErrors.some(error => error.startsWith('erp-search:')), false);
+    const queueItem = { type: '仅退款' };
+    const decision = inferDecision({ collectedData: collected }, queueItem);
+    assert.equal(decision.action, 'approve');
+    assert.equal(shouldAutoExecute(decision, collected, queueItem), true);
+  }
+});
+
+test('排除补发后找不到原单或原单物流无法核验时保持人工处理', async () => {
+  const original = { sid: '100', platformOrderIds: ['sub-1'], status: '待审核', trackings: [] };
+  for (const rows of [[], [original]]) {
+    const collected = await collectTicketTargetAware({
+      detailTargetId: 'detail-tab', erpTargetId: 'erp-tab', workOrderNum: WORK_ORDER,
+      accountNote: '顺链-KGOS', type: '仅退款',
+    }, {
+      readTicket: async () => ok({
+        subOrders: [{ id: 'sub-1' }], gifts: [], subBizType: '仅退款',
+        afterSaleReason: '多拍/拍错/不想要',
+      }),
+      erpSearch: async () => ok({
+        subOrderId: 'sub-1', rows: { rows, excludedReshipmentCount: 1 },
+      }),
+      readAllErpLogistics: async () => {
+        assert.equal(rows.length, 1, '原单缺失时不应尝试采集物流');
+        return { success: false, error: '原单信息已变化' };
+      },
+      getLogistics: async () => ok({ packages: [] }),
+    });
+    assert.deepEqual(collected.erpSearch.rows.rows, rows);
+    assert.equal(collected.erpLogistics, null);
+    assert.match(collected.collectErrors[0], /^erp-search:.*排除.*补发/);
+    const decision = inferDecision({ collectedData: collected }, { type: '仅退款', hint: '同意退款' });
+    assert.equal(decision.action, 'escalate');
+    assert.equal(decision.autoExecutionBlocked, true);
+    assert.equal(decision.humanTriggeredExecutionAllowed, false);
+    assert.match(decision.reason, rows.length ? /sub-1（原单物流未核实）/ : /sub-1（未找到原单）/);
+    assert.deepEqual(decision.courierActions, []);
+  }
+});
+
+test('跨子订单发现补发与原单共用运单或搜索核验失败时，评价指令不能放行', async () => {
+  for (const searchConflict of [true, false]) {
+    const collected = await collectTicketTargetAware({
+      detailTargetId: 'detail-tab', erpTargetId: 'erp-tab', workOrderNum: WORK_ORDER,
+      accountNote: '顺链-KGOS', type: '仅退款',
+    }, {
+      readTicket: async () => ok({
+        subOrders: [{ id: 'sub-1' }, { id: 'sub-2' }], gifts: [],
+        afterSaleReason: '多拍/拍错/不想要',
+      }),
+      erpSearch: async (_target, id, options) => {
+        if (id === 'sub-1') {
+          return ok({ subOrderId: id, rows: { rows: [{
+            sid: '100', platformOrderIds: [id], status: '卖家已发货', tracking: 'SHARED',
+          }] } });
+        }
+        if (searchConflict) return {
+          success: false, error: '搜索核验失败', reshipmentVerificationError: '无法确认ERP列表已刷新为本次查询结果',
+        };
+        options.onExcludedReshipmentTrackings(['SHARED']);
+        return ok({ subOrderId: id, rows: { excludedReshipmentCount: 1, rows: [{
+          sid: '200', platformOrderIds: [id], status: '待审核',
+        }] } });
+      },
+      readAllErpLogistics: async (_target, rows) => ok({
+        results: [rows ? { tracking: '' } : { tracking: 'SHARED', logisticsText: '已退回商家' }],
+      }),
+      getLogistics: async () => ok({ packages: [] }),
+    });
+    assert.equal(collected.erpSearches[1]?.rows?.excludedReshipmentTrackings, undefined);
+    assert.match(collected.erpReshipmentVerificationError, searchConflict ? /未?刷新|已刷新/ : /共用运单/);
+    for (const hint of [undefined, '同意退款']) {
+      const queueItem = { type: '仅退款', hint };
+      const decision = inferDecision({ collectedData: collected }, queueItem);
+      assert.equal(decision.action, 'escalate');
+      assert.equal(decision.humanTriggeredExecutionAllowed, false);
+      assert.equal(shouldAutoExecute(decision, collected, queueItem), false);
+    }
+  }
 });
 
 test('当前工单内收到停止信号后，不再继续ERP物流和后续子订单', async () => {

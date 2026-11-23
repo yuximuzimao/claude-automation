@@ -153,20 +153,40 @@ async function collectProductDetails(context, ticket, collected, dependencies) {
   collected.giftProductArchive = resultData(giftArchiveResult, 'product-archive(gift)', collected);
 }
 
-async function collectErpOrder(context, subOrderId, errorLabel, collected, dependencies, logisticsResults) {
+async function collectErpOrder(context, subOrderId, errorLabel, collected, dependencies, erpEvidence) {
   assertNotAborted(context);
   const searchResult = await dependencies.erpSearch(context.erpTargetId, subOrderId, {
     abortSignal: context.abortSignal,
+    onExcludedReshipmentTrackings: trackings => {
+      for (const tracking of trackings) erpEvidence.excludedTrackings.add(tracking);
+    },
   });
   assertNotAborted(context);
   const search = resultData(searchResult, errorLabel, collected);
-  if (!search) return null;
+  if (!search) {
+    if (searchResult?.reshipmentVerificationError) {
+      collected.erpReshipmentVerificationError = searchResult.reshipmentVerificationError;
+    }
+    return null;
+  }
+  const originalRows = search.rows?.excludedReshipmentCount ? search.rows.rows || [] : null;
+  if (originalRows && !originalRows.length) {
+    collected.collectErrors.push(`${errorLabel}：排除已标记的补发单后未找到原单`);
+    return search;
+  }
 
   assertNotAborted(context);
-  const logisticsResult = await dependencies.readAllErpLogistics(context.erpTargetId);
+  const logisticsResult = originalRows
+    ? await dependencies.readAllErpLogistics(context.erpTargetId, originalRows)
+    : await dependencies.readAllErpLogistics(context.erpTargetId);
   assertNotAborted(context);
+  if (originalRows && (!logisticsResult?.success || logisticsResult.data?.results?.length !== originalRows.length)) {
+    const message = logisticsResult?.error || '原单物流详情未读全';
+    collected.collectErrors.push(`${errorLabel}：排除补发单后原单物流核验失败（${message}）`);
+    return { ...search, rows: { ...search.rows, originalLogisticsError: message } };
+  }
   const logistics = resultData(logisticsResult, `erp-logistics(${subOrderId})`, collected);
-  if (logistics && Array.isArray(logistics.results)) logisticsResults.push(...logistics.results);
+  if (logistics && Array.isArray(logistics.results)) erpEvidence.logisticsResults.push(...logistics.results);
   return search;
 }
 
@@ -203,7 +223,7 @@ async function collectTicketTargetAware(context, customDependencies) {
   }
   if (!context.erpTargetId) throw new Error('target-aware 采集缺少 erpTargetId');
 
-  const logisticsResults = [];
+  const erpEvidence = { logisticsResults: [], excludedTrackings: new Set() };
   for (const subOrder of ticket.subOrders || []) {
     assertNotAborted(context);
     if (!subOrder.id) continue;
@@ -213,7 +233,7 @@ async function collectTicketTargetAware(context, customDependencies) {
       `erp-search: 子订单 ${subOrder.id}`,
       collected,
       dependencies,
-      logisticsResults
+      erpEvidence
     );
     if (search) collected.erpSearches.push({ subOrderId: subOrder.id, ...search });
   }
@@ -261,13 +281,25 @@ async function collectTicketTargetAware(context, customDependencies) {
       `erp-search: 赠品 ${gift.id}`,
       collected,
       dependencies,
-      logisticsResults
+      erpEvidence
     );
     if (search) collected.giftErpSearches.push({ subOrderId: gift.id, ...search });
   }
   collected.giftErpSearch = collected.giftErpSearches[0] || null;
 
   assertNotAborted(context);
+  const { logisticsResults, excludedTrackings } = erpEvidence;
+  if (excludedTrackings.size) {
+    const originalRows = [...collected.erpSearches, ...collected.giftErpSearches]
+      .flatMap(search => search.rows?.rows || []);
+    const hasConflictingTracking = [...originalRows, ...logisticsResults].some(row =>
+      [row.tracking, ...(row.trackings || [])].some(tracking => excludedTrackings.has(tracking))
+    );
+    if (hasConflictingTracking) {
+      collected.erpReshipmentVerificationError = '同一工单的原单和补发单共用运单号，无法确认物流归属';
+      collected.collectErrors.push(`erp-search: ${collected.erpReshipmentVerificationError}`);
+    }
+  }
   if (logisticsResults.length) collected.erpLogistics = { results: logisticsResults };
   return collected;
 }

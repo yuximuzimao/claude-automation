@@ -134,6 +134,8 @@ var logisticsText = logBox ? logBox.innerText : '';
 ⚠️ 禁止搜一次只看一行就切出去再搜
 ```
 
+工单采集中，订单列表存在明确标记的补发单时，只按已核实的原单系统单号读取详情。验单、物流归属和失败处置见[采集合约](collect-schema.md#erpsearches--gifterpsearches-字段erp-search-采集)。
+
 ## 4. 图片上传（拒绝退款凭证）
 
 当前生产入口是 `lib/jl/reject.js` 的 `rejectTicket()`，统一通过 `lib/cdp.js` 直连 Chrome 9222，不再使用 3456 HTTP 代理。正常操作只调用：

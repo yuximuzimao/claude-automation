@@ -112,7 +112,7 @@ entry: cli.js
 ### 重试与重启
 
 - **鲸灵操作禁止重试**：`lib/wait.js` 内置 `FORCE_NO_RETRY_DOMAINS = ['scrm.jlsupp.com']`，所有鲸灵行为操作（点击/提交/填写/上传）传 `domain: 'scrm.jlsupp.com'` 后强制 maxRetries=0——报错即停，绝不重试。被动等待（导航/DOM ready）最多重试 1 次（共执行 2 次）。风控信号（HTTP 426/ratelimit/captcha）→ 就地熔断，写入 `data/circuit-breaker.json`（持久化，重启不丢失），需人工 `node cli.js reset-circuit`。
-- **ERP 订单搜索错误只重搜一次**：ERP 存在无法仅靠 DOM 提前识别的隐性异常，因此定时扫描开始前无条件刷新一次；刷新后只验证登录、订单管理页、可见“系统单号”搜索框和 `mixKey` 已重新挂载。`erpSearch()` 保持原有 Enter 搜索，并逐行核验“平台交易号”包含本次子订单号；首次结果错误先强制刷新订单页再搜一次，总共最多 2 次。第二次仍失败立即报错，不继续物流采集、推理或整张工单流程。
+- **ERP 订单搜索错误只重搜一次**：定时扫描开始前刷新 ERP 页面，验证登录、订单管理页、可见“系统单号”搜索框和 `mixKey` 已重新挂载。`erpSearch()` 保持 Enter 搜索；逐行验单、排除补发和异常重搜见 [ERP 搜索采集规则](docs/collect-schema.md#erpsearches--gifterpsearches-字段erp-search-采集)。
 - **延迟重查**：推理返回 `waitingRescan: true` 时工单进入 `waiting`。`scan-finalize` 会按 `lastInferAt` / `collectDoneAt` + `RESCAN_INTERVAL_HOURS` 节流重置为 pending，定时扫描已恢复但仍必须走 op-queue A1 安全路径。
 - **代码生效**：修改 `lib/` 下决策逻辑文件后，必须执行 `/aftersales-restart` 重启 server（server 启动时加载模块到内存，不重启新逻辑不生效）。当前定时扫描已恢复并遵守 `scanEnabled`；真实浏览器操作必须经 op-queue 串行。
 
@@ -229,3 +229,4 @@ await cdp.navigate(targetId, 'https://...');
 - [注入后登录态超时](docs/ops-queue.md#72-注入后登录态超时)，用于查多店扫描中断和人工处理边界。
 - [仅退款物流补传人工分支回归](test/infer/refund-only-unreported-shipment.test.js)，运行方式见 [测试指南 §9](docs/ops-testing.md#9-鲸灵准备发货无物流erp-已确认发出的人工分支)。
 - [历史阶段归档索引](docs/superpowers/archive/README.md)，仅在阶段收尾或回溯证据时读取。
+- [补发单排除与历史反馈归档](docs/superpowers/archive/2026-11-23-erp-reshipment-and-feedback/neat-handoff.md)，用于回溯类型依据和验证结果。

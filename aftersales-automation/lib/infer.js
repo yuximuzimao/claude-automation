@@ -2191,10 +2191,16 @@ function inferDecision(sim, queueItem) {
   const ticket = cd.ticket || {};
   const offlineExchange = isOfflineExchange(queueItem.type, ticket.type, ticket.afterSaleType, ticket.subBizType);
   const type = offlineExchange ? '线下换货' : queueItem.type;
+  const incompleteOriginalSearches = [
+    ...(cd.erpSearches || []),
+    ...(cd.giftErpSearches || []),
+  ].filter(search => search.rows?.excludedReshipmentCount
+    && (!search.rows.rows?.length || search.rows.originalLogisticsError));
+  const hasReshipmentVerificationError = cd.erpReshipmentVerificationError || incompleteOriginalSearches.length;
 
   // ── hint 覆盖 ─────────────────────────────────────────────────
   const hint = queueItem.hint || '';
-  if (hint && !offlineExchange) {
+  if (hint && !offlineExchange && !hasReshipmentVerificationError) {
     s({ type: 'read', label: '用户评价指令', value: hint });
     const hintAction = parseHintAction(hint);
     s({ type: 'check', condition: '解析评价指令', result: hintAction ? `→ ${hintAction}` : '未识别' });
@@ -2342,6 +2348,21 @@ function inferDecision(sim, queueItem) {
       returnLogisticsStatus: status,
       rulesApplied: [{ doc: 'flow-5.4', section: '线下换货', summary: '线下换货→保留详情及退货签收结果，转人工' }],
       warnings: status === 'signed' ? [] : ['退货签收尚未确认，请人工核实'],
+    }));
+  }
+
+  if (hasReshipmentVerificationError) {
+    const incomplete = incompleteOriginalSearches.map(search =>
+      `${search.subOrderId}（${search.rows.originalLogisticsError ? '原单物流未核实' : '未找到原单'}）`
+    );
+    const reason = cd.erpReshipmentVerificationError
+      ? `ERP 补发核验未通过：${cd.erpReshipmentVerificationError}。请人工核实。`
+      : `ERP 排除补发单后，以下子订单的原单证据不完整：${incomplete.join('、')}。请人工核实。`;
+    s({ type: 'branch', text: reason });
+    return fin(escalate(reason, {
+      requiresHumanReview: true,
+      autoExecutionBlocked: true,
+      humanTriggeredExecutionAllowed: false,
     }));
   }
 

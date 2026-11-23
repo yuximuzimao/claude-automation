@@ -16,6 +16,14 @@ const {
 const { sleep, retry } = require('../wait');
 const { ok, fail } = require('../result');
 
+const RESHIPMENT_VERIFICATION_ERROR = 'ERP_RESHIPMENT_VERIFICATION_FAILED';
+
+function reshipmentVerificationError(message) {
+  const error = new Error(message);
+  error.code = RESHIPMENT_VERIFICATION_ERROR;
+  return error;
+}
+
 function createAbortError() {
   const error = new Error('操作已被用户停止');
   error.name = 'AbortError';
@@ -52,17 +60,42 @@ function parsePlatformOrderIds(text) {
 
 function validatePlatformOrderRows(rows, subOrderId) {
   const expected = String(subOrderId);
+  const verificationError = rows.some(row => row.isReshipment === true)
+    ? reshipmentVerificationError
+    : message => new Error(message);
+  const originalRows = [];
+  const reshipmentRows = [];
   rows.forEach((row, index) => {
+    if (row.isReshipment === true) {
+      reshipmentRows.push(row);
+      return;
+    }
     const ids = Array.isArray(row.platformOrderIds)
-      ? row.platformOrderIds.map(String)
+      ? row.platformOrderIds.map(id => String(id).trim()).filter(Boolean)
       : parsePlatformOrderIds(row.platformTradeText);
     if (!ids.length) {
-      throw new Error(`ERP搜索结果第${index + 1}行未读取到平台交易号`);
+      throw verificationError(`ERP搜索结果第${index + 1}行未读取到平台交易号`);
     }
     if (!ids.includes(expected)) {
-      throw new Error(`ERP搜索结果第${index + 1}行平台交易号不包含搜索子订单 ${expected}（实际：${ids.join('；')}）`);
+      const message = `ERP搜索结果第${index + 1}行平台交易号不包含搜索子订单 ${expected}（实际：${ids.join('；')}）`;
+      throw ids.some(id => id.startsWith(`${expected}-`))
+        ? reshipmentVerificationError(message)
+        : verificationError(message);
     }
+    if (ids.some(id => ids.some(original => id.startsWith(`${original}-`)))) {
+      throw reshipmentVerificationError(`ERP搜索结果第${index + 1}行混有原单及带后缀的交易号，无法确认订单归属`);
+    }
+    originalRows.push(row);
   });
+  const reshipmentTrackings = new Set(reshipmentRows.flatMap(row => [row.tracking, ...(row.trackings || [])]).filter(Boolean));
+  if (originalRows.some(row => [row.tracking, ...(row.trackings || [])].some(tracking => reshipmentTrackings.has(tracking)))) {
+    throw reshipmentVerificationError('ERP原单和补发单共用运单号，无法确认物流归属');
+  }
+  return {
+    originalRows,
+    excludedReshipmentCount: reshipmentRows.length,
+    excludedReshipmentTrackings: [...reshipmentTrackings],
+  };
 }
 
 // 填入子订单号并搜索，返回所有行信息
@@ -123,41 +156,69 @@ const READ_ORDER_PAGE_READINESS_JS = `(function(){
   });
 })()`;
 
-// 读取搜索结果所有行
+// 在浏览器中执行，也用于打开原单物流前复核同一行。
+function readErpOrderRow(row) {
+  function isVisible(element) {
+    const box = element.getBoundingClientRect();
+    return box.width > 0 && box.height > 0;
+  }
+  const text = row.innerText;
+  const platformCell = Array.from(row.querySelectorAll('.trade-cell.trade-ptid')).find(isVisible);
+  const platformTradeText = platformCell ? platformCell.innerText.trim() : '';
+  const platformOrderIds = platformCell
+    ? Array.from(platformCell.querySelectorAll('span')).filter(isVisible)
+      .map(span => span.innerText.trim()).filter(Boolean)
+    : [];
+  if (!platformOrderIds.length && platformTradeText) {
+    platformOrderIds.push(...platformTradeText.split(/[；;]/).map(id => id.trim()).filter(Boolean));
+  }
+  const isReshipment = Array.from(row.querySelectorAll('.trade-icon__wrap span.trade-icon')).some(badge =>
+    isVisible(badge) && badge.innerText.trim() === '补发'
+    && [badge.getAttribute('title'), badge.getAttribute('data-title')].includes('补发订单')
+  );
+  const internalId = (text.match(/\t(\d{9,12})\t/) || [])[1];
+  const trackings = Array.from(text.matchAll(/(\S+)\n物流\n复制/g), match => match[1]);
+  const tracking = trackings[0] || null;
+  let status = '';
+  if (text.includes('待审核')) status = '待审核';
+  else if (text.includes('待打印')) status = '待打印快递单';
+  else if (text.includes('待发货')) status = '待发货';
+  else if (text.includes('卖家已发货')) status = '卖家已发货';
+  else if (text.includes('交易成功')) status = '交易成功';
+  else if (text.includes('交易关闭')) status = '交易关闭';
+  const sid = row.getAttribute('sid') || '';
+  return { sid, isReshipment, internalId, platformTradeText, platformOrderIds, tracking, trackings, status, textSnippet: text.substring(0, 150) };
+}
+
+const VISIBLE_ORDER_ROWS_JS = `Array.from(document.querySelectorAll('.module-trade-list-item')).filter(function(row){
+  var rect = row.getBoundingClientRect();
+  return rect.width > 0 && rect.height > 0;
+})`;
+
 const READ_ROWS_JS = `(function(){
-  var countMatch = document.body.innerText.match(/共(\\d+)条/);
+  var countMatch = document.body.innerText.match(/共\\s*(\\d+)\\s*条/);
   var totalCount = countMatch ? parseInt(countMatch[1]) : 0;
-  var rows = Array.from(document.querySelectorAll('.module-trade-list-item'));
-  return JSON.stringify({
-    totalCount: totalCount,
-    rows: rows.map(function(row){
-      var text = row.innerText;
-      var platformCell = row.querySelector('.trade-cell.trade-ptid[data-field="ptid"]') || row.querySelector('.trade-cell.trade-ptid');
-      var platformTradeText = platformCell ? platformCell.innerText.trim() : '';
-      var platformOrderIds = platformCell
-        ? Array.from(platformCell.querySelectorAll('span')).map(function(span){ return span.innerText.trim(); }).filter(Boolean)
-        : [];
-      if (!platformOrderIds.length && platformTradeText) {
-        platformOrderIds = platformTradeText.split(/[；;]/).map(function(id){ return id.trim(); }).filter(Boolean);
-      }
-      // 内部单号（ERP内部编号，纯数字9位左右）
-      var internalId = (text.match(/\\t(\\d{9,12})\\t/) || [])[1];
-      // 快递单号：提取所有"物流 复制"前的快递单号（分包时同一行可能有多个）
-      var trackingMatches = Array.from(text.matchAll(/(\\S+)\\n物流\\n复制/g));
-      var trackings = trackingMatches.map(function(m){ return m[1]; }).filter(Boolean);
-      var tracking = trackings[0] || null;
-      // 状态
-      var status = '';
-      if (text.includes('待审核')) status = '待审核';
-      else if (text.includes('待打印')) status = '待打印快递单';
-      else if (text.includes('待发货')) status = '待发货';
-      else if (text.includes('卖家已发货')) status = '卖家已发货';
-      else if (text.includes('交易成功')) status = '交易成功';
-      else if (text.includes('交易关闭')) status = '交易关闭';
-      return { internalId, platformTradeText, platformOrderIds, tracking, trackings, status, textSnippet: text.substring(0, 150) };
-    })
-  });
+  var rows = ${VISIBLE_ORDER_ROWS_JS};
+  return JSON.stringify({totalCount: totalCount, rows: rows.map(${readErpOrderRow.toString()})});
 })()`;
+
+const READ_SEARCH_SNAPSHOT_JS = `(function(){
+  var list = JSON.parse(${READ_ROWS_JS});
+  var readiness = JSON.parse(${READ_ORDER_PAGE_READINESS_JS});
+  return JSON.stringify({ ...list, readiness });
+})()`;
+
+function verifyReshipmentSearchSnapshot(before, after, subOrderId) {
+  const rowIds = snapshot => snapshot.rows.map(row => row.sid).sort();
+  if (!after.readiness?.ready || after.readiness.searchValue !== String(subOrderId)
+    || (before.totalCount === after.totalCount && JSON.stringify(rowIds(before)) === JSON.stringify(rowIds(after)))) {
+    throw reshipmentVerificationError('无法确认ERP列表已刷新为本次查询结果');
+  }
+  if (after.totalCount !== after.rows.length || new Set(rowIds(after)).size !== after.rows.length
+    || after.rows.some(row => !row.sid)) {
+    throw reshipmentVerificationError('ERP搜索结果未完整显示，无法核实排除补发单后的原单范围');
+  }
+}
 
 async function ensureOrderPageReady(targetId, options = {}) {
   const signal = options.abortSignal;
@@ -204,7 +265,7 @@ async function prepareErpOrderPage(targetId, options = {}) {
   return { targetId, page: '订单管理', reloaded: !!options.forceReload, readiness };
 }
 
-async function performSearchAttempt(targetId, subOrderId, options) {
+async function performSearchAttempt(targetId, subOrderId, options, recoveringReshipmentSearch) {
   const signal = options.abortSignal;
   assertNotAborted(signal);
   // 保留已验证的原搜索动作：激活输入框、同一 eval 填值并 Enter。
@@ -216,6 +277,8 @@ async function performSearchAttempt(targetId, subOrderId, options) {
     return items.map(function(r){ return r.innerText.substring(0,30); }).join('|');
   })()`;
   const prevFingerprint = await cdp.eval(targetId, FINGERPRINT_JS);
+  const validateOrders = options.validatePlatformOrderId !== false;
+  const before = validateOrders ? await cdp.eval(targetId, READ_ROWS_JS) : null;
   assertNotAborted(signal);
 
   const fill = await cdp.eval(targetId, makeSearchJS(subOrderId));
@@ -239,10 +302,21 @@ async function performSearchAttempt(targetId, subOrderId, options) {
     if (!countText) throw new Error('搜索未执行（指纹未变且无共N条文字）');
   }
 
-  const rows = await cdp.eval(targetId, READ_ROWS_JS);
+  const snapshot = await cdp.eval(targetId, validateOrders ? READ_SEARCH_SNAPSHOT_JS : READ_ROWS_JS);
   assertNotAborted(signal);
-  if (options.validatePlatformOrderId !== false) {
-    validatePlatformOrderRows(rows.rows || [], subOrderId);
+  const { readiness, ...rows } = snapshot;
+  if (validateOrders) {
+    const { originalRows, excludedReshipmentCount, excludedReshipmentTrackings } =
+      validatePlatformOrderRows(rows.rows || [], subOrderId);
+    if (excludedReshipmentCount || recoveringReshipmentSearch) {
+      verifyReshipmentSearchSnapshot(before, snapshot, subOrderId);
+    }
+    if (excludedReshipmentCount) {
+      return {
+        ...rows, totalCount: originalRows.length, rows: originalRows,
+        excludedReshipmentCount, excludedReshipmentTrackings,
+      };
+    }
   }
   return rows;
 }
@@ -259,14 +333,16 @@ async function runSearchWithSingleRecovery(searchAttempt, recoverPage, onFirstFa
 }
 
 async function erpSearch(targetId, subOrderId, options = {}) {
+  let firstReshipmentError;
   try {
     assertNotAborted(options.abortSignal);
     await prepareErpOrderPage(targetId, options);
 
-    const rows = await runSearchWithSingleRecovery(
-      () => performSearchAttempt(targetId, subOrderId, options),
+    const { excludedReshipmentTrackings, ...rows } = await runSearchWithSingleRecovery(
+      () => performSearchAttempt(targetId, subOrderId, options, Boolean(firstReshipmentError)),
       () => prepareErpOrderPage(targetId, { forceReload: true, abortSignal: options.abortSignal }),
       error => {
+        if (error?.code === RESHIPMENT_VERIFICATION_ERROR) firstReshipmentError = error;
         console.warn(
           `[erp-search] 子订单 ${subOrderId} 首次搜索未形成可信结果，` +
           `强制刷新订单页后重试一次：${error.message}`
@@ -274,9 +350,13 @@ async function erpSearch(targetId, subOrderId, options = {}) {
       }
     );
 
+    if (excludedReshipmentTrackings) options.onExcludedReshipmentTrackings?.(excludedReshipmentTrackings);
     return ok({ subOrderId, rows });
   } catch (e) {
     if (e && e.name === 'AbortError') throw e;
+    if (firstReshipmentError || e?.code === RESHIPMENT_VERIFICATION_ERROR) {
+      return { ...fail(e), reshipmentVerificationError: (firstReshipmentError || e).message };
+    }
     return fail(e);
   }
 }
@@ -288,4 +368,7 @@ module.exports = {
   validatePlatformOrderRows,
   runSearchWithSingleRecovery,
   makeSearchJS,
+  readErpOrderRow,
+  VISIBLE_ORDER_ROWS_JS,
+  verifyReshipmentSearchSnapshot,
 };
