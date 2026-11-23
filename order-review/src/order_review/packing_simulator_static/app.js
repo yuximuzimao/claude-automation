@@ -8,6 +8,8 @@ const state = {
   lines: [],
   cartonId: "",
   result: null,
+  resultRevision: 0,
+  assessmentRunning: false,
   view: "iso",
   catalogSection: "cartons",
 };
@@ -248,7 +250,9 @@ function addLine(code, quantity, extra = {}) {
     && !item.sourceProductId
     && !extra.sourceProductId
   );
-  if (existing) existing.quantity += quantity;
+  const totalQuantity = (existing?.quantity || 0) + quantity;
+  if (!Number.isSafeInteger(totalQuantity)) return false;
+  if (existing) existing.quantity = totalQuantity;
   else state.lines.push({
     merchantCode: code,
     productKey: extra.productKey || "",
@@ -262,6 +266,7 @@ function addLine(code, quantity, extra = {}) {
   resetResult();
   renderLines();
   renderCartonSelect();
+  return true;
 }
 
 function renderLines() {
@@ -279,9 +284,7 @@ function renderLines() {
     const text = document.createElement("div");
     const name = document.createElement("strong");
     name.textContent = line.productName || displayNameForCode(line.merchantCode);
-    const qty = document.createElement("span");
-    qty.textContent = ` × ${line.quantity}`;
-    text.append(name, qty);
+    text.append(name);
     if (line.missingDimensions) {
       const badge = document.createElement("em");
       badge.className = "inline-missing-badge";
@@ -293,6 +296,37 @@ function renderLines() {
       badge.textContent = "不计体积";
       text.append(badge);
     }
+    const quantity = document.createElement("input");
+    quantity.type = "number";
+    quantity.min = "1";
+    quantity.step = "1";
+    quantity.value = line.quantity;
+    quantity.setAttribute("aria-label", `${name.textContent}数量`);
+    const quantityError = document.createElement("div");
+    quantityError.className = "quantity-error";
+    quantityError.setAttribute("role", "status");
+    quantity.addEventListener("input", () => {
+      quantityError.textContent = "";
+    });
+    quantity.addEventListener("change", () => {
+      const value = Number(quantity.value);
+      if (!Number.isSafeInteger(value) || value <= 0) {
+        quantity.value = line.quantity;
+        quantityError.textContent = "请输入正整数，已恢复原数量。";
+        return;
+      }
+      quantity.value = value;
+      if (line.quantity === value) return;
+      line.quantity = value;
+      resetResult();
+      renderCartonSelect();
+    });
+    quantity.addEventListener("keydown", (event) => {
+      if (event.key === "Enter") {
+        event.preventDefault();
+        quantity.blur();
+      }
+    });
     const remove = document.createElement("button");
     remove.textContent = "移除";
     remove.addEventListener("click", () => {
@@ -301,7 +335,7 @@ function renderLines() {
       renderLines();
       renderCartonSelect();
     });
-    row.append(text, remove);
+    row.append(text, quantity, remove, quantityError);
     container.append(row);
   });
   updateRunButton();
@@ -532,7 +566,9 @@ function renderSavedAnswer() {
 }
 
 function resetResult() {
+  state.resultRevision += 1;
   state.result = null;
+  $("#run-error").hidden = true;
   $("#result-empty").hidden = false;
   $("#result-content").hidden = true;
   $("#canvas-message").hidden = true;
@@ -546,7 +582,8 @@ function updateRunButton() {
   const brand = brandInfo();
   const hasIncompleteProduct = state.lines.some((line) => line.missingDimensions || !line.merchantCode);
   $("#run-assessment").disabled = !(
-    state.lines.length
+    !state.assessmentRunning
+    && state.lines.length
     && !hasIncompleteProduct
     && brand?.packingStatus === "enabled_single_carton"
   );
@@ -555,11 +592,13 @@ function updateRunButton() {
 async function runAssessment() {
   const button = $("#run-assessment");
   const error = $("#run-error");
+  const revision = state.resultRevision;
   error.hidden = true;
-  button.disabled = true;
+  state.assessmentRunning = true;
+  updateRunButton();
   button.textContent = "正在模拟…";
   try {
-    state.result = await api("/api/assess", {
+    const result = await api("/api/assess", {
       method: "POST",
       body: JSON.stringify({
         brandId: state.brandId,
@@ -568,11 +607,15 @@ async function runAssessment() {
         maxSearchNodes: 100000,
       }),
     });
+    if (revision !== state.resultRevision) return;
+    state.result = result;
     renderResult();
   } catch (err) {
+    if (revision !== state.resultRevision) return;
     error.textContent = err.message;
     error.hidden = false;
   } finally {
+    state.assessmentRunning = false;
     button.textContent = "开始模拟";
     updateRunButton();
   }
@@ -620,32 +663,38 @@ function initControls() {
   $("#mode-history").addEventListener("click", () => setMode("history"));
   $("#case-search").addEventListener("input", renderCases);
 
-  $("#product-search-input").addEventListener("input", () => {
-    state.selectedProduct = null;
-    $("#add-product").disabled = true;
-    $("#selected-product-name").textContent = "先搜索并选择商品";
-    $("#selected-product-name").classList.remove("is-missing");
-    renderProductSearchResults();
-  });
+  $("#product-search-input").addEventListener("input", renderProductSearchResults);
   $("#product-search-input").addEventListener("focus", renderProductSearchResults);
 
+  const addQuantity = $("#quantity-input");
+  addQuantity.addEventListener("input", () => addQuantity.setCustomValidity(""));
   $("#add-product").addEventListener("click", () => {
     const item = state.selectedProduct;
-    const code = item?.simulationCode || item?.merchantCodes?.[0] || "";
-    const quantity = Number($("#quantity-input").value);
-    if (!item || !Number.isInteger(quantity) || quantity <= 0) return;
-    addLine(code, quantity, {
+    if (!item) return;
+    const code = item.simulationCode || item.merchantCodes?.[0] || "";
+    const quantity = Number(addQuantity.value);
+    addQuantity.setCustomValidity("");
+    if (!Number.isSafeInteger(quantity) || quantity <= 0) {
+      addQuantity.setCustomValidity("请输入正整数。");
+      addQuantity.reportValidity();
+      return;
+    }
+    const added = addLine(code, quantity, {
       productKey: item.productKey,
       productName: item.shortName,
       missingDimensions: item.missingDimensions,
       packingBehavior: item.packingBehavior,
     });
-    clearProductSearch();
+    if (!added) {
+      addQuantity.setCustomValidity("合并后的数量超出可用范围。");
+      addQuantity.reportValidity();
+    }
   });
 
   $("#clear-lines").addEventListener("click", () => {
     state.lines = [];
     state.selectedCase = null;
+    clearProductSearch();
     resetResult();
     renderLines();
     renderCartonSelect();
@@ -655,7 +704,14 @@ function initControls() {
   $("#load-example").addEventListener("click", () => {
     setMode("custom");
     state.brandId = "kgos";
-    state.lines = [{ merchantCode: "6977987940138", quantity: 3, productName: displayNameForCode("6977987940138") || "美式咖啡" }];
+    const code = "6977987940138";
+    const product = directoryItemForProduct(code);
+    state.lines = [{
+      merchantCode: product?.simulationCode || code,
+      productKey: product?.productKey || "",
+      quantity: 3,
+      productName: product?.shortName || "美式咖啡",
+    }];
     state.cartonId = "";
     renderBrandButtons();
     renderBrandCapability();

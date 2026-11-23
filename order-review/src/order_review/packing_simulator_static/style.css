@@ -117,10 +117,12 @@ input:focus, select:focus { border-color: #91abe0; box-shadow: 0 0 0 3px rgba(47
 .link-button { border: 0; background: transparent; color: var(--blue); padding: 2px; font-size: 12px; }
 .product-list { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; padding-right: 2px; }
 .product-list.empty { display: grid; place-items: center; border: 1px dashed var(--line); border-radius: 8px; color: var(--muted); font-size: 12px; }
-.product-row { display: flex; align-items: center; justify-content: space-between; gap: 7px; padding: 9px 10px; border: 1px solid var(--line-soft); border-radius: 7px; background: #fbfcfd; }
+.product-row { display: grid; grid-template-columns: minmax(0, 1fr) 76px auto; align-items: center; gap: 7px; padding: 9px 10px; border: 1px solid var(--line-soft); border-radius: 7px; background: #fbfcfd; }
 .product-row strong { font-size: 13px; }
-.product-row span { color: var(--muted); font-size: 12px; }
+.product-row input { height: 30px; padding: 0 6px; }
 .product-row button { border: 0; background: transparent; color: var(--red); font-size: 11px; }
+.quantity-error { grid-column: 1 / -1; color: var(--red); font-size: 12px; }
+.quantity-error:empty { display: none; }
 
 .case-list { max-height: calc(100vh - 260px); overflow-y: auto; display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
 .case-item { padding: 9px 10px; border: 1px solid var(--line-soft); border-radius: 7px; background: #fff; cursor: pointer; }

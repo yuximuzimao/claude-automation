@@ -21,6 +21,7 @@
 | ERP 商品身份资料 | `../../product-mapping/data/products/erp-identities.json`（由商品匹配项目维护，装箱目录读取完整名、简称和编码） |
 | 2026-11-23包裹数量键入修复 | [阶段归档](archive/2026-11-23-package-quantity-input/neat-handoff.md) |
 | 历史阶段 | [档案索引](archive/README.md) |
+| 2026-11-23 装箱实验交互 | [阶段档案](archive/2026-11-23-packing-experiment-inputs/neat-handoff.md) |
 | 2026-10-30逐包复制组合公式、回归与浮窗重启 | [阶段归档](archive/2026-10-30-package-formula-copy/neat-handoff.md) |
 | 2026-10-29拆分入口修复、装箱服务关闭与单条方案删除 | [阶段归档](archive/2026-10-29-split-menu-and-case-deletion/neat-handoff.md) |
 | 2026-10-28焕颜水乳3.0身份同步与文档收口 | [NEAT归档](archive/2026-10-28-yuexi-identity-neat/README.md)；[整理前CURRENT](archive/2026-10-28-yuexi-identity-neat/previous-current.md) |

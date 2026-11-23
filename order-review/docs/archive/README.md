@@ -4,6 +4,10 @@
 
 当前状态：`../CURRENT.md`；使用入口：`../../README.md`。长期业务约束：`../2026-07-23-package-rule-foundation.md`。
 
+## 2026-11-23 装箱实验商品选择与数量编辑
+
+- [阶段归档](2026-11-23-packing-experiment-inputs/neat-handoff.md)记录连续加入、数量提交、原箱候选和迟到响应的回归验证。
+
 ## 2026-11-23 包裹数量键入修复
 
 - [阶段归档](2026-11-23-package-quantity-input/neat-handoff.md)：macOS原生键盘焦点根因、可见离线窗口核验、343项回归及用户正式浮窗验收。

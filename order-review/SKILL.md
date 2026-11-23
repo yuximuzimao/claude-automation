@@ -66,3 +66,4 @@ description: 审单项目导航：装箱辅助、日常浮窗、活动资料核�
 - `data/packing-campaign-split-notes-09-22.md`（9月22日悦希活动分批原文及用户解释）
 - `src/order_review/`、`tests/`、`pyproject.toml`
 - `docs/archive/2026-11-23-package-quantity-input/neat-handoff.md`
+- `docs/archive/2026-11-23-packing-experiment-inputs/neat-handoff.md`
