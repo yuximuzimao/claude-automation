@@ -22,7 +22,7 @@
   productMatch:   Object | null,   // 可选，商品对应表结果
   productArchive: Object | null,   // 可选，商品档案V2
   giftErpSearch:  Object | null,   // 第一个赠品子订单结果（旧字段兼容）
-  giftErpSearches: Object[],       // 全部赠品子订单 ERP 搜索结果
+  giftErpSearches: Object[],       // 本次采集到的赠品 ERP 搜索结果，按工单类型决定查询范围
   intercepted:    Object | null,   // 可选，已拦截记录
   collectErrors:  string[],        // 必填（可为空数组），各步骤错误信息
 }
@@ -102,6 +102,10 @@
 ```
 
 `erpSearch` 和 `giftErpSearch` 分别保留数组第一项，供旧快照和旧读取路径兼容。新推理必须优先合并数组中的全部子订单、全部行。
+
+仅退款按详情里的真实子订单号查全部主品和赠品。退货退款和普通换货查全部主品和第一个赠品。线下换货跳过 ERP。
+
+详情里的「发货快递」分别读取主品和赠品的搜索结果，各自优先用非空数组，否则用对应的单条记录。页面将各行 `tracking`、`trackings` 和鲸灵发货包裹中明确标注的运单合并去重，有结果才显示。客户的 `ticket.returnTracking` 单列在「退货快递」。快递行动取自下文的 `decision.courierActions`。
 
 ERP 按子订单号搜索时逐行核验“平台交易号”。交易号可用中文或英文分号分隔；含本次搜索号的普通合并行保留为原单行。
 

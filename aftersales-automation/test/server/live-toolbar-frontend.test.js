@@ -126,6 +126,50 @@ test('历史记录并入统计复盘，保持完整详情并改为每页10条', 
   assert.match(opQueueJs, /decision: sim\.decision/);
 });
 
+test('详情独立汇总主品、赠品和鲸灵发货运单，退货单号单列', () => {
+  const start = appJs.indexOf('function renderBody(');
+  const end = appJs.indexOf('function renderActions(', start);
+  const { renderBody } = vm.runInNewContext(appJs.slice(start, end) + '\n({ renderBody })', { h: String });
+  const search = (...rows) => ({ rows: { rows } });
+  const main = search({ tracking: 'MAIN1' });
+  const gift = search({ tracking: 'GIFT1' });
+  const jl = text => ({ text });
+  const packages = [
+    jl('物流单号：\nMAIN1\n复制'),
+    jl('物流单号: GIFT1'),
+    jl('查看物流\n物流单号：\nJL1\n发货时间：'),
+  ];
+  const inbound = {
+    ticket: { returnTracking: 'RETURN1' },
+    returnLogistics: { tracking: 'RETURN1', text: '物流单号：RETURN1' },
+    erpAftersale: { rows: [{ tracking: 'RETURN1' }] },
+  };
+  const samples = [
+    [{
+      erpSearches: [main, search({ tracking: 'MAIN2' })],
+      giftErpSearches: [gift, search({ trackings: ['MAIN1', 'GIFT2', 'GIFT3'] })],
+      logistics: { packages },
+    }, 'MAIN1, MAIN2, GIFT1, GIFT2, GIFT3, JL1'],
+    [{ erpSearches: [search({ status: '待审核' })], giftErpSearches: [gift] }, 'GIFT1'],
+    [{ logistics: { packages } }, 'MAIN1, GIFT1, JL1'],
+    [{ erpSearch: main, giftErpSearch: gift }, 'MAIN1, GIFT1'],
+    [{ erpSearches: [main], giftErpSearches: [], giftErpSearch: gift }, 'MAIN1, GIFT1'],
+    [{ erpSearch: main, giftErpSearches: [gift] }, 'MAIN1, GIFT1'],
+    [{ ...inbound, logistics: { packages: [
+      jl('退货物流单号：RETURN1'), jl('物流单号：RETURN1'), ...packages,
+    ] } }, 'MAIN1, GIFT1, JL1'],
+    [{ ...inbound, logistics: { packages: [
+      jl('退货物流单号：RETURN1'), jl('子订单号：12345678'), jl('物流单号：\n暂无信息'), { error: '未读到' },
+    ] } }, undefined],
+  ];
+  for (const [collectedData, expected] of samples) {
+    const html = renderBody({ status: 'done' }, { collectedData }, 'history');
+    const field = label => html.match(new RegExp(label + '</span><span class="summary-value">([^<]*)</span>'))?.[1];
+    assert.equal(field('发货快递'), expected);
+    assert.equal(field('退货快递'), collectedData.ticket?.returnTracking);
+  }
+});
+
 test('已自动执行页每页显示10条并复用历史归档分页样式', () => {
   assert.match(appJs, /const AUTO_PAGE_SIZE = 10/);
   assert.match(appJs, /const autoPageItems = autoItems\.slice\(autoStart, autoStart \+ AUTO_PAGE_SIZE\)/);

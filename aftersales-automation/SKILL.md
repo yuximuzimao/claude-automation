@@ -228,5 +228,5 @@ await cdp.navigate(targetId, 'https://...');
 
 - [注入后登录态超时](docs/ops-queue.md#72-注入后登录态超时)，用于查多店扫描中断和人工处理边界。
 - [仅退款物流补传人工分支回归](test/infer/refund-only-unreported-shipment.test.js)，运行方式见 [测试指南 §9](docs/ops-testing.md#9-鲸灵准备发货无物流erp-已确认发出的人工分支)。
-- [历史阶段归档索引](docs/superpowers/archive/README.md)，仅在阶段收尾或回溯证据时读取。
-- [补发单排除与历史反馈归档](docs/superpowers/archive/2026-11-23-erp-reshipment-and-feedback/neat-handoff.md)，用于回溯类型依据和验证结果。
+- 查详情发货运单的来源、赠品采集范围和旧记录字段，见[采集数据合约](docs/collect-schema.md#erpsearches--gifterpsearches-字段erp-search-采集)。
+- 回溯补发单排除、历史反馈或详情运单验证时，从[历史归档索引](docs/superpowers/archive/README.md)进入。

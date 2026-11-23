@@ -4,6 +4,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
+const { inferDecision } = require('../../lib/infer');
 
 const {
   proveRefundOnlySafeTracking,
@@ -184,6 +185,28 @@ test('人工 hint 覆盖的同意决定永远不能进入自动门禁', () => {
     exactCollectedData(),
     { type: '退货退款', hint: '同意退款' },
   ), false);
+});
+
+test('ERP 主品和赠品均无单号时，仅鲸灵有明确发货运单才转物流人工核查', () => {
+  const data = refundOnlyUnshippedData();
+  data.erpSearch = data.erpSearches[0];
+  const item = { type: '仅退款' };
+  for (const [text, expectedAction] of [
+    ['查看物流\n物流单号：\nYT10000000001\n复制', 'escalate'],
+    ['查看物流\n暂无信息\n关闭', 'approve'],
+    ['查看物流\n物流单号：\n暂无信息', 'approve'],
+    ['退货物流单号：YT10000000002', 'approve'],
+  ]) {
+    data.logistics.packages = [{ text }];
+    const decision = inferDecision({ collectedData: data }, item);
+    assert.equal(decision.action, expectedAction, text);
+    if (expectedAction === 'escalate') assert.match(decision.reason, /物流采集不完整/);
+    assert.deepEqual(decision.courierActions, []);
+  }
+  data.logistics.packages = [{ text: '物流单号：YT10000000001' }];
+  assert.equal(shouldAutoExecute(refundOnlyDecision(), data, item), false);
+  data.logistics.packages = [{ text: '查看物流\n暂无信息\n关闭' }];
+  assert.equal(shouldAutoExecute(inferDecision({ collectedData: data }, item), data, item), true);
 });
 
 test('多拍拍错仅退款的主品和赠品均严格证明未发货时允许自动执行', () => {

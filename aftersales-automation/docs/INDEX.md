@@ -1,6 +1,6 @@
 # 鲸灵售后处理规则索引（Agent 必读入口）
 
-已完成历史阶段统一从 `docs/superpowers/archive/README.md` 进入；历史归档只用于追溯，不作为当前规则依据。
+已完成阶段的验证与交付记录见[历史归档索引](superpowers/archive/README.md)。
 
 ---
 

@@ -14,20 +14,18 @@ node cli.js read-ticket <工单号>
 ```
 
 记录：
-- `subBizOrderDetailDTO[0].subBizOrderId` — 主子订单号
-- `subBizOrderDetailDTO[0].afterSaleNum` — 买家申请退款套数
-- `subBizOrderDetailDTO[0].spuBarcode` — 货号（套件判断时用）
-- `giftSubBizOrderDetailDTO[0].subBizOrderId` — 赠品子订单号（如有）
+- 对每个主子订单记录 `subBizOrderId`、买家申请退款套数 `afterSaleNum` 和货号 `spuBarcode`。
+- 有赠品时，从 `giftSubBizOrderDetailDTO` 逐个读取真实的 `subBizOrderId`。
 
 ### Step 2：ERP 获取完整发货包裹列表
 
 > ⚠️ 以 ERP 行数为准，ERP 行数 > 鲸灵弹窗 tab 数时以 ERP 为准
 
 ```bash
-# 搜主子订单号，记录所有行的快递单号 + 每行发货件数
+# 逐个搜主子订单号，记录所有行的快递单号及发货件数
 node cli.js erp-search <主子订单号>
 
-# 若有赠品
+# 有赠品时逐个搜赠品子订单号
 node cli.js erp-search <赠品子订单号>
 ```
 
@@ -71,11 +69,10 @@ node cli.js erp-logistics 0
 > ⚠️ 鲸灵物流可能不更新退回状态，ERP 物流为第一补充核查来源；只有这两个来源不足以完成既有物流分支判断时才启用百度异常补证。
 
 ```
-所有包裹均有退回物流（鲸灵或ERP任一源）
-  ├─ 有赠品且赠品物流未退回 → ⚠️ 上报人工（主品退回但赠品未退回，需人工确认）
-  └─ 无赠品 或 赠品也已退回 → ✅ 同意退款（Step 4a）
-任意包裹无退回物流 → 进入 Step 4（看无退回包裹的最新节点）
-注：赠品物流校验只在"主品全部退回准备同意"时生效；主品未退回时直接按主品状态处理
+按主品和赠品的运单逐一核查
+  ├─ 所有已发出包裹均确认退回，其他行也已核验通过 → 同意退款（Step 4a）
+  ├─ 主品已退回，未退回的赠品均确认在途 → 推荐人工拒绝，仅这些赠品运单进入拦截候选
+  └─ 其余情况按各包裹的实际节点核对；资料不足时转人工
 ```
 
 **特殊情况：部分退回 + 部分在途**

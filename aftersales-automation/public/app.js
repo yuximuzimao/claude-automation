@@ -1172,21 +1172,22 @@ function renderBody(item, sim, mode) {
   const subOrder = ticket.subOrders && ticket.subOrders[0];
   const allSubOrderIds = (ticket.subOrders || []).map(function(s){ return s.id; }).filter(Boolean).join(', ');
   const allGiftIds = (ticket.gifts || []).map(function(g){ return g.id; }).filter(Boolean).join(', ');
-  // 汇总所有发货快递单号
-  var allShipTrackings = [];
-  var seen = {};
-  function addTrackings(data) {
-    var rows = (data && data.rows && data.rows.rows) || [];
-    rows.forEach(function(r){
-      var ts = (r.trackings && r.trackings.length) ? r.trackings : (r.tracking ? [r.tracking] : []);
-      ts.forEach(function(t){ if (t && !seen[t]) { seen[t] = true; allShipTrackings.push(t); } });
-    });
+  const shipTrackings = new Set();
+  const mainSearches = cd.erpSearches?.length ? cd.erpSearches : [cd.erpSearch];
+  const giftSearches = cd.giftErpSearches?.length ? cd.giftErpSearches : [cd.giftErpSearch];
+  for (const search of [...mainSearches, ...giftSearches]) {
+    for (const row of search?.rows?.rows || []) {
+      for (const value of [...(row.trackings || []), row.tracking]) {
+        const tracking = String(value ?? '').trim();
+        if (tracking) shipTrackings.add(tracking);
+      }
+    }
   }
-  if (cd.erpSearches && cd.erpSearches.length) {
-    cd.erpSearches.forEach(function(es){ addTrackings(es); });
-  } else {
-    addTrackings(cd.erpSearch);
-    if (cd.giftErpSearch) addTrackings(cd.giftErpSearch);
+  const returnTracking = String(ticket.returnTracking || '').trim();
+  for (const pkg of cd.logistics?.packages || []) {
+    // 只取包裹的单号字段，避免把退货单号或轨迹正文里的号码当作发货运单。
+    const match = pkg?.text?.match(/^[ \t]*(?:发货)?物流单号[：:]\s*([A-Za-z0-9][A-Za-z0-9-]*)(?=\s|$)/m);
+    if (match && match[1] !== returnTracking) shipTrackings.add(match[1]);
   }
 
   // ── 售后申请信息块 ────────────────────────────────────────────
@@ -1215,7 +1216,7 @@ function renderBody(item, sim, mode) {
     ['物流状态', subOrder && subOrder.logistics],
     ['赠品', allGiftIds || null],
     ['退货快递', ticket.returnTracking],
-    ['发货快递', allShipTrackings.length ? allShipTrackings.join(', ') : null],
+    ['发货快递', [...shipTrackings].join(', ')],
     ['历史售后', ticket.afterSaleCount ? `${ticket.afterSaleCount} 次` : null],
     ['平台阶段', platformStage ? (platformStage.raw || '未读取到') : null],
     ['ERP状态', cd.erpSearch && cd.erpSearch.status],

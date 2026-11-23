@@ -719,7 +719,8 @@ function inferRefundOnly({ cd, ticket, queueItem, s, fin }) {
   }
 
   const trackingEvaluation = evaluateRefundOnlyTrackings(cd, allRows);
-  if (trackingEvaluation.trackings.length > 0) {
+  const hasErpTracking = trackingEvaluation.trackings.length > 0;
+  if (hasErpTracking) {
     const outcomeLabels = {
       returned: '已退回',
       not_picked_up: '未揽收',
@@ -734,12 +735,21 @@ function inferRefundOnly({ cd, ticket, queueItem, s, fin }) {
       label: '逐行物流核验',
       value: `单号${trackingEvaluation.trackings.length}个：${outcomeDetails}`,
     });
+  }
 
-    if (trackingEvaluation.missingFromErpRows.length > 0) {
-      s({ type: 'branch', text: '上报 → 鲸灵存在未包含在ERP行中的快递单号，采集不完整' });
-      return fin(escalate('物流采集不完整：鲸灵存在ERP行中未采集到的快递单号，需人工核查'));
-    }
+  // ERP 全无单号时，只认鲸灵发货包裹里的单号字段，排除退货单号和占位文案。
+  const hasUnmatchedJlTracking = hasErpTracking
+    ? trackingEvaluation.missingFromErpRows.length > 0
+    : (cd.logistics?.packages || []).some(pkg => {
+        const match = pkg?.text?.match(/^[ \t]*(?:发货)?物流单号[：:]\s*([A-Za-z0-9][A-Za-z0-9-]*)(?=\s|$)/m);
+        return match && match[1] !== String(ticket.returnTracking || '').trim();
+      });
+  if (hasUnmatchedJlTracking) {
+    s({ type: 'branch', text: '上报 → 鲸灵存在未包含在ERP行中的快递单号，采集不完整' });
+    return fin(escalate('物流采集不完整：鲸灵存在ERP行中未采集到的快递单号，需人工核查'));
+  }
 
+  if (hasErpTracking) {
     const unreportedTrackings = findUnreportedShipmentTrackings(cd, ticket, trackingEvaluation);
     if (unreportedTrackings.length) {
       const reason = `鲸灵子订单显示「准备发货」，物流显示「暂无信息」。ERP 运单 ${unreportedTrackings.join('、')} 已有揽收或发出记录。`;
