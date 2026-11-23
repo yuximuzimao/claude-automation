@@ -7,7 +7,7 @@ import queue
 import threading
 import time
 import tkinter as tk
-from tkinter import ttk
+from tkinter import messagebox, ttk
 from typing import Callable, Mapping
 
 from .audit_runner import (
@@ -2597,27 +2597,39 @@ class OrderReviewWindow:
         ):
             self.status.set("数量尚未确认，请按回车，再保存方案。")
             return
+        self._submit_package_save()
+
+    def _submit_package_save(self) -> None:
         self._package_action(self._confirm_package_plan)
 
     def _confirm_package_plan(self) -> None:
-        remaining_quantity = self.package_workflow.remaining_quantity
+        target, note = self._prepare_package_save(self.package_workflow)
+        if target is not None:
+            self._active_package_id = target
+        self._confirm_workflow(self.package_workflow, note)
+        self._package_feedback = self.package_workflow.confirmation_note
+        self._audit_feedback = ""
+
+    @staticmethod
+    def _prepare_package_save(workflow: PackagePlanWorkflow) -> tuple[str | None, str]:
+        remaining_quantity = workflow.remaining_quantity
+        target_package_id = None
         auto_fill_note = ""
         if remaining_quantity > 0:
             moved, target_package_id, created = (
-                self.package_workflow.move_remaining_to_final_package()
+                workflow.move_remaining_to_final_package()
             )
-            self._active_package_id = target_package_id
             auto_fill_note = (
                 f"保存时已将剩余 {moved} 件自动生成最后一个包裹。"
                 if created
                 else f"保存时已将剩余 {moved} 件归入最后一个空包裹。"
             )
-        self.package_workflow.confirm()
-        self.package_workflow.confirmation_note = (
-            f"{auto_fill_note}{self.package_workflow.confirmation_note}"
-        )
-        self._package_feedback = self.package_workflow.confirmation_note
-        self._audit_feedback = ""
+        return target_package_id, auto_fill_note
+
+    @staticmethod
+    def _confirm_workflow(workflow: PackagePlanWorkflow, note: str) -> None:
+        workflow.confirm()
+        workflow.confirmation_note = f"{note}{workflow.confirmation_note}"
 
     def _confirm_freight(self) -> None:
         self.package_workflow.confirm_freight()
@@ -3079,7 +3091,129 @@ class OrderReviewWindow:
         self.root.destroy()
 
 
-def run_app(memory_diagnostics: MemoryDiagnostics | None = None) -> None:
+class VerifiedSaveWindow(OrderReviewWindow):
+    """日常浮窗与隔离验收共用同一保存及切单门禁。"""
+
+    def __init__(self, root, **kwargs):
+        self.save_thread = None
+        self.save_failed = False
+        self._finishing_save = False
+        self._save_results = queue.SimpleQueue()
+        super().__init__(root, **kwargs)
+
+    def _start_single_order_audit(self, plan):
+        if not self.switch_blocked:
+            super()._start_single_order_audit(plan)
+
+    def _start_mixed_order_split(self, plan):
+        if not self.switch_blocked:
+            super()._start_mixed_order_split(plan)
+
+    @property
+    def switch_blocked(self):
+        wf = self.package_workflow
+        editable_draft = wf.draft is not None and (
+            self._show_package_editor or not wf.auto_adopted_recommendation or wf.recommendation_modified
+        )
+        return self.save_thread is not None or self._finishing_save or self.save_failed or editable_draft or wf.freight_pending
+
+    def _sync_switch_controls(self):
+        state = "disabled" if self.switch_blocked else "normal"
+        self.refresh_button.configure(state=state)
+        self.auto_refresh_button.configure(state=state)
+
+    def _render_view(self, view, *, reset_scroll=True):
+        super()._render_view(view, reset_scroll=reset_scroll)
+        self._sync_switch_controls()
+
+    def refresh(self, **kwargs):
+        if not self.switch_blocked:
+            super().refresh(**kwargs)
+
+    def _can_poll_order_identity(self):
+        return not self.switch_blocked and super()._can_poll_order_identity()
+
+    def _toggle_auto_refresh(self):
+        if not self.switch_blocked:
+            super()._toggle_auto_refresh()
+
+    def _package_action(self, action):
+        if self.save_thread is None:
+            super()._package_action(action)
+
+    def _render_package_workspace(self, placeholder):
+        if self.save_thread is not None:
+            self._render_package_heading("正在保存…")
+        else:
+            super()._render_package_workspace(placeholder)
+
+    def _submit_package_save(self):
+        if self.save_thread is not None or self._audit_running or self.package_workflow.draft is None:
+            return
+        pending = self.package_workflow.confirmation_copy()
+
+        def persist():
+            try:
+                target, note = OrderReviewWindow._prepare_package_save(pending)
+                OrderReviewWindow._confirm_workflow(pending, note)
+            except Exception as exc:
+                self._save_results.put((None, None, str(exc) or type(exc).__name__))
+            else:
+                self._save_results.put((pending, target, ""))
+
+        self.save_thread = threading.Thread(target=persist, name="order-review-sqlite-save")
+        self._order_watch_generation += 1
+        self._reset_order_change_candidate()
+        self._rerender_current_snapshot()
+        self.status.set("正在保存…")
+        self.root.update_idletasks()
+        try:
+            self.save_thread.start()
+        except RuntimeError as exc:
+            self._save_results.put((None, None, str(exc)))
+        self.root.after(10, self._finish_save)
+
+    def _finish_save(self):
+        try:
+            pending, target, error = self._save_results.get_nowait()
+        except queue.Empty:
+            self.root.after(10, self._finish_save)
+            return
+        if self.save_thread.ident is not None:
+            self.save_thread.join()
+        self._finishing_save = True
+        self.save_failed = pending is None
+        self.save_thread = None
+        if self.save_failed:
+            self._package_feedback = f"保存失败，草稿已保留。{error}"
+        else:
+            self.package_workflow = pending
+            if target:
+                self._active_package_id = target
+            self._package_feedback = pending.confirmation_note
+            self._audit_feedback = ""
+        self._rerender_current_snapshot()
+        if self.save_failed:
+            self.status.set("保存失败，草稿已保留。请重试后再切单。")
+        self._finishing_save = False
+        self._sync_switch_controls()
+
+    def close(self):
+        if self.save_thread is not None:
+            self.status.set("正在保存，完成前不能关闭。")
+            return
+        if self.switch_blocked and not messagebox.askyesno(
+            "关闭审单浮窗", "放弃尚未保存的草稿并关闭窗口？", parent=self.root
+        ):
+            return
+        super().close()
+
+
+
+def run_app(memory_diagnostics: MemoryDiagnostics | None = None, *, repository=None) -> None:
     root = tk.Tk()
-    OrderReviewWindow(root, memory_diagnostics=memory_diagnostics)
+    window = VerifiedSaveWindow(root, memory_diagnostics=memory_diagnostics, repository=repository)
+    root.after_idle(lambda: print(
+        f"审单浮窗就绪 pid={os.getpid()} 仓库={window.package_workflow.repository.path} "
+        f"自动刷新={window._auto_refresh_enabled}", flush=True))
     root.mainloop()

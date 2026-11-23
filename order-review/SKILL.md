@@ -24,7 +24,9 @@ description: 审单项目导航：装箱辅助、日常浮窗、活动资料核�
 | ERP审核/拆分与读取 | `docs/rules/erp-execution.md`；`src/order_review/audit_runner.py`、`split_runner.py`、`erp_reader.py` |
 | 原单、草稿和推荐 | `package_plan.py`、`package_workflow.py`、`recommendations.py`（均在`src/order_review/`） |
 | 尺寸与单箱求解 | 纸箱/规则 `data/packing-dimensions.json`；单品尺寸 `data/packing-product-dimensions.json`；`dimension_catalog.py`、`carton_packing.py` |
-| 案例/备份/回放 | `docs/usage.md`；`case_repository.py`、`case_restore.py`、`case_replay.py`、`packing_case_audit.py` |
+| 正式案例、恢复与工作区归档 | [数据与维护命令](docs/usage.md#本地案例数据)；`sqlite_case_repository.py`、`sqlite_maintenance.py`、`case_audit.py`、`case_restore.py` |
+| 历史回放 | `case_replay.py`、`packing_case_audit.py` |
+| SQLite 保存副本验收 | [离线浮窗及复测命令](docs/usage.md#sqlite-离线副本浮窗) |
 | 界面 | 审单浮窗：`src/order_review/ui.py`；装箱实验：`src/order_review/packing_simulator_web.py`、`packing_simulator_service.py`、`packing_simulator_static/` |
 | 历史证据 | `docs/archive/README.md` 按阶段查阅；方向修正证据：`docs/archive/2026-10-11-project-direction-and-step-scripts/neat-handoff.md` |
 
@@ -67,3 +69,5 @@ description: 审单项目导航：装箱辅助、日常浮窗、活动资料核�
 - `src/order_review/`、`tests/`、`pyproject.toml`
 - `docs/archive/2026-11-23-package-quantity-input/neat-handoff.md`
 - `docs/archive/2026-11-23-packing-experiment-inputs/neat-handoff.md`
+
+- `src/order_review/` 中的 `sqlite_case_repository.py`、`sqlite_maintenance.py`、`sqlite_migrate.py` 负责案例存储、运维及 JSON 迁入；`sqlite_trial.py`、`sqlite_trial_data.py` 仅用于离线副本。按钮复测见 `scripts/benchmark-sqlite-save.py`。

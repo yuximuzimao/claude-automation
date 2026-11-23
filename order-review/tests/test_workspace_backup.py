@@ -1,313 +1,173 @@
+import hashlib
 import json
 import os
 from pathlib import Path
 import subprocess
+import sys
+import tarfile
+
+import pytest
+
+from order_review.case_repository import Decision, DecisionSource
+from order_review.models import OrderSnapshot, Product
+from order_review.package_plan import PackageDraft, SourceSnapshot
+from order_review.sqlite_case_repository import SqliteCaseRepository
 
 
-def _valid_cases() -> dict[str, object]:
-    return {
-        "schemaVersion": 1,
-        "cases": [],
-        "orderAssignments": [],
-        "ruleStats": {},
-    }
+PROJECT = Path(__file__).resolve().parents[2]
 
 
-def _valid_event() -> dict[str, object]:
-    return {
-        "schemaVersion": 1,
-        "eventId": "event-1",
-        "occurredAt": "2026-07-23T01:00:00Z",
-        "eventType": "shown",
-        "applicationSessionId": "session-1",
-        "orderSignature": "order-1",
-        "recommendationId": "rule-1",
-        "ruleId": "rule-1",
-        "matchType": "exact_structure",
-        "algorithmVersion": 1,
-        "sourceCaseIds": ["case-1"],
-    }
+@pytest.fixture
+def repository(tmp_path):
+    empty = {"schemaVersion": 1, "cases": [], "orderAssignments": [], "ruleStats": {}}
+    return SqliteCaseRepository.import_copy(tmp_path / "application-support" / "sqlite", [empty])
 
 
-def test_workspace_backup_includes_cases_and_keeps_multiple_generations(tmp_path):
-    workspace = tmp_path / "workspace"
-    workspace.mkdir()
-    (workspace / "marker.txt").write_text("workspace", encoding="utf-8")
-    case_file = tmp_path / "application-support" / "cases.json"
-    case_file.parent.mkdir()
-    case_file.write_text(json.dumps(_valid_cases()), encoding="utf-8")
-    event_file = tmp_path / "application-support" / "recommendation-events.jsonl"
-    event_file.write_text(
-        json.dumps(_valid_event(), ensure_ascii=False) + "\n",
-        encoding="utf-8",
+def save_case(repo, n, **options):
+    order_id = f"local-{n}"
+    order = OrderSnapshot(
+        is_expanded=True, system_order_id=order_id,
+        products=[Product(title="样品", standard_name="样品", short_name="样品",
+                          merchant_code="sample", quantity=3, platform_order_number=order_id)],
     )
-    backup_dir = tmp_path / "backups"
-    project_root = Path(__file__).resolve().parents[2]
-    script = project_root / "backup-workspace.sh"
-    source_dir = project_root / "order-review" / "src"
+    source = SourceSnapshot.from_order_snapshot(order)
+    plan = PackageDraft.single_package(source).confirm(source)
+    return repo.confirm(source, plan, Decision(source=DecisionSource.MANUAL), **options)
+
+
+def valid_event():
+    return {
+        "schemaVersion": 1, "eventId": "event-1", "occurredAt": "2026-07-23T01:00:00Z",
+        "eventType": "shown", "applicationSessionId": "session-1", "orderSignature": "order-1",
+        "recommendationId": "rule-1", "ruleId": "rule-1", "matchType": "exact_structure",
+        "algorithmVersion": 1, "sourceCaseIds": ["case-1"],
+    }
+
+
+def run_archive(tmp_path, repo, expected=0, **settings):
+    workspace = tmp_path / "workspace"
+    workspace.mkdir(exist_ok=True)
+    (workspace / "marker.txt").write_text("workspace survives")
+    backup_dir = tmp_path / "archives"
+    health = backup_dir / "order-review-health.txt"
     env = {
         **os.environ,
         "WORKSPACE_BACKUP_SOURCE_DIR": str(workspace),
         "WORKSPACE_BACKUP_DIR": str(backup_dir),
         "WORKSPACE_BACKUP_KEEP": "2",
-        "ORDER_REVIEW_CASE_FILE": str(case_file),
-        "ORDER_REVIEW_EVENT_FILE": str(event_file),
-        "ORDER_REVIEW_HEALTH_FILE": str(backup_dir / "order-review-health.txt"),
-        "ORDER_REVIEW_SOURCE_DIR": str(source_dir),
-        "ORDER_REVIEW_PYTHON": os.environ.get(
-            "ORDER_REVIEW_PYTHON",
-            "/Users/chat/miniconda3/bin/python3.13",
-        ),
+        "ORDER_REVIEW_CASE_FILE": str(repo.path),
+        "ORDER_REVIEW_CASE_BACKUP_INCLUDE": "3",
+        "ORDER_REVIEW_EVENT_FILE": str(tmp_path / "events.jsonl"),
+        "ORDER_REVIEW_HEALTH_FILE": str(health),
+        "ORDER_REVIEW_SOURCE_DIR": str(PROJECT / "order-review" / "src"),
+        "ORDER_REVIEW_PYTHON": sys.executable,
+        **settings,
     }
+    result = subprocess.run([str(PROJECT / "backup-workspace.sh")], env=env, cwd=tmp_path,
+                            capture_output=True, text=True)
+    assert result.returncode == expected, result.stdout + result.stderr
+    report = dict(line.split("=", 1) for line in health.read_text().splitlines())
+    assert report["status"] == ("healthy" if expected == 0 else "degraded")
+    archive = Path(report["archive"])
+    assert archive.is_file() and archive.parent == backup_dir
+    return archive
 
+
+def extract(archive, dest):
+    with tarfile.open(archive) as bundle:
+        bundle.extractall(dest, filter="data")
+    assert (dest / "marker.txt").read_text() == "workspace survives"
+    return dest / "order-review-data"
+
+
+def sqlite_hashes(root):
+    return {hashlib.sha256(p.read_bytes()).hexdigest() for p in root.rglob("*.sqlite")}
+
+
+def test_archive_is_independent_and_preserves_versions_and_rotation(tmp_path, repository):
+    first = save_case(repository, 1)
+    save_case(repository, 1, previous_case_id=first.case_id)
+    expected_snapshot = repository.read_snapshot()
+    event = json.dumps(valid_event()) + "\n"
+    (tmp_path / "events.jsonl").write_text(event)
+    workspace_backup = tmp_path / "workspace" / "project" / "backups"
+    workspace_backup.mkdir(parents=True)
+    (workspace_backup / "private.txt").write_text("excluded")
     for _ in range(3):
-        subprocess.run([str(script)], env=env, check=True, capture_output=True)
+        archive = run_archive(tmp_path, repository)
 
-    archives = sorted(backup_dir.glob("workspace-*.tar.gz"))
-    assert len(archives) == 2
-    listing = subprocess.run(
-        ["tar", "tzf", str(archives[-1])],
-        check=True,
-        capture_output=True,
-        text=True,
-    ).stdout.splitlines()
-    assert any(item.endswith("marker.txt") for item in listing)
-    assert "order-review-data/cases.json" in listing
-    assert "order-review-data/recommendation-events.jsonl" in listing
-    assert "status=healthy" in (
-        backup_dir / "order-review-health.txt"
-    ).read_text(encoding="utf-8")
+    assert len(list(archive.parent.glob("workspace-*.tar.gz"))) == 2
+    dest = tmp_path / "unpacked"
+    exported = extract(archive, dest)
+    assert not (dest / "project" / "backups" / "private.txt").exists()
+    assert (exported / "recommendation-events.jsonl").read_text() == event
+    assert not (exported / "cases.json").exists()
+    repository.directory.rename(tmp_path / "original-offline")
+    reopened = SqliteCaseRepository(exported / "sqlite")
+    assert reopened.read_snapshot() == expected_snapshot
+    backup_entries = reopened._manifest()["backups"]
+    assert len(backup_entries) == 2
+    for filename, digest in backup_entries:
+        assert (reopened.directory / (filename + ".sha256")).is_file()
+        assert hashlib.sha256((reopened.directory / filename).read_bytes()).hexdigest() == digest
 
 
-def test_workspace_backup_quarantines_invalid_cases_without_blocking_workspace(
-    tmp_path,
-):
-    workspace = tmp_path / "workspace"
-    workspace.mkdir()
-    (workspace / "marker.txt").write_text("workspace survives", encoding="utf-8")
-    case_file = tmp_path / "cases.json"
-    case_file.write_text('{"schemaVersion":1,"cases":"broken"}', encoding="utf-8")
-    application_backups = tmp_path / "application-backups"
-    application_backups.mkdir()
-    (application_backups / "cases-20260723T010000000000Z.json").write_text(
-        json.dumps(_valid_cases()),
-        encoding="utf-8",
+def test_corrupt_active_preserved_and_latest_valid_backup_selected(tmp_path, repository):
+    for n in range(3):
+        save_case(repository, n)
+    manifest = repository._manifest()
+    damaged = b"broken active SQLite bytes"
+    (repository.directory / manifest["current"][0]).write_bytes(damaged)
+    newest, previous, oldest = manifest["backups"][:3]
+    (repository.directory / newest[0]).write_bytes(b"broken backup bytes")
+    archive = run_archive(tmp_path, repository, expected=3, ORDER_REVIEW_CASE_BACKUP_INCLUDE="1")
+    exported = extract(archive, tmp_path / "unpacked")
+    assert (exported / "ORDER_REVIEW_CASES_INVALID.txt").is_file()
+    quarantine = exported / "sqlite" / "quarantine"
+    assert any(p.read_bytes() == damaged for p in quarantine.iterdir() if p.is_file())
+    catalog = json.loads((exported / "sqlite" / "RECOVERY.json").read_text())
+    assert catalog["backups"] == [previous]
+    hashes = sqlite_hashes(exported / "sqlite")
+    assert previous[1] in hashes and oldest[1] not in hashes
+    assert not (exported / "sqlite" / "CURRENT.json").exists()
+
+
+def test_missing_manifest_keeps_recovery_points(tmp_path, repository):
+    for n in range(2):
+        save_case(repository, n)
+    newest = repository._manifest()["backups"][0]
+    repository.path.unlink()
+    archive = run_archive(tmp_path, repository, expected=3)
+    exported = extract(archive, tmp_path / "unpacked")
+    assert (exported / "ORDER_REVIEW_CASES_MISSING.txt").is_file()
+    recovery = json.loads((exported / "sqlite" / "RECOVERY.json").read_text())
+    assert newest in recovery["backups"]
+    assert not (exported / "sqlite" / "CURRENT.json").exists()
+    assert newest[1] in sqlite_hashes(exported / "sqlite")
+
+
+def test_invalid_events_mark_degraded_with_usable_case_store(tmp_path, repository):
+    save_case(repository, 1)
+    bad_event = b"{broken event}\n"
+    (tmp_path / "events.jsonl").write_bytes(bad_event)
+    exported = extract(run_archive(tmp_path, repository, expected=3), tmp_path / "unpacked")
+    assert (exported / "ORDER_REVIEW_EVENTS_INVALID.txt").is_file()
+    assert (exported / "recommendation-events.invalid.jsonl").read_bytes() == bad_event
+    assert SqliteCaseRepository(exported / "sqlite").read_snapshot() == repository.read_snapshot()
+
+
+def test_unexpected_export_failure_keeps_workspace_and_quarantines_partial_snapshot(tmp_path, repository):
+    stub = tmp_path / "failed-exporter"
+    stub.write_text(
+        '#!/bin/sh\n'
+        'while [ "$1" != "--destination" ]; do shift; done\n'
+        'mkdir -p "$2/sqlite"\n'
+        'echo partial > "$2/sqlite/CURRENT.json"\n'
+        'exit 2\n'
     )
-    backup_dir = tmp_path / "backups"
-    project_root = Path(__file__).resolve().parents[2]
-    script = project_root / "backup-workspace.sh"
-    env = {
-        **os.environ,
-        "WORKSPACE_BACKUP_SOURCE_DIR": str(workspace),
-        "WORKSPACE_BACKUP_DIR": str(backup_dir),
-        "WORKSPACE_BACKUP_KEEP": "2",
-        "ORDER_REVIEW_CASE_FILE": str(case_file),
-        "ORDER_REVIEW_CASE_BACKUP_DIR": str(application_backups),
-        "ORDER_REVIEW_EVENT_FILE": str(tmp_path / "missing-events.jsonl"),
-        "ORDER_REVIEW_HEALTH_FILE": str(backup_dir / "order-review-health.txt"),
-        "ORDER_REVIEW_SOURCE_DIR": str(project_root / "order-review" / "src"),
-        "ORDER_REVIEW_PYTHON": os.environ.get(
-            "ORDER_REVIEW_PYTHON",
-            "/Users/chat/miniconda3/bin/python3.13",
-        ),
-    }
-
-    result = subprocess.run(
-        [str(script)],
-        env=env,
-        check=False,
-        capture_output=True,
-        text=True,
-    )
-
-    assert result.returncode == 3
-    assert "archived as cases.invalid.json" in result.stderr
-    archives = sorted(backup_dir.glob("workspace-*.tar.gz"))
-    assert len(archives) == 1
-    listing = subprocess.run(
-        ["tar", "tzf", str(archives[0])],
-        check=True,
-        capture_output=True,
-        text=True,
-    ).stdout.splitlines()
-    assert any(item.endswith("marker.txt") for item in listing)
-    assert "order-review-data/cases.invalid.json" in listing
-    assert "order-review-data/cases.json" not in listing
-    assert "order-review-data/ORDER_REVIEW_CASES_INVALID.txt" in listing
-    assert (
-        "order-review-data/valid-case-backups/"
-        "cases-20260723T010000000000Z.json"
-    ) in listing
-    assert "status=degraded" in (
-        backup_dir / "order-review-health.txt"
-    ).read_text(encoding="utf-8")
-
-
-def test_workspace_backup_marks_missing_cases_degraded_and_keeps_valid_backup(
-    tmp_path,
-):
-    workspace = tmp_path / "workspace"
-    workspace.mkdir()
-    (workspace / "marker.txt").write_text("workspace survives", encoding="utf-8")
-    case_file = tmp_path / "missing" / "cases.json"
-    application_backups = tmp_path / "application-backups"
-    application_backups.mkdir()
-    valid_backup = application_backups / "pre-restore-20260724T010000000000Z.json"
-    valid_backup.write_text(json.dumps(_valid_cases()), encoding="utf-8")
-    backup_dir = tmp_path / "backups"
-    project_root = Path(__file__).resolve().parents[2]
-    env = {
-        **os.environ,
-        "WORKSPACE_BACKUP_SOURCE_DIR": str(workspace),
-        "WORKSPACE_BACKUP_DIR": str(backup_dir),
-        "ORDER_REVIEW_CASE_FILE": str(case_file),
-        "ORDER_REVIEW_CASE_BACKUP_DIR": str(application_backups),
-        "ORDER_REVIEW_EVENT_FILE": str(tmp_path / "missing-events.jsonl"),
-        "ORDER_REVIEW_HEALTH_FILE": str(backup_dir / "order-review-health.txt"),
-        "ORDER_REVIEW_SOURCE_DIR": str(project_root / "order-review" / "src"),
-        "ORDER_REVIEW_PYTHON": os.environ.get(
-            "ORDER_REVIEW_PYTHON",
-            "/Users/chat/miniconda3/bin/python3.13",
-        ),
-    }
-
-    result = subprocess.run(
-        [str(project_root / "backup-workspace.sh")],
-        env=env,
-        check=False,
-        capture_output=True,
-        text=True,
-    )
-
-    assert result.returncode == 3
-    assert "cases not found" in result.stderr
-    archive = next(backup_dir.glob("workspace-*.tar.gz"))
-    listing = subprocess.run(
-        ["tar", "tzf", str(archive)],
-        check=True,
-        capture_output=True,
-        text=True,
-    ).stdout.splitlines()
-    assert any(item.endswith("marker.txt") for item in listing)
-    assert "order-review-data/cases.json" not in listing
-    assert "order-review-data/ORDER_REVIEW_CASES_MISSING.txt" in listing
-    assert (
-        "order-review-data/valid-case-backups/"
-        "pre-restore-20260724T010000000000Z.json"
-    ) in listing
-    marker = subprocess.run(
-        [
-            "tar",
-            "xOzf",
-            str(archive),
-            "order-review-data/ORDER_REVIEW_CASES_MISSING.txt",
-        ],
-        check=True,
-        capture_output=True,
-        text=True,
-    ).stdout
-    assert "正式 cases.json 不存在" in marker
-    assert "附带有效应用内备份：1" in marker
-    assert "status=degraded" in (
-        backup_dir / "order-review-health.txt"
-    ).read_text(encoding="utf-8")
-
-
-def test_workspace_backup_uses_newest_valid_backup_across_prefixes(tmp_path):
-    workspace = tmp_path / "workspace"
-    workspace.mkdir()
-    (workspace / "marker.txt").write_text("workspace", encoding="utf-8")
-    case_file = tmp_path / "cases.json"
-    case_file.write_text('{"schemaVersion":1,"cases":"broken"}', encoding="utf-8")
-    application_backups = tmp_path / "application-backups"
-    application_backups.mkdir()
-    older_restore = application_backups / (
-        "pre-restore-20260724T120000000000Z.json"
-    )
-    newer_cases = application_backups / "cases-20260724T130000000000Z.json"
-    older_restore.write_text(json.dumps(_valid_cases()), encoding="utf-8")
-    newer_cases.write_text(json.dumps(_valid_cases()), encoding="utf-8")
-    backup_dir = tmp_path / "backups"
-    project_root = Path(__file__).resolve().parents[2]
-    env = {
-        **os.environ,
-        "WORKSPACE_BACKUP_SOURCE_DIR": str(workspace),
-        "WORKSPACE_BACKUP_DIR": str(backup_dir),
-        "ORDER_REVIEW_CASE_FILE": str(case_file),
-        "ORDER_REVIEW_CASE_BACKUP_DIR": str(application_backups),
-        "ORDER_REVIEW_CASE_BACKUP_INCLUDE": "1",
-        "ORDER_REVIEW_EVENT_FILE": str(tmp_path / "missing-events.jsonl"),
-        "ORDER_REVIEW_SOURCE_DIR": str(project_root / "order-review" / "src"),
-        "ORDER_REVIEW_PYTHON": os.environ.get(
-            "ORDER_REVIEW_PYTHON",
-            "/Users/chat/miniconda3/bin/python3.13",
-        ),
-    }
-
-    result = subprocess.run(
-        [str(project_root / "backup-workspace.sh")],
-        env=env,
-        check=False,
-        capture_output=True,
-        text=True,
-    )
-
-    assert result.returncode == 3
-    archive = next(backup_dir.glob("workspace-*.tar.gz"))
-    listing = subprocess.run(
-        ["tar", "tzf", str(archive)],
-        check=True,
-        capture_output=True,
-        text=True,
-    ).stdout.splitlines()
-    assert (
-        "order-review-data/valid-case-backups/"
-        "cases-20260724T130000000000Z.json"
-    ) in listing
-    assert (
-        "order-review-data/valid-case-backups/"
-        "pre-restore-20260724T120000000000Z.json"
-    ) not in listing
-
-
-def test_workspace_backup_marks_invalid_events_as_degraded(tmp_path):
-    workspace = tmp_path / "workspace"
-    workspace.mkdir()
-    (workspace / "marker.txt").write_text("workspace", encoding="utf-8")
-    case_file = tmp_path / "cases.json"
-    case_file.write_text(json.dumps(_valid_cases()), encoding="utf-8")
-    event_file = tmp_path / "recommendation-events.jsonl"
-    event_file.write_text("{broken event}\n", encoding="utf-8")
-    backup_dir = tmp_path / "backups"
-    project_root = Path(__file__).resolve().parents[2]
-    env = {
-        **os.environ,
-        "WORKSPACE_BACKUP_SOURCE_DIR": str(workspace),
-        "WORKSPACE_BACKUP_DIR": str(backup_dir),
-        "ORDER_REVIEW_CASE_FILE": str(case_file),
-        "ORDER_REVIEW_EVENT_FILE": str(event_file),
-        "ORDER_REVIEW_SOURCE_DIR": str(project_root / "order-review" / "src"),
-        "ORDER_REVIEW_PYTHON": os.environ.get(
-            "ORDER_REVIEW_PYTHON",
-            "/Users/chat/miniconda3/bin/python3.13",
-        ),
-    }
-
-    result = subprocess.run(
-        [str(project_root / "backup-workspace.sh")],
-        env=env,
-        check=False,
-        capture_output=True,
-        text=True,
-    )
-
-    assert result.returncode == 3
-    archive = next(backup_dir.glob("workspace-*.tar.gz"))
-    listing = subprocess.run(
-        ["tar", "tzf", str(archive)],
-        check=True,
-        capture_output=True,
-        text=True,
-    ).stdout.splitlines()
-    assert "order-review-data/recommendation-events.invalid.jsonl" in listing
-    assert "order-review-data/ORDER_REVIEW_EVENTS_INVALID.txt" in listing
+    stub.chmod(0o700)
+    exported = extract(run_archive(tmp_path, repository, expected=3, ORDER_REVIEW_PYTHON=str(stub)),
+                       tmp_path / "unpacked")
+    assert (exported / "ORDER_REVIEW_CASES_ARCHIVE_FAILED.txt").is_file()
+    assert not (exported / "sqlite" / "CURRENT.json").exists()
+    assert (exported / "sqlite.incomplete" / "CURRENT.json").read_text() == "partial\n"

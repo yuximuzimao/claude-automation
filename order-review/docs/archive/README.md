@@ -4,6 +4,10 @@
 
 当前状态：`../CURRENT.md`；使用入口：`../../README.md`。长期业务约束：`../2026-07-23-package-rule-foundation.md`。
 
+## 2026-11-24 正式案例库迁移到 SQLite
+
+- [迁移记录](2026-11-24-sqlite-migration/neat-handoff.md)收录副本保存耗时、正式切换前后的案例与版本链对账及回退材料。
+
 ## 2026-11-23 装箱实验商品选择与数量编辑
 
 - [阶段归档](2026-11-23-packing-experiment-inputs/neat-handoff.md)记录连续加入、数量提交、原箱候选和迟到响应的回归验证。

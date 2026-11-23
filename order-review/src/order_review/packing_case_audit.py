@@ -13,7 +13,7 @@ from .carton_packing import (
     PackingLine,
     assess_catalog_carton,
 )
-from .case_repository import ConfirmedCase, JsonCaseRepository, default_case_path
+from .case_repository import ConfirmedCase, open_case_repository, default_case_path
 from .dimension_catalog import (
     DEFAULT_DIMENSION_CATALOG_PATH,
     ConfirmedCapacityEvidence,
@@ -662,7 +662,7 @@ def main() -> int:
     case_path = Path(args.cases)
     dimension_path = Path(args.dimensions)
     report = build_packing_case_audit(
-        JsonCaseRepository(case_path).list_cases(),
+        open_case_repository(case_path).list_cases(),
         DimensionCatalog.load(dimension_path),
         case_path=str(case_path),
         dimension_catalog_path=str(dimension_path),

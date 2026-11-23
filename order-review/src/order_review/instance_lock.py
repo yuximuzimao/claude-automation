@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from .case_repository import default_case_path
+from .case_repository import default_case_path, sidecar_directory
 from .file_lock import FileLock, FileLockError
 
 
@@ -15,7 +15,7 @@ def default_instance_lock_path() -> Path:
 
 
 def instance_lock_path_for_case(case_path: str | Path) -> Path:
-    return Path(case_path).with_name("order-review.instance.lock")
+    return sidecar_directory(case_path) / "order-review.instance.lock"
 
 
 class SingleInstanceGuard:

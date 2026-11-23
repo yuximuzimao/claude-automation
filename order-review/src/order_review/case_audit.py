@@ -5,7 +5,8 @@ import json
 from pathlib import Path
 
 from .case_repository import default_case_path
-from .case_validation import AuditIssue, CaseAuditReport, audit_case_file
+from .case_validation import AuditIssue, CaseAuditReport
+from .sqlite_maintenance import audit_path
 
 
 def _render_text(report: CaseAuditReport) -> str:
@@ -42,7 +43,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("--json", action="store_true", help="输出 JSON")
     args = parser.parse_args(argv)
-    report = audit_case_file(args.path)
+    report = audit_path(args.path)
     if args.json:
         print(json.dumps(report.to_dict(), ensure_ascii=False, indent=2))
     else:

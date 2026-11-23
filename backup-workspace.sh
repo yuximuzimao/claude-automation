@@ -4,9 +4,8 @@ set -euo pipefail
 BACKUP_SOURCE_DIR="${WORKSPACE_BACKUP_SOURCE_DIR:-/Users/chat/claude}"
 BACKUP_DIR="${WORKSPACE_BACKUP_DIR:-/Users/chat/backups}"
 BACKUP_KEEP="${WORKSPACE_BACKUP_KEEP:-1}"
-CASE_FILE="${ORDER_REVIEW_CASE_FILE:-/Users/chat/Library/Application Support/Order Review/cases.json}"
+CASE_FILE="${ORDER_REVIEW_CASE_FILE:-/Users/chat/Library/Application Support/Order Review/sqlite/CURRENT.json}"
 EVENT_FILE="${ORDER_REVIEW_EVENT_FILE:-/Users/chat/Library/Application Support/Order Review/recommendation-events.jsonl}"
-CASE_BACKUP_DIR="${ORDER_REVIEW_CASE_BACKUP_DIR:-/Users/chat/Library/Application Support/Order Review/backups}"
 CASE_BACKUP_INCLUDE="${ORDER_REVIEW_CASE_BACKUP_INCLUDE:-3}"
 ORDER_REVIEW_SOURCE_DIR="${ORDER_REVIEW_SOURCE_DIR:-/Users/chat/claude/order-review/src}"
 ORDER_REVIEW_PYTHON="${ORDER_REVIEW_PYTHON:-/Users/chat/miniconda3/bin/python3.13}"
@@ -39,82 +38,22 @@ trap cleanup EXIT
 
 mkdir -p "$STAGING_DIR/order-review-data"
 
-COPIED_CASE_BACKUPS=0
-copy_valid_case_backups() {
-  local listing_path
-  local candidate
-  listing_path="$STAGING_DIR/order-review-data/.valid-case-backups.list"
-  COPIED_CASE_BACKUPS=0
-  mkdir -p "$STAGING_DIR/order-review-data/valid-case-backups"
-  if ! PYTHONPATH="$ORDER_REVIEW_SOURCE_DIR" \
-    "$ORDER_REVIEW_PYTHON" -m order_review.case_restore \
-    --list \
-    --paths-only \
-    --target "$CASE_FILE" \
-    --backup-dir "$CASE_BACKUP_DIR" \
-    --limit "$CASE_BACKUP_INCLUDE" > "$listing_path"; then
-    rm -f "$listing_path"
-    echo "[backup] warning: failed to enumerate valid order-review backups" >&2
-    return 1
-  fi
-  while IFS= read -r candidate; do
-    if [[ -z "$candidate" ]]; then
-      continue
-    fi
-    if cp -p "$candidate" "$STAGING_DIR/order-review-data/valid-case-backups/"; then
-      COPIED_CASE_BACKUPS=$((COPIED_CASE_BACKUPS + 1))
-    else
-      echo "[backup] warning: failed to copy order-review backup: $candidate" >&2
-    fi
-  done < "$listing_path"
-  rm -f "$listing_path"
-}
-
-if [[ -f "$CASE_FILE" ]]; then
-  cp -p "$CASE_FILE" "$STAGING_DIR/order-review-data/cases.json"
-  if PYTHONPATH="$ORDER_REVIEW_SOURCE_DIR" \
-    "$ORDER_REVIEW_PYTHON" -m order_review.case_audit \
-    --path "$STAGING_DIR/order-review-data/cases.json" >/dev/null; then
-    :
-  else
-    DEGRADED=1
-    mv \
-      "$STAGING_DIR/order-review-data/cases.json" \
-      "$STAGING_DIR/order-review-data/cases.invalid.json"
-    {
-      echo "ORDER_REVIEW_CASES_INVALID"
-      echo "正式 cases.json 未通过健康检查，未作为有效正式案例归档。"
-      echo "原始故障文件：cases.invalid.json"
-    } > "$STAGING_DIR/order-review-data/ORDER_REVIEW_CASES_INVALID.txt"
-    echo \
-      "[backup] warning: order-review cases failed validation; archived as cases.invalid.json" \
-      >&2
-
-    if copy_valid_case_backups; then
-      echo "附带有效应用内备份：$COPIED_CASE_BACKUPS" \
-        >> "$STAGING_DIR/order-review-data/ORDER_REVIEW_CASES_INVALID.txt"
-    else
-      echo "有效应用内备份枚举失败，请检查备份目录。" \
-        >> "$STAGING_DIR/order-review-data/ORDER_REVIEW_CASES_INVALID.txt"
-    fi
-  fi
+if PYTHONPATH="$ORDER_REVIEW_SOURCE_DIR" \
+  "$ORDER_REVIEW_PYTHON" -m order_review.sqlite_maintenance archive \
+  --target "$CASE_FILE" --destination "$STAGING_DIR/order-review-data" \
+  --limit "$CASE_BACKUP_INCLUDE"; then
+  :
 else
+  status=$?
   DEGRADED=1
-  {
-    echo "ORDER_REVIEW_CASES_MISSING"
-    echo "正式 cases.json 不存在，本次归档不包含正式案例文件。"
-    echo "缺失路径：$CASE_FILE"
-  } > "$STAGING_DIR/order-review-data/ORDER_REVIEW_CASES_MISSING.txt"
-  if copy_valid_case_backups; then
-    echo "附带有效应用内备份：$COPIED_CASE_BACKUPS" \
-      >> "$STAGING_DIR/order-review-data/ORDER_REVIEW_CASES_MISSING.txt"
-  else
-    echo "有效应用内备份枚举失败，请检查备份目录。" \
-      >> "$STAGING_DIR/order-review-data/ORDER_REVIEW_CASES_MISSING.txt"
+  if [[ "$status" != 3 ]]; then
+    if [[ -d "$STAGING_DIR/order-review-data/sqlite" ]]; then
+      mv "$STAGING_DIR/order-review-data/sqlite" "$STAGING_DIR/order-review-data/sqlite.incomplete"
+    fi
+    echo "SQLite 归档未完整生成，维护命令退出码 ${status}。" \
+      > "$STAGING_DIR/order-review-data/ORDER_REVIEW_CASES_ARCHIVE_FAILED.txt"
   fi
-  echo \
-    "[backup] warning: order-review cases not found; workspace archived with degraded status: $CASE_FILE" \
-    >&2
+  echo "[backup] warning: order-review SQLite archive degraded (exit $status)" >&2
 fi
 
 if [[ -f "$EVENT_FILE" ]]; then

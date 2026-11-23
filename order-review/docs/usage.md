@@ -59,7 +59,7 @@ KGOS 当前仍是单箱实验。留空时系统只在同品牌普通候选纸箱
 包装资料只保留“包装纸箱 / 单品尺寸 / 包装规则”三个入口；包装纸箱和单品尺寸按现役品牌
 分组展示，待补状态跟随对应卡片，产品原箱作为纸箱标签。历史订单只读当前正式案例库并折叠
 同一订单到最新有效版本；停用品牌不进入现役实验列表。加载历史订单只生成页面实验副本，
-不修改 `cases.json` 或原人工包裹方案。
+不修改正式仓库或原人工包裹方案。
 
 当前底层求解器已把箱内边界/碰撞与稳定性拆开：优先寻找完整底面支撑方案，预算内
 找不到时可返回具有实际承重点的部分支撑方案，并显示最低支撑覆盖率。几何可放不等于
@@ -100,64 +100,44 @@ PYTHONPATH=src python3.13 -m order_review.app \
 
 ## 本地案例数据
 
-确认后的不可变订单快照和包裹方案目前保存在：
+正式案例位于 `~/Library/Application Support/Order Review/sqlite/`。其中 `CURRENT.json` 记录当前 SQLite 文件、整库 SHA-256 以及可用备份。读取器从清单选定当前版本。同目录中还可能有备份及故障隔离文件，不能凭文件名或修改时间猜测哪一份有效。推荐事件、ERP 执行日志和浮窗单实例锁仍在上一级应用数据目录。
 
-```text
-~/Library/Application Support/Order Review/cases.json
-```
-
-- 文件根节点和每条案例都带 `schemaVersion`。
-- 读取一个订单时只解析一次案例文件，并复用同一份仓库快照完成同订单恢复、推荐、历史索引和兼容统计；案例增长后也不得退回同一次刷新重复解析完整 JSON。
-- 每次写入都在跨进程锁内完成“读取 → 计算 → 校验 → 备份 → 原子替换 → 写后校验”，避免并发进程用旧状态覆盖新数据；写后校验失败时会隔离失败文件并自动恢复写入前的有效版本。
-- 只有通过统一健康检查的旧文件才会进入正式备份；应用内按时间滚动保留 30 份有效旧版本。
-- 当前实现按业务语义区分“确定性历史复用”和“人工形成的新案例”。精确匹配直接使用时不写订单采用关系或次数；近似容量候选经人工确认、或历史方案被人工修改时，才保存当前订单的新完整案例。
-- 历史包裹方案按 ERP 商家编码识别实际发货商品。同一商家编码来自普通链接、秒杀链接或不同平台“几支装”文案时仍可命中同一历史方案；平台商品 ID、平台 SKU、规格和活动名称继续完整保存在原订单快照中，并继续参与 ERP 执行核对，不会因推荐匹配而被删除或改写。
-- 如需清空历史案例，应先退出悬浮窗并备份或移走该文件；工具本身不提供删除历史案例的入口。
+人工编辑草稿后，刷新和自动切单锁定。点击“保存方案”后，后台任务在独立草稿上处理余量，并在跨进程写锁内校验旧库、验证写前备份、提交本单 SQLite 事务、原子发布版本清单。通过新连接读回核对整库 SHA-256、本单案例和订单索引后，界面才显示成功并允许切单。保存失败时保留点击前的草稿及未分配余量；已经发布的失败版本会隔离并回滚到有效旧版。可在原单重试，保存进行中不能关闭浮窗。精确历史直接采用仍使用已有案例，不为一次采用新增案例或索引。人工修改后保存新案例或同单新版本，保留推荐来源与原始商品字段。商品身份及单包历史复用的规则见[包裹规则](2026-07-23-package-rule-foundation.md)。
 
 ### 案例健康检查
 
-只读检查真实案例，不会修改文件：
+在项目目录运行只读检查。
 
 ```bash
 PYTHONPATH=src python3.13 -m order_review.case_audit
 ```
 
-检查覆盖 JSON/schema、数量守恒、案例和 assignment 引用、版本链和循环、重复 ID、规则统计以及商品/订单身份缺失。错误会阻止正式写入和备份；警告用于提示数据质量风险。
+检查范围包括整库指纹、案例及订单索引、包裹数量守恒、案例与索引的前序引用、版本连续性及规则统计。正式库只读核验；写入、并发与恢复试验在副本中进行。
 
 ### 多版本备份与人工恢复
 
-应用内备份位于：
-
-```text
-~/Library/Application Support/Order Review/backups/
-```
-
-查看有效备份（跨 `cases-*`、`pre-restore-*` 等前缀统一按文件时间排序；
-文件名没有有效时间戳时回退到修改时间）：
+每次保存前都验证旧版和备份的整库指纹，滚动保留最近 30 个写前备份。先列出有效备份，再由人工选定恢复来源。
 
 ```bash
 PYTHONPATH=src python3.13 -m order_review.case_restore --list
+PYTHONPATH=src python3.13 -m order_review.case_restore --from "/完整路径/选定的备份.sqlite" --yes
 ```
 
-恢复必须明确指定来源并加 `--yes`：
+执行恢复前先退出浮窗。恢复工具校验单实例锁、备份来源及其 SHA-256。SQLite 恢复源可使用健康清单中列出的现役文件或备份，也可使用带同名 `.sqlite.sha256` 收据的备份。老版本 JSON 备份须显式指定 `case_restore --from "/完整路径/历史备份.json" --yes`，通过全量校验后导入 SQLite。恢复完成后重新运行健康检查；浮窗启动不会代替人工选择恢复来源。
+
+### 工作区归档
+
+`/Users/chat/claude/backup-workspace.sh` 随现有 launchd 任务每周日 08:07 运行。归档中的 `order-review-data/sqlite/` 保存 SQLite 恢复材料。若正式库缺失、校验失败或推荐事件损坏，脚本仍归档其他项目，在 `/Users/chat/backups/order-review-health.txt` 标记 `degraded` 并返回退出码 3。正式库异常时按与恢复列表相同的规则选出最多 3 份最近有效备份。恢复时将 `order-review-data/sqlite/` 整体解压至临时目录。案例库校验通过时，读取 `CURRENT.json`，选用其 `current` 字段中的 SQLite 文件。案例库缺失或损坏时，查看 `RECOVERY.json` 的 `backups` 列表。如果维护工具意外中断，检查 `ORDER_REVIEW_CASES_ARCHIVE_FAILED.txt` 并改选已验证的恢复点。保留清单及配套指纹文件，再用上节的 `--from` 指定选定的 SQLite 路径。
+
+### 回到 JSON 版本
+
+应用数据根目录原 `cases.json` 与 `migration-rollback/<迁移时间>/cases.json` 保存切换前的案例。需要返回 JSON 程序时，先退出浮窗并保全整个 SQLite 仓库。向一个尚不存在的新文件导出当前有效数据：
 
 ```bash
-PYTHONPATH=src python3.13 -m order_review.case_restore \
-  --from "/完整路径/backups/cases-时间戳.json" \
-  --yes
+PYTHONPATH=src python3.13 -m order_review.sqlite_maintenance export --output "/绝对路径/新的cases.json"
 ```
 
-执行恢复前必须先退出审单悬浮窗；命令会尝试获取单实例锁，程序仍在运行时直接拒绝恢复。恢复来源按实际读取字节重新校验：当前正式文件有效时先创建 `pre-restore`，当前文件损坏时原样隔离为 `cases.corrupt-时间戳.json`，然后原子恢复并再次校验。恢复失败时来源备份和故障文件均保留，不会静默删除或自动掩盖问题。
-
-根工作区备份脚本 `/Users/chat/claude/backup-workspace.sh` 会纳入有效案例和已经存在的推荐事件文件，默认只保留最新 1 份工作区归档。若案例校验失败或正式 `cases.json` 缺失：
-
-- 校验失败的故障文件改名为 `cases.invalid.json`，不会冒充正式案例。
-- 归档附带跨前缀统一排序后时间最新的 3 个有效应用内案例备份。
-- 校验失败写入 `ORDER_REVIEW_CASES_INVALID.txt`；正式文件缺失写入 `ORDER_REVIEW_CASES_MISSING.txt`。
-- 独立健康文件 `order-review-health.txt` 标记为 `degraded`。
-- 工作区其他内容继续归档，但脚本最终返回退出码 3，让 launchd 能识别降级状态。
-
-推荐事件损坏时采用同样的隔离和降级策略。原有 launchd 调度仍为每周日 08:07。
+将导出的案例、订单索引、全部前序引用和版本号与当前 SQLite 核对一致，再使用经验证的 JSON 读取程序。切换后如有新增或修订，直接启用迁移前的旧库会遗漏这些保存。原库、独立备份及正式切换核验结果见[迁移档案](archive/2026-11-24-sqlite-migration/neat-handoff.md)。
 
 ### 推荐事件与离线回放
 
@@ -194,3 +174,15 @@ PYTHONPATH=src python3.13 -m order_review.case_replay --details
 明细会列出每层候选路径、人工实际包裹、系统候选、来源案例和问题分类，并自动核对 `data/replay-problem-set.json` 中的固定真实问题单。默认只展开需要关注的错误、低效和冲突订单；需要机器读取全部订单时使用 `--json --details`。该报告用于量清算法问题，不会写案例、改变推荐或操作 ERP。
 
 较大数量单包历史只作为人工参考，不是连续容量结论。如果同一商品集合已经出现“较大数量单包、较小数量却要多包”的反例，系统会停止生成该类单包外推，并在悬浮窗列出冲突数量和阻断原因；相同数量已有精确历史时仍优先恢复精确方案。
+
+### SQLite 离线副本浮窗
+
+从项目目录运行：
+
+```bash
+PYTHONPATH=src python3.13 -m order_review.sqlite_trial
+PYTHONPATH=src python3.13 scripts/benchmark-sqlite-save.py --scale 1 --runs 30
+PYTHONPATH=src python3.13 scripts/benchmark-sqlite-save.py --scale 10 --runs 30
+```
+
+首条命令打开使用合成订单的临时副本浮窗，关闭后清理。后两条命令串行测量真实按钮松开至成功提示重绘、刷新恢复可用的耗时，每次放行后实际切换到下一笔合成订单。脚本还验证独立读回失败时的回滚、草稿保留及重试。副本与正式 ERP 执行入口隔离；规模、计时及样本边界见[副本验收记录](archive/2026-11-24-sqlite-migration/neat-handoff.md)。

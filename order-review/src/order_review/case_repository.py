@@ -220,18 +220,32 @@ class RepositorySnapshot:
 
 
 def default_case_path() -> Path:
-    return Path.home() / "Library" / "Application Support" / "Order Review" / "cases.json"
+    return Path.home() / "Library" / "Application Support" / "Order Review" / "sqlite" / "CURRENT.json"
+
+
+def sidecar_directory(case_path=None) -> Path:
+    path = Path(case_path) if case_path is not None else default_case_path()
+    return path.parent.parent if path.name == "CURRENT.json" and path.parent.name == "sqlite" else path.parent
+
+
+def open_case_repository(path=None):
+    from .sqlite_case_repository import SqliteCaseRepository
+    target = Path(path) if path is not None else default_case_path()
+    if target.name == "CURRENT.json":
+        return SqliteCaseRepository(target.parent)
+    return JsonCaseRepository(target)
+
 
 
 class JsonCaseRepository:
     def __init__(
         self,
-        path: str | Path | None = None,
+        path: str | Path,
         *,
         backup_keep: int = DEFAULT_BACKUP_KEEP,
         lock_timeout: float = 5.0,
     ) -> None:
-        self.path = Path(path) if path is not None else default_case_path()
+        self.path = Path(path)
         self.backup_keep = backup_keep
         self.lock_timeout = lock_timeout
         self.lock_path = self.path.with_name(f"{self.path.name}.lock")
@@ -294,6 +308,9 @@ class JsonCaseRepository:
             raise CaseRepositoryError(f"读取案例文件状态失败：{exc}") from exc
         return (stat.st_ino, stat.st_size, stat.st_mtime_ns)
 
+    def confirmation_source(self, case_id: str) -> ConfirmedCase | None:
+        return next((c for c in self.read_snapshot().cases if c.case_id == case_id), None)
+
     def find_same_order(
         self,
         source: SourceSnapshot,
@@ -342,6 +359,9 @@ class JsonCaseRepository:
         previous_case_id: str | None = None,
         rule_id: str | None = None,
     ) -> ConfirmedCase:
+        legacy = default_case_path().parent.parent / "cases.json"
+        if self.path.resolve() == legacy.resolve() or self.path.name == "CURRENT.json":
+            raise CaseRepositoryError("正式案例保存只允许通过 SQLite 仓库")
         with exclusive_file_lock(self.lock_path, timeout=self.lock_timeout):
             result = self._confirm_locked(
                 source_snapshot,
@@ -367,6 +387,20 @@ class JsonCaseRepository:
         rule_id: str | None,
     ) -> ConfirmedCase:
         cases, assignments, stats = self._mutable_state_for_write()
+        result = self._append_confirmation(
+            cases, assignments, source_snapshot, package_plan, decision,
+            confirmed_at=confirmed_at, allow_same_snapshot=allow_same_snapshot,
+            previous_case_id=previous_case_id, rule_id=rule_id,
+        )
+        self._write_state(cases, assignments, stats)
+        return result
+
+    def _append_confirmation(
+        self, cases: list[ConfirmedCase], assignments: list[OrderAssignment],
+        source_snapshot: SourceSnapshot, package_plan: PackagePlan, decision: Decision,
+        *, confirmed_at: str | None, allow_same_snapshot: bool,
+        previous_case_id: str | None, rule_id: str | None,
+    ) -> ConfirmedCase:
         package_plan = PackageDraft(
             snapshot_id=source_snapshot.snapshot_id,
             packages=package_plan.packages,
@@ -440,7 +474,6 @@ class JsonCaseRepository:
                     decision=decision,
                 )
             )
-        self._write_state(cases, assignments, stats)
         return confirmed
 
     def _mutable_state_for_write(

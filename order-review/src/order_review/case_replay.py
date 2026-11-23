@@ -6,8 +6,8 @@ import json
 from pathlib import Path
 from typing import Any, Iterable
 
-from .case_repository import ConfirmedCase, JsonCaseRepository, default_case_path
-from .case_validation import audit_case_file
+from .case_repository import ConfirmedCase, open_case_repository, default_case_path
+from .sqlite_maintenance import audit_path
 from .order_identity import (
     order_structure_signature,
     same_order_signature_key,
@@ -247,12 +247,12 @@ def build_replay_report(
     problem_set_path: str | Path | None = None,
 ) -> ReplayReport:
     path = Path(case_path)
-    audit = audit_case_file(path)
+    audit = audit_path(path)
     if not audit.valid:
         details = "；".join(issue.message for issue in audit.errors)
         raise ValueError(f"案例健康检查未通过，不能回放：{details}")
 
-    repository = JsonCaseRepository(path)
+    repository = open_case_repository(path)
     cases = sorted(
         repository.list_cases(),
         key=lambda item: (item.confirmed_at, item.case_id),

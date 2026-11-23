@@ -4,11 +4,13 @@ import argparse
 from pathlib import Path
 
 from .case_backup import (
-    CaseBackupError,
+
     list_valid_backups,
-    restore_case_backup,
+
 )
 from .case_repository import default_case_path
+from .sqlite_case_repository import SqliteCaseRepository
+from .sqlite_maintenance import ERRORS, list_backups, restore
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -46,10 +48,13 @@ def main(argv: list[str] | None = None) -> int:
     if args.list:
         if args.limit is not None and args.limit < 1:
             parser.error("--limit 必须大于 0")
-        backups = list_valid_backups(
-            args.target,
-            backup_dir=args.backup_dir,
-        )
+        if args.target.name == "CURRENT.json":
+            if args.backup_dir is not None:
+                parser.error("SQLite 恢复点由目标库的独立指纹收据定位")
+            backups = list_backups(SqliteCaseRepository(args.target.parent), args.limit)
+        else:
+            # 可显式查询保留的历史 JSON 备份，恢复写入只允许 SQLite。
+            backups = list_valid_backups(args.target, backup_dir=args.backup_dir)
         if args.limit is not None:
             backups = backups[: args.limit]
         if not backups:
@@ -67,19 +72,14 @@ def main(argv: list[str] | None = None) -> int:
         print(f"目标文件：{args.target}")
         print("未执行。确认路径无误后追加 --yes。")
         return 2
+    if args.target.name != "CURRENT.json":
+        parser.error("恢复目标须为 SQLite CURRENT.json；原 JSON 保留作为回退材料")
     try:
-        result = restore_case_backup(
-            args.source,
-            target_path=args.target,
-        )
-    except CaseBackupError as exc:
+        restore(SqliteCaseRepository(args.target.parent), args.source)
+    except ERRORS as exc:
         print(f"恢复失败：{exc}")
         return 1
-    print(f"恢复完成：{args.target}")
-    if result.recovery_point is not None:
-        print(f"恢复前版本已备份：{result.recovery_point}")
-    if result.corrupt_file is not None:
-        print(f"损坏正式文件已隔离：{result.corrupt_file}")
+    print(f"恢复并独立校验完成：{args.target}")
     return 0
 
 

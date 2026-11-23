@@ -11,6 +11,8 @@
 | 装箱实验现状与阶段边界 | [CURRENT](CURRENT.md)；[完整计划](2026-09-08-packing-simulator-plan.md) |
 | 已确认的业务边界 | [规则路由](rules/README.md)；[根本规则](2026-07-23-package-rule-foundation.md) |
 | ERP审核/拆分的精确关卡 | [执行规则](rules/erp-execution.md) |
+| SQLite 正式案例、备份恢复及工作区归档 | [数据维护](usage.md#本地案例数据) · [迁移对账记录](archive/2026-11-24-sqlite-migration/neat-handoff.md) |
+| SQLite 离线副本浮窗与按钮验收 | [使用指南](usage.md#sqlite-离线副本浮窗) · [复测脚本](../scripts/benchmark-sqlite-save.py) |
 | 浮窗/装箱页面运行、案例恢复、回放 | [使用指南](usage.md) |
 | 纸箱、原箱、规则、待补与布局证据 | `../data/packing-dimensions.json` |
 | 单品装箱尺寸、零体积配件与仓库排除项 | `../data/packing-product-dimensions.json` |

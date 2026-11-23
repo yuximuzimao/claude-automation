@@ -10,7 +10,7 @@ from typing import Any, Callable
 from uuid import uuid4
 
 from . import cdp
-from .case_repository import default_case_path
+from .case_repository import sidecar_directory
 from .erp_reader import (
     build_read_sequence_one_js,
     find_erp_toaudit_target,
@@ -137,8 +137,7 @@ AuditDryRunReport = AuditPreflightReport
 
 
 def default_audit_log_path(case_path: str | Path | None = None) -> Path:
-    source = Path(case_path) if case_path is not None else default_case_path()
-    return source.with_name("audit-executions.jsonl")
+    return sidecar_directory(case_path) / "audit-executions.jsonl"
 
 
 class AuditExecutionLogStore:

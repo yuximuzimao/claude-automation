@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from copy import copy
 import logging
 from typing import Callable
 
@@ -8,7 +9,7 @@ from .case_repository import (
     ConfirmedCase,
     Decision,
     DecisionSource,
-    JsonCaseRepository,
+    JsonCaseRepository, open_case_repository,
     ShippingMode,
 )
 from .models import OrderSnapshot
@@ -46,7 +47,7 @@ class PackagePlanWorkflow:
         repository: JsonCaseRepository | None = None,
         event_store: RecommendationEventStore | None = None,
     ) -> None:
-        self.repository = repository or JsonCaseRepository()
+        self.repository = repository or open_case_repository()
         self.event_warning = ""
         if event_store is not None:
             self.event_store: RecommendationEventStore | None = event_store
@@ -83,6 +84,12 @@ class PackagePlanWorkflow:
         self._pending_recommendations: dict[
             str, tuple[SourceSnapshot, RecommendationCandidate]
         ] = {}
+
+    def confirmation_copy(self) -> PackagePlanWorkflow:
+        """草稿及快照不可变。保存任务单独持有可变的推荐事件集合。"""
+        pending = copy(self)
+        pending._pending_recommendations = self._pending_recommendations.copy()
+        return pending
 
     def load_order(self, order_snapshot: OrderSnapshot) -> None:
         # 每次读取都创建新会话并丢弃未确认草稿；事实层刷新不能静默延续旧编辑状态。
@@ -411,14 +418,7 @@ class PackagePlanWorkflow:
                 MATCH_HISTORICAL_PACKAGE_COMPOSITION,
             }
         ):
-            source_case = next(
-                (
-                    case
-                    for case in self.repository.read_snapshot().cases
-                    if case.case_id == candidate.source_case_ids[0]
-                ),
-                None,
-            )
+            source_case = self.repository.confirmation_source(candidate.source_case_ids[0])
             if source_case is None:
                 raise CaseRepositoryError("历史规则来源案例不存在")
             self.confirmed_case = source_case

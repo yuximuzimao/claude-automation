@@ -28,7 +28,7 @@ from .carton_packing import (
     support_coverage_ratio,
     units_from_catalog,
 )
-from .case_repository import ConfirmedCase, JsonCaseRepository, default_case_path
+from .case_repository import ConfirmedCase, open_case_repository, default_case_path
 from .dimension_catalog import (
     DEFAULT_DIMENSION_CATALOG_PATH,
     CartonSpec,
@@ -155,7 +155,7 @@ class PackingSimulatorService:
                     str(name).strip() for name in names if str(name).strip()
                 )
         self.catalog_version = hashlib.sha256(version_bytes).hexdigest()[:16]
-        self.case_repository = JsonCaseRepository(case_path or default_case_path())
+        self.case_repository = open_case_repository(case_path or default_case_path())
 
     def catalog_view(self) -> dict[str, Any]:
         payload = self._raw_catalog

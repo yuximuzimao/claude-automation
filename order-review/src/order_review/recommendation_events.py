@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Any, Iterable
 from uuid import uuid4
 
-from .case_repository import default_case_path
+from .case_repository import sidecar_directory
 from .file_lock import exclusive_file_lock
 from .order_identity import same_order_signature_key
 from .package_plan import SourceSnapshot
@@ -103,8 +103,7 @@ class EventAuditReport:
 
 
 def default_event_path(case_path: str | Path | None = None) -> Path:
-    source = Path(case_path) if case_path is not None else default_case_path()
-    return source.with_name("recommendation-events.jsonl")
+    return sidecar_directory(case_path) / "recommendation-events.jsonl"
 
 
 class RecommendationEventStore:

@@ -7,6 +7,8 @@ import sys
 from .instance_lock import AlreadyRunningError, SingleInstanceGuard
 from .memory_diagnostics import MemoryDiagnostics
 from .ui import run_app
+from .case_repository import open_case_repository
+from .file_lock import exclusive_file_lock
 
 
 def main() -> int:
@@ -25,7 +27,10 @@ def main() -> int:
                 if args.memory_report is not None
                 else None
             )
-            run_app(diagnostics)
+            repository = open_case_repository()
+            with exclusive_file_lock(repository.lock_path):
+                repository._authenticated(repository._manifest()["current"])
+            run_app(diagnostics, repository=repository)
     except AlreadyRunningError as exc:
         print(str(exc), file=sys.stderr)
         return 2
