@@ -4,6 +4,10 @@
 
 当前状态：`../CURRENT.md`；使用入口：`../../README.md`。长期业务约束：`../2026-07-23-package-rule-foundation.md`。
 
+## 2026-11-23 包裹数量键入修复
+
+- [阶段归档](2026-11-23-package-quantity-input/neat-handoff.md)：macOS原生键盘焦点根因、可见离线窗口核验、343项回归及用户正式浮窗验收。
+
 ## 2026-10-30 逐包复制商品组合公式
 
 - [阶段归档](2026-10-30-package-formula-copy/neat-handoff.md)：每个拆分包裹独立复制公式的最终需求、348项回归和浮窗单实例重启记录。

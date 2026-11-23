@@ -130,7 +130,6 @@ def rendered_window(tmp_path, monkeypatch):
     finally:
         if window is not None:
             window._audit_running = False
-            window._cancel_quantity_commit_jobs()
             for job_name in (
                 "_initial_refresh_job",
                 "_audit_poll_job",
@@ -151,6 +150,70 @@ def rendered_window(tmp_path, monkeypatch):
                 root.destroy()
             except tk.TclError:
                 pass
+
+
+def test_split_quantity_keeps_edit_until_enter_or_step(rendered_window):
+    root, window = rendered_window
+    _buttons(window, "拆分包裹")[0].invoke()
+    root.update()
+    entry = _quantity_entries(window)[0]
+    assert entry.cget("state") == "normal"
+    if root.tk.call("tk", "windowingsystem") == "aqua":
+        _, attributes = root.tk.call("tk::unsupported::MacWindowStyle", "style", root)
+        assert "noActivates" not in attributes
+    assert "Entry" in entry.bindtags()
+    assert not entry.bind("<KeyRelease>")  # No timer can destroy the field while typing.
+
+    def type_value(value):
+        entry.delete(0, "end")
+        entry.insert(0, value)
+
+    def enter():
+        # Execute Tk's actual registered Return binding. A withdrawn test root
+        # intentionally cannot receive physical keyboard input on the desktop.
+        script = entry.bind("<Return>").replace("%#", "0").replace("%W", str(entry))
+        assert entry.tk.call("catch", script) == 3  # Tk binding consumed Return.
+        root.update()
+
+    type_value("1")
+    time.sleep(0.48)
+    root.update()
+    assert entry.winfo_exists() and entry.get() == "1"
+    assert window.package_workflow.remaining_quantity == 120
+    entry.insert("end", "2")
+    _buttons(window, "保存方案")[0].invoke()
+    assert "请按回车" in window.status.get()
+    assert entry.get() == "12"
+    assert window.package_workflow.confirmed_plan is None
+    enter()
+    assert window.package_workflow.remaining_quantity == 108
+
+    entry = _quantity_entries(window)[0]
+    type_value("20")
+    _micro_controls(window, "+")[0].event_generate("<Button-1>")
+    root.update()
+    assert window.package_workflow.remaining_quantity == 99
+
+    entry = _quantity_entries(window)[0]
+    _micro_controls(window, "−")[0].event_generate("<Button-1>")
+    root.update()
+    assert window.package_workflow.remaining_quantity == 100
+
+    entry = _quantity_entries(window)[0]
+    type_value("")
+    enter()
+    assert entry.get() == "20"
+    assert window.package_workflow.remaining_quantity == 100
+
+    type_value("121")
+    enter()
+    assert window.package_workflow.remaining_quantity == 100
+    assert "最多可设置为 120 件" in window._package_feedback
+
+    entry = _quantity_entries(window)[0]
+    type_value("120")
+    enter()
+    assert window.package_workflow.remaining_quantity == 0
 
 
 def test_package_buttons_refresh_visible_state_and_enforce_package_rules(
@@ -205,8 +268,8 @@ def test_package_buttons_refresh_visible_state_and_enforce_package_rules(
 
     quantity_entry = _quantity_entries(window)[0]
     assert quantity_entry.bind("<Return>")
-    assert quantity_entry.bind("<FocusOut>")
-    assert quantity_entry.bind("<KeyRelease>")
+    assert not quantity_entry.bind("<FocusOut>")
+    assert not quantity_entry.bind("<KeyRelease>")
     _enter_quantity(root, window, 25)
     assert window.package_workflow.remaining_quantity == 95
 

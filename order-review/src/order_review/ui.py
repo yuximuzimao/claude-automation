@@ -439,6 +439,12 @@ class OrderReviewWindow:
         self.root.geometry(self._initial_geometry())
         self.root.resizable(False, True)
         self.root.overrideredirect(True)
+        if self.root.tk.call("tk", "windowingsystem") == "aqua":
+            # 无边框默认附带 noActivates：Tk 有光标，原生窗口却收不到按键。
+            self.root.tk.call(
+                "tk::unsupported::MacWindowStyle", "style", self.root,
+                "simple", ("doesNotCycle",),
+            )
         self.root.attributes("-topmost", False)
         self._drag_offset = (0, 0)
         self._aggregate_expanded = False
@@ -480,7 +486,7 @@ class OrderReviewWindow:
         self._auto_refresh_same_order_id = ""
         self._auto_refresh_attempted_order_ids: set[str] = set()
         self._active_package_id: str | None = None
-        self._quantity_commit_jobs: dict[tuple[str, str], str] = {}
+        self._quantity_inputs: list[tuple[tk.StringVar, int]] = []
         self._last_browser_bounds: tuple[int, int, int, int] | None = None
         self._browser_minimized = False
         self._browser_was_hidden: bool | None = None
@@ -972,7 +978,7 @@ class OrderReviewWindow:
         )
 
     def _render_view(self, view: SidebarView, *, reset_scroll: bool = True) -> None:
-        self._cancel_quantity_commit_jobs()
+        self._quantity_inputs.clear()
         self._current_view = view
         self.status.set(view.status)
         self._render_metrics(view.metrics)
@@ -2347,7 +2353,7 @@ class OrderReviewWindow:
         self._action_button(
             actions,
             "保存方案",
-            lambda: self._package_action(self._confirm_package_plan),
+            self._save_package_plan,
             primary=True,
             compact=True,
         ).pack(side="left", fill="x", expand=True, padx=(2, 0))
@@ -2490,12 +2496,21 @@ class OrderReviewWindow:
         ).pack(fill="x")
         self._selectable_text(
             product_info,
-            f"本包 {current} · 最多 {maximum}",
+            f"本包 {current} · 最多 {maximum} · 输入后回车",
             background=MACOS_THEME["surface"],
             foreground=MACOS_THEME["muted_text"],
             font=(FONT_FAMILY, 8),
             height=1,
         ).pack(fill="x", pady=(2, 0))
+
+        quantity_var = tk.StringVar(master=row, value=str(current))
+        self._quantity_inputs.append((quantity_var, current))
+
+        def step_quantity(delta: int) -> None:
+            self._commit_package_quantity(
+                package_id, product.source_product_id, quantity_var, maximum, current,
+                step=delta,
+            )
 
         self._micro_button(
             row,
@@ -2511,17 +2526,13 @@ class OrderReviewWindow:
         self._micro_button(
             row,
             "−",
-            lambda: self._package_action(
-                lambda: self._set_package_quantity(
-                    package_id, product.source_product_id, current - 1
-                )
-            ),
+            lambda: step_quantity(-1),
             enabled=current > 0,
         ).pack(side="left", padx=2)
-        quantity_var = tk.StringVar(value=str(current))
         quantity_entry = tk.Entry(
             row,
             textvariable=quantity_var,
+            cursor="xterm",
             bg="#ffffff",
             fg=MACOS_THEME["primary_text"],
             insertbackground=MACOS_THEME["primary_text"],
@@ -2549,26 +2560,8 @@ class OrderReviewWindow:
                 )
             ),
         )
-        quantity_entry.bind(
-            "<KeyRelease>",
-            lambda _event: self._schedule_quantity_commit(
-                package_id,
-                product.source_product_id,
-                quantity_var,
-                maximum,
-                current,
-            ),
-        )
-        quantity_entry.bind(
-            "<FocusOut>",
-            lambda _event: self._commit_package_quantity(
-                package_id,
-                product.source_product_id,
-                quantity_var,
-                maximum,
-                current,
-            ),
-        )
+        quantity_entry.bind("<Command-a>", self._select_all_entry)
+        quantity_entry.bind("<Control-a>", self._select_all_entry)
         quantity_entry.bind(
             "<Return>",
             lambda _event: self._commit_package_quantity(
@@ -2582,11 +2575,7 @@ class OrderReviewWindow:
         self._micro_button(
             row,
             "+",
-            lambda: self._package_action(
-                lambda: self._set_package_quantity(
-                    package_id, product.source_product_id, current + 1
-                )
-            ),
+            lambda: step_quantity(1),
             enabled=current < maximum,
         ).pack(side="left", padx=2)
         self._micro_button(
@@ -2600,6 +2589,15 @@ class OrderReviewWindow:
             enabled=current < maximum,
             width=34,
         ).pack(side="left", padx=(2, 0))
+
+    def _save_package_plan(self) -> None:
+        if any(
+            variable.get().strip() != str(current)
+            for variable, current in self._quantity_inputs
+        ):
+            self.status.set("数量尚未确认，请按回车，再保存方案。")
+            return
+        self._package_action(self._confirm_package_plan)
 
     def _confirm_package_plan(self) -> None:
         remaining_quantity = self.package_workflow.remaining_quantity
@@ -2735,62 +2733,33 @@ class OrderReviewWindow:
         variable: tk.StringVar,
         maximum: int,
         current: int,
+        *,
+        step: int = 0,
     ) -> str:
+        raw_value = variable.get().strip()
+        if not raw_value and not step:
+            variable.set(str(current))
+            return "break"
+
         def apply() -> None:
-            raw_value = variable.get().strip()
-            if not raw_value:
-                return
-            if not raw_value.isdigit():
+            if raw_value and not raw_value.isdecimal():
                 raise PackagePlanValidationError(
                     f"请输入 0 到 {maximum} 之间的整数"
                 )
-            quantity = int(raw_value)
+            quantity = int(raw_value) if raw_value else current
             if quantity > maximum:
                 raise PackagePlanValidationError(
                     f"当前包裹最多可设置为 {maximum} 件"
                 )
-            if quantity == current:
-                return
-            self._set_package_quantity(package_id, source_product_id, quantity)
+            quantity = max(0, min(maximum, quantity + step))
+            if quantity != current:
+                self._set_package_quantity(package_id, source_product_id, quantity)
 
-        self._package_action(apply)
+        if not step and raw_value == str(current):
+            variable.set(str(current))
+        else:
+            self._package_action(apply)
         return "break"
-
-    def _schedule_quantity_commit(
-        self,
-        package_id: str,
-        source_product_id: str,
-        variable: tk.StringVar,
-        maximum: int,
-        current: int,
-    ) -> None:
-        key = (package_id, source_product_id)
-        previous_job = self._quantity_commit_jobs.pop(key, None)
-        if previous_job is not None:
-            try:
-                self.root.after_cancel(previous_job)
-            except tk.TclError:
-                pass
-
-        def commit() -> None:
-            self._quantity_commit_jobs.pop(key, None)
-            self._commit_package_quantity(
-                package_id,
-                source_product_id,
-                variable,
-                maximum,
-                current,
-            )
-
-        self._quantity_commit_jobs[key] = self.root.after(450, commit)
-
-    def _cancel_quantity_commit_jobs(self) -> None:
-        for job_id in self._quantity_commit_jobs.values():
-            try:
-                self.root.after_cancel(job_id)
-            except tk.TclError:
-                pass
-        self._quantity_commit_jobs.clear()
 
     def _package_action(self, action: Callable[[], None]) -> None:
         if self._audit_running:
@@ -3057,7 +3026,6 @@ class OrderReviewWindow:
         return {
             "auditEventQueueSize": self._audit_events.qsize(),
             "orderWatchEventQueueSize": self._order_watch_events.qsize(),
-            "quantityCommitJobCount": len(self._quantity_commit_jobs),
             "auditThreadAlive": int(
                 self._audit_thread is not None and self._audit_thread.is_alive()
             ),
