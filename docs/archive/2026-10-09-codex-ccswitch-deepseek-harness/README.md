@@ -2,7 +2,7 @@
 
 归档日期：2026-10-09
 
-本归档保存本轮系统工具升级与连接排障的历史证据。当前操作方法以 `docs/codex-provider-switching.md` 和实际配置为准。
+本归档保存本轮系统工具升级与连接排障的历史证据。当前操作方法以 `docs/personal-reference/codex-provider-switching.md` 和实际配置为准。
 
 ## 已完成
 

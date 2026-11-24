@@ -20,4 +20,3 @@
 - [2026-11-11-review-gate-concurrent-scope/](2026-11-11-review-gate-concurrent-scope/README.md) — Review Gate 无关并发范围修复：89 项回归、24 项新增用例、两项独立审查 finding 修复及最终空 findings；保留原农场 blocked 证据，不重置 Work。
 - [2026-11-13-scheduling-timezone-standard/](2026-11-13-scheduling-timezone-standard/README.md) — 建立工作区统一定时任务时间规范，复用农场 datetime/zoneinfo 与 next_run_at 读回经验；核验农场现役任务，记录群聊 heartbeat 时区事故与离线边界测试。
 - [2026-11-20-jinfu-sf-freight-repricing.md](2026-11-20-jinfu-sf-freight-repricing.md) — 锦福仓 1–8 月及 10 月顺丰运费重算，收录逐月价差、报价与计价规则、原账单取数范围及例外。
-- [2026-11-24-amazon-japan-shopping-forwarding.md](2026-11-24-amazon-japan-shopping-forwarding.md) — Amazon 日本站与转送JAPAN 账号入口、日元付款设置、日本酒店收货经验，以及 HNB 设备无法经转送JAPAN 寄往中国的实际限制。
