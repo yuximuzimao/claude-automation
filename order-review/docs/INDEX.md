@@ -5,6 +5,7 @@
 | 需要什么 | 去哪里 |
 |---|---|
 | 项目整体流程、三种工具分工、活动资料核对/准备/执行与逐环节脚本 | [项目总SOP](OPERATING-SOP.md) |
+| 普通快递离线命令、阶段证据与本机备份 | [操作入口](rules/activity-batch.md#普通快递离线审单) · [阶段归档](archive/2026-11-24-offline-parcel-review/README.md) |
 | 活动批量 owner | [activity-batch](rules/activity-batch.md) |
 | 装箱辅助 owner | [packing-assistance](rules/packing-assistance.md) |
 | 单箱内核与可选1～N箱技术研究 | [算法研究](2026-09-12-packing-algorithm-research.md) |

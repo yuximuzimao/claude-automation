@@ -4,6 +4,10 @@
 
 当前状态：`../CURRENT.md`；使用入口：`../../README.md`。长期业务约束：`../2026-07-23-package-rule-foundation.md`。
 
+## 2026-11-24 普通快递离线审单与实发复核
+
+- [阶段记录](2026-11-24-offline-parcel-review/README.md)包含陌生组合的处理边界、装箱核验、不同验证分母和本机恢复凭据。
+
 ## 2026-11-24 正式案例库迁移到 SQLite
 
 - [迁移记录](2026-11-24-sqlite-migration/neat-handoff.md)收录副本保存耗时、正式切换前后的案例与版本链对账及回退材料。

@@ -17,6 +17,7 @@ description: 审单项目导航：装箱辅助、日常浮窗、活动资料核�
 | 任务 | 入口 |
 |---|---|
 | 项目分类与下一入口 | 总SOP `docs/OPERATING-SOP.md` |
+| 普通快递离线审单、陌生组合与实发验箱 | [活动批量 owner 的离线审单入口](docs/rules/activity-batch.md#普通快递离线审单)；接续状态见 `docs/CURRENT.md` |
 | 活动资料、历史核对与批量脚本 | `docs/rules/activity-batch.md`；具体任务见 `tasks/todo.md` |
 | 装箱辅助与结果解释 | `docs/rules/packing-assistance.md`；算法/页面技术细节按该owner继续分流 |
 | 接手装箱实验/算法 | `docs/OPERATING-SOP.md` → `docs/CURRENT.md` → 按需读 `docs/2026-09-12-packing-algorithm-research.md` / `docs/2026-09-08-packing-simulator-plan.md` |
@@ -66,6 +67,7 @@ description: 审单项目导航：装箱辅助、日常浮窗、活动资料核�
 - `data/packing-dimensions.json`、`data/packing-product-dimensions.json`、`data/replay-problem-set.json`
 - `data/packing-campaign-notes-2026-09-08.txt`（未解析原文）
 - `data/packing-campaign-split-notes-09-22.md`（9月22日悦希活动分批原文及用户解释）
+- `docs/archive/2026-11-24-offline-parcel-review/README.md`
 - `src/order_review/`、`tests/`、`pyproject.toml`
 - `docs/archive/2026-11-23-package-quantity-input/neat-handoff.md`
 - `docs/archive/2026-11-23-packing-experiment-inputs/neat-handoff.md`
