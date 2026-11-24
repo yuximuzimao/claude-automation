@@ -4,6 +4,10 @@
 
 当前状态：`../CURRENT.md`；使用入口：`../../README.md`。长期业务约束：`../2026-07-23-package-rule-foundation.md`。
 
+## 2026-11-25 浮窗历史推荐初次核对
+
+- [阶段记录](2026-11-25-package-recommendation-review/neat-handoff.md)记录一例精确历史推荐套用后拆散子订单的复现、人工保存方案和本机草稿位置。
+
 ## 2026-11-24 普通快递离线审单与实发复核
 
 - [阶段记录](2026-11-24-offline-parcel-review/README.md)包含陌生组合的处理边界、装箱核验、不同验证分母和本机恢复凭据。
