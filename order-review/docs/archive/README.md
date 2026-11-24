@@ -4,6 +4,10 @@
 
 当前状态：`../CURRENT.md`；使用入口：`../../README.md`。长期业务约束：`../2026-07-23-package-rule-foundation.md`。
 
+## 2026-11-25 拆后只读取数验收
+
+- [阶段记录](2026-11-25-split-result-read-only-verification/neat-handoff.md)记录两包和五包样本、折叠与未挂载取数、响应字段及逐包对照。
+
 ## 2026-11-25 浮窗历史推荐初次核对
 
 - [阶段记录](2026-11-25-package-recommendation-review/neat-handoff.md)记录一例精确历史推荐套用后拆散子订单的复现、人工保存方案和本机草稿位置。

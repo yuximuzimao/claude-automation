@@ -23,6 +23,7 @@ description: 审单项目导航：装箱辅助、日常浮窗、活动资料核�
 | 接手装箱实验/算法 | `docs/OPERATING-SOP.md` → `docs/CURRENT.md` → 按需读 `docs/2026-09-12-packing-algorithm-research.md` / `docs/2026-09-08-packing-simulator-plan.md` |
 | 包裹业务规则 | `docs/rules/README.md` → `docs/2026-07-23-package-rule-foundation.md` |
 | ERP审核/拆分与读取 | `docs/rules/erp-execution.md`；`src/order_review/audit_runner.py`、`split_runner.py`、`erp_reader.py` |
+| 拆后核验复验 | [拆后核验待办](tasks/todo.md#暂停能力待重构拆分后的核验与审核) |
 | 原单、草稿和推荐 | `package_plan.py`、`package_workflow.py`、`recommendations.py`（均在`src/order_review/`） |
 | 尺寸与单箱求解 | 纸箱/规则 `data/packing-dimensions.json`；单品尺寸 `data/packing-product-dimensions.json`；`dimension_catalog.py`、`carton_packing.py` |
 | 正式案例、恢复与工作区归档 | [数据与维护命令](docs/usage.md#本地案例数据)；`sqlite_case_repository.py`、`sqlite_maintenance.py`、`case_audit.py`、`case_restore.py` |
@@ -69,6 +70,7 @@ description: 审单项目导航：装箱辅助、日常浮窗、活动资料核�
 - `data/packing-campaign-split-notes-09-22.md`（9月22日悦希活动分批原文及用户解释）
 - `docs/archive/2026-11-24-offline-parcel-review/README.md`
 - `docs/archive/2026-11-25-package-recommendation-review/neat-handoff.md`
+- `docs/archive/2026-11-25-split-result-read-only-verification/neat-handoff.md`
 - `src/order_review/`、`tests/`、`pyproject.toml`
 - `docs/archive/2026-11-23-package-quantity-input/neat-handoff.md`
 - `docs/archive/2026-11-23-packing-experiment-inputs/neat-handoff.md`
