@@ -1,380 +1,218 @@
-import importlib.util
 import json
-import os
 from pathlib import Path
+import stat
 import subprocess
 import tempfile
 import unittest
+from types import SimpleNamespace
 from unittest import mock
 
-
-MODULE = Path(__file__).with_name("review_gate.py")
-gate = None
-if MODULE.exists():
-    spec = importlib.util.spec_from_file_location("review_gate", MODULE)
-    gate = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(gate)
+import review_gate as gate
 
 
 class ReviewGateTests(unittest.TestCase):
     def setUp(self):
-        self.assertIsNotNone(gate, "review_gate.py is not implemented yet")
         self.temp = tempfile.TemporaryDirectory()
-        self.addCleanup(self.temp.cleanup)
-        self.repo = Path(self.temp.name) / "repo"
-        self.repo.mkdir()
-        self.git("init", "-q")
-        self.git("config", "user.email", "test@example.invalid")
-        self.git("config", "user.name", "Test")
-        self.write("worker.py", "base\n")
-        self.write("rules.md", "current rules\n")
-        self.git("add", ".")
-        self.git("commit", "-qm", "base")
-        self.base = self.git("rev-parse", "HEAD").strip()
-        self.request = {"base": self.base, "requirements": "Original task and acceptance criteria", "files": ["worker.py"], "context": ["rules.md"]}
+        self.root = Path(self.temp.name).resolve()
+        (self.root / "AGENTS.md").write_text("workspace rules\n", encoding="utf-8")
+        (self.root / "CLAUDE.md").write_text("workspace policy\n", encoding="utf-8")
+        (self.root / "project").mkdir()
+        (self.root / "project" / "main.py").write_text("def run():\n    return True\n", encoding="utf-8")
 
-    def git(self, *args):
-        env = dict(os.environ, GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_SYSTEM=os.devnull,
-                   GIT_TERMINAL_PROMPT="0")
-        return subprocess.check_output(["git", "-c", "core.hooksPath=/dev/null",
-                                        "-c", "core.fsmonitor=false", *args], cwd=self.repo,
-                                       env=env, text=True, stderr=subprocess.PIPE)
+        self.codex = self.root / "codex"
+        self.codex.write_bytes(b"test codex cli")
+        self.codex.chmod(0o755)
+        self.original_codex = gate.CODEX_EXECUTABLE
+        gate.CODEX_EXECUTABLE = self.codex
 
-    def write(self, name, content):
-        target = self.repo / name
-        target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_text(content, encoding="utf-8")
+    def tearDown(self):
+        gate.CODEX_EXECUTABLE = self.original_codex
+        self.temp.cleanup()
 
-    def candidate(self, work):
-        claim = {"files": {"worker.py": {"index": gate._index(self.repo, "worker.py"),
-                                         "worktree": gate._worktree(self.repo, "worker.py")}}, "context": []}
-        return gate.create_candidate(self.repo, work, claim)
+    def request(self, files=None, mode="change"):
+        return {
+            "version": 1,
+            "mode": mode,
+            "goal": "Review the current automation behavior and its reachable dependencies.",
+            "files": files or ["project/main.py"],
+        }
 
-    def checks(self):
-        return [{"name": "isolated test", "result": "passed", "evidence": "test output"}]
+    def expected_paths(self, files=None):
+        return list(dict.fromkeys(("AGENTS.md", "CLAUDE.md", *(files or ["project/main.py"]))))
 
-    def test_committed_staged_unstaged_and_untracked_versions_are_present(self):
-        self.write("worker.py", "committed\n")
-        self.git("add", "worker.py")
-        self.git("commit", "-qm", "change")
-        self.write("worker.py", "staged\n")
-        self.git("add", "worker.py")
-        self.write("worker.py", "working\n")
-        self.write("new.py", "new untracked\n")
-        self.request["files"].append("new.py")
-        snap = gate.snapshot(self.repo, self.request)
-        versions = snap["files"]["worker.py"]
-        self.assertEqual([versions[k]["text"] for k in ("base", "head", "index", "worktree")],
-                         ["base\n", "committed\n", "staged\n", "working\n"])
-        self.assertIsNone(snap["files"]["new.py"]["base"])
-        self.assertEqual(snap["files"]["new.py"]["worktree"]["text"], "new untracked\n")
+    def response(self, findings=None, gaps=None, files=None):
+        paths = self.expected_paths(files)
+        return {
+            "summary": "Reviewed the selected execution scope.",
+            "reviewed_files": paths,
+            "scope_gaps": gaps or [],
+            "findings": findings or [],
+        }
 
-    def test_snapshot_changes_invalidate_receipt(self):
-        work = gate.capture_work(self.repo, self.request, "unattended_change")
-        self.write("worker.py", "changed\n")
-        candidate = self.candidate(work)
-        receipt = gate.review_candidate(self.repo, work, candidate, lambda _: {"findings": []})
-        gate.verify_candidate(self.repo, work, candidate, receipt, [], self.checks())
-        self.write("worker.py", "fixed\n")
-        with self.assertRaises(gate.GateError):
-            gate.verify_candidate(self.repo, work, candidate, receipt, [], self.checks())
+    def fake_reviewer(self, response=None):
+        return (
+            response or self.response(),
+            {"path": str(self.codex), "sha256": gate._digest_file(self.codex)},
+        )
 
-    def test_staging_and_context_changes_also_invalidate(self):
-        work = gate.capture_work(self.repo, self.request, "unattended_change")
-        self.write("worker.py", "changed\n")
-        candidate = self.candidate(work)
-        receipt = gate.review_candidate(self.repo, work, candidate, lambda _: {"findings": []})
-        self.git("add", "worker.py")
-        with self.assertRaises(gate.GateError):
-            gate.verify_candidate(self.repo, work, candidate, receipt, [], self.checks())
-        candidate = self.candidate(work)
-        receipt = gate.review_candidate(self.repo, work, candidate, lambda _: {"findings": []})
-        self.write("rules.md", "changed rule\n")
-        with self.assertRaises(gate.GateError):
-            gate.verify_candidate(self.repo, work, candidate, receipt, [], self.checks())
+    def create_report(self, response=None):
+        with mock.patch.object(gate, "_run_reviewer", return_value=self.fake_reviewer(response)):
+            return gate.create_report(self.root, self.request())
 
-    def test_mutation_during_review_rejects_result(self):
-        work = gate.capture_work(self.repo, self.request, "unattended_change")
-        self.write("worker.py", "changed\n")
-        candidate = self.candidate(work)
-        def reviewer(_):
-            self.write("worker.py", "changed during review\n")
-            return {"findings": []}
-        with self.assertRaises(gate.GateError):
-            gate.review_candidate(self.repo, work, candidate, reviewer)
+    def test_request_automatically_includes_workspace_rules(self):
+        normalized = gate._validate_request(self.root, self.request())
+        self.assertEqual(normalized["files"], ["AGENTS.md", "CLAUDE.md", "project/main.py"])
 
-    def test_important_findings_block_without_evidence_based_refutation(self):
-        finding = {"severity": "important", "file": "worker.py", "line": 1,
-                   "trigger": "two concurrent starts", "impact": "duplicate execution", "evidence": "no lock",
-                   "recommendation": "serialize"}
-        work = gate.capture_work(self.repo, self.request, "unattended_change")
-        self.write("worker.py", "changed\n")
-        candidate = self.candidate(work)
-        receipt = gate.review_candidate(self.repo, work, candidate, lambda _: {"findings": [finding]})
-        with self.assertRaisesRegex(gate.GateError, "finding"):
-            gate.verify_candidate(self.repo, work, candidate, receipt, [], self.checks())
-        with self.assertRaises(gate.GateError):
-            gate.verify_candidate(self.repo, work, candidate, receipt,
-                                  [{"index": 0, "snapshot": candidate["id"], "reason": "wrong", "evidence": ""}], self.checks())
-        gate.verify_candidate(self.repo, work, candidate, receipt,
-                              [{"index": 0, "snapshot": candidate["id"], "reason": "caller is serialized", "evidence": "queue.py:10"}], self.checks())
+    def test_duplicate_files_are_rejected(self):
+        request = self.request(["project/main.py", "project/main.py"])
+        with self.assertRaisesRegex(gate.ReviewError, "重复"):
+            gate._validate_request(self.root, request)
 
-    def test_malformed_or_failed_review_is_not_a_pass(self):
-        work = gate.capture_work(self.repo, self.request, "unattended_change")
-        self.write("worker.py", "changed\n")
-        candidate = self.candidate(work)
-        for result in ({}, {"findings": None}, {"findings": [{}]}, {"findings": [{"severity": "important"}]}):
-            with self.subTest(result=result), self.assertRaises(gate.GateError):
-                gate.review_candidate(self.repo, work, candidate, lambda _: result)
+    def test_path_traversal_and_symlinks_are_rejected(self):
+        with self.assertRaises(gate.ReviewError):
+            gate._safe_file(self.root, "../outside.txt")
+        link = self.root / "project" / "linked.py"
+        link.symlink_to(self.root / "project" / "main.py")
+        with self.assertRaisesRegex(gate.ReviewError, "符号链接"):
+            gate._safe_file(self.root, "project/linked.py")
 
-    def test_symlink_refused_binary_fingerprinted(self):
-        (self.repo / "link.py").symlink_to(self.repo / "worker.py")
-        self.request["files"] = ["link.py"]
-        with self.assertRaises(gate.GateError):
-            gate.snapshot(self.repo, self.request)
-        (self.repo / "binary.py").write_bytes(b"\xff\x00")
-        self.request["files"] = ["binary.py"]
-        value = gate.snapshot(self.repo, self.request)["files"]["binary.py"]["worktree"]
-        self.assertEqual(value["kind"], "binary")
-        self.assertEqual(value["size"], 2)
-        self.assertNotIn("text", value)
+    def test_binary_asset_is_fingerprinted_without_being_sent_as_text(self):
+        asset = self.root / "project" / "template.png"
+        asset.write_bytes(b"\x89PNG\r\n\x1a\n" + b"\x00" * 32)
+        metadata, payload = gate._capture_files(self.root, ["project/template.png"])
+        self.assertEqual(metadata[0]["kind"], "binary")
+        self.assertEqual(metadata[0]["sha256"], gate._digest_file(asset))
+        self.assertNotIn("content", payload[0])
 
-    def test_reviewer_disables_discovered_skill_instructions_and_tools(self):
-        def invoke(argv, **kwargs):
-            self.assertIn("skills.include_instructions=false", argv)
-            self.assertIn("skills.bundled.enabled=false", argv)
-            for feature in ("hooks", "memories", "plugins", "multi_agent", "shell_tool", "unified_exec", "code_mode_host"):
-                self.assertIn(feature, argv)
-                self.assertEqual(argv[argv.index(feature) - 1], "--disable")
-            self.assertIn("--ignore-user-config", argv)
-            self.assertIn("read-only", argv)
-            Path(argv[argv.index("-o") + 1]).write_text('{"findings": []}')
-            return mock.Mock(returncode=0, stderr="")
-        with mock.patch.object(gate.subprocess, "run", side_effect=invoke):
-            self.assertEqual(gate.call_reviewer({}), {"findings": []})
+    def test_large_binary_is_hashed_without_loading_its_body(self):
+        asset = self.root / "project" / "large.png"
+        asset.write_bytes(b"\x89PNG\r\n\x1a\n" + b"x" * (gate.MAX_INPUT_BYTES + 10))
+        metadata, payload = gate._capture_files(self.root, ["project/large.png"])
+        self.assertEqual(metadata[0]["kind"], "binary")
+        self.assertEqual(metadata[0]["size_bytes"], asset.stat().st_size)
+        self.assertNotIn("content", payload[0])
 
+    def test_large_text_is_refused_instead_of_truncated(self):
+        source = self.root / "project" / "large.py"
+        source.write_text("x" * (gate.MAX_INPUT_BYTES + 1), encoding="utf-8")
+        with self.assertRaisesRegex(gate.ReviewError, "超过"):
+            gate._capture_files(self.root, ["project/large.py"])
 
-class DeliveryLifecycleTests(unittest.TestCase):
-    setUp = ReviewGateTests.setUp
-    git = ReviewGateTests.git
-    write = ReviewGateTests.write
+    def test_large_utf8_text_with_split_multibyte_prefix_is_not_misclassified(self):
+        source = self.root / "project" / "large-utf8.py"
+        source.write_bytes(("中" * 200000).encode("utf-8"))
+        with self.assertRaisesRegex(gate.ReviewError, "文本文件超过"):
+            gate._capture_files(self.root, ["project/large-utf8.py"])
 
-    def claim(self, names):
-        return {"files": {name: {"index": gate._index(self.repo, name),
-                                  "worktree": gate._worktree(self.repo, name)} for name in names}, "context": []}
+    def test_reviewer_must_confirm_all_input_files(self):
+        response = self.response()
+        response["reviewed_files"] = ["project/main.py"]
+        with self.assertRaisesRegex(gate.ReviewError, "全部输入文件"):
+            gate._validate_response(response, self.expected_paths())
 
-    def test_development_inspection_neat_and_historical_runner_do_not_launch_review(self):
-        self.write("farm/runner.py", "historical paused changes\n")
-        for activity in ("development", "auto", "inspection", "neat", "display"):
-            with self.subTest(activity=activity):
-                self.assertFalse(gate.review_required(activity))
-                with self.assertRaises(gate.GateError):
-                    gate.capture_work(self.repo, self.request, activity)
+    def test_important_finding_is_reported_not_used_as_a_gate(self):
+        finding = {
+            "severity": "important",
+            "file": "project/main.py",
+            "line": 2,
+            "trigger": "The worker is called twice after a partial timeout.",
+            "impact": "The same operation can be repeated.",
+            "evidence": "The current function has no duplicate-operation guard.",
+            "recommendation": "Verify whether the caller can re-enter before changing behavior.",
+        }
+        report = self.create_report(self.response(findings=[finding]))
+        self.assertEqual(report["review"]["findings"], [finding])
+        self.assertEqual(report["review"]["scope_gaps"], [])
 
-    def test_farm_behavior_change_review_and_delivery_exclude_other_dirty_files(self):
-        self.write("worker.py", "base\nold user change\n")
-        self.write("other/historical.py", "paused historical dirty file\n")
-        self.assertTrue(gate.review_required("unattended_change"))
-        work = gate.capture_work(self.repo, self.request, "unattended_change")
-        self.write("worker.py", "base\nold user change\nnew task change\n")
-        candidate = gate.create_candidate(self.repo, work, self.claim(["worker.py"]))
-        self.assertEqual(list(candidate["files"]), ["worker.py"])
-        patch = candidate["files"]["worker.py"]["worktree_diff"]
-        self.assertIn("+new task change", patch)
-        self.assertNotIn("+old user change", patch)
-        self.assertNotIn("other/historical.py", json.dumps(candidate))
+    def test_scope_gap_is_reported_without_blocking_report_creation(self):
+        report = self.create_report(self.response(gaps=["The caller that schedules run() was not included."]))
+        self.assertEqual(len(report["review"]["scope_gaps"]), 1)
+        self.assertEqual(report["review"]["findings"], [])
 
-    def test_first_unattended_run_reviews_complete_declared_runtime_even_without_changes(self):
-        self.assertTrue(gate.review_required("unattended_first_run"))
-        work = gate.capture_work(self.repo, self.request, "unattended_first_run")
-        with self.assertRaises(gate.GateError):
-            gate.create_candidate(self.repo, work, {"files": {}, "context": []})
-        candidate = gate.create_candidate(self.repo, work, self.claim(["worker.py"]))
-        self.assertEqual(candidate["files"]["worker.py"]["worktree"]["text"], "base\n")
-        self.assertEqual(candidate["files"]["worker.py"]["worktree_diff"], "")
+    def test_file_mutation_during_review_prevents_report_creation(self):
+        def mutate_during_review(_prompt):
+            (self.root / "project" / "main.py").write_text("def run():\n    return False\n", encoding="utf-8")
+            return self.fake_reviewer()
 
-    def test_planned_but_unchanged_dependency_can_be_explicit_review_context(self):
-        self.write("policy.json", '{"stop_on_error": true}\n')
-        self.write("unused.py", "historical and unnecessary\n")
-        self.request["files"].extend(["policy.json", "unused.py"])
-        work = gate.capture_work(self.repo, self.request, "unattended_change")
-        self.write("worker.py", "uses policy.json\n")
-        claim = self.claim(["worker.py"])
-        claim["context"] = ["policy.json"]
-        candidate = gate.create_candidate(self.repo, work, claim)
-        self.assertEqual(candidate["context"]["policy.json"]["text"], '{"stop_on_error": true}\n')
-        self.assertNotIn("policy.json", candidate["files"])
-        self.assertNotIn("unused.py", candidate["context"])
-        receipt = gate.review_candidate(self.repo, work, candidate, lambda _: {"findings": []})
-        self.write("policy.json", '{"stop_on_error": false}\n')
-        with self.assertRaises(gate.GateError):
-            gate.verify_candidate(self.repo, work, candidate, receipt, [],
-                                  [{"name": "test", "result": "passed", "evidence": "output"}])
+        with mock.patch.object(gate, "_run_reviewer", side_effect=mutate_during_review):
+            with self.assertRaisesRegex(gate.ReviewError, "审查期间文件发生变化"):
+                gate.create_report(self.root, self.request())
 
-    def test_unregistered_unclaimed_and_unexpected_changes_block_candidate(self):
-        work = gate.capture_work(self.repo, self.request, "unattended_change")
-        self.write("worker.py", "our task edit\n")
-        claim = self.claim(["worker.py"])
-        with self.assertRaises(gate.GateError):
-            gate.create_candidate(self.repo, work, {"files": {}, "context": []})
-        self.write("worker.py", "our task edit\nconcurrent other edit\n")
-        with self.assertRaises(gate.GateError):
-            gate.create_candidate(self.repo, work, claim)
-        with self.assertRaises(gate.GateError):
-            gate.create_candidate(self.repo, work, {"files": {"new-unregistered.py": {"index": None, "worktree": None}}, "context": []})
+    def test_report_is_current_then_becomes_stale_after_file_change(self):
+        report = self.create_report()
+        report_path = gate.write_report(self.root, "_sandbox/review-gate/report.json", report)
+        current = gate.check_report(self.root, report_path)
+        self.assertEqual(current["state"], "current")
 
-    def test_new_file_requires_start_registration_and_head_change_fails_closed(self):
-        self.request["files"].append("new.py")
-        work = gate.capture_work(self.repo, self.request, "unattended_change")
-        self.write("new.py", "new task file\n")
-        candidate = gate.create_candidate(self.repo, work, self.claim(["new.py"]))
-        self.assertIsNone(candidate["files"]["new.py"]["start_worktree"])
-        self.git("add", "new.py")
-        self.git("commit", "-qm", "concurrent commit")
-        with self.assertRaises(gate.GateError):
-            gate.create_candidate(self.repo, work, self.claim(["new.py"]))
+        (self.root / "project" / "main.py").write_text("def run():\n    return False\n", encoding="utf-8")
+        stale = gate.check_report(self.root, report_path)
+        self.assertEqual(stale["state"], "stale")
+        self.assertIn("project/main.py", stale["stale_items"])
 
-    def test_work_requires_actual_repository_root(self):
-        child = self.repo / "nested"
-        child.mkdir()
-        self.request["context"] = []
-        with self.assertRaises(gate.GateError):
-            gate.capture_work(child, self.request, "unattended_change")
+    def test_report_becomes_stale_when_file_mode_changes(self):
+        report = self.create_report()
+        report_path = gate.write_report(self.root, "_sandbox/review-gate/report.json", report)
+        source = self.root / "project" / "main.py"
+        source.chmod(stat.S_IMODE(source.stat().st_mode) ^ stat.S_IXUSR)
+        stale = gate.check_report(self.root, report_path)
+        self.assertEqual(stale["state"], "stale")
+        self.assertIn("project/main.py", stale["stale_items"])
 
-    def test_candidate_diff_separates_lines_without_trailing_newlines(self):
-        self.write("worker.py", "old without newline")
-        work = gate.capture_work(self.repo, self.request, "unattended_change")
-        self.write("worker.py", "new without newline")
-        candidate = gate.create_candidate(self.repo, work, self.claim(["worker.py"]))
-        patch = candidate["files"]["worker.py"]["worktree_diff"]
-        self.assertIn("-old without newline\n", patch)
-        self.assertIn("+new without newline\n", patch)
-        self.assertIn("\\ No newline at end of file", patch)
+    def test_report_becomes_stale_when_reviewer_cli_changes(self):
+        report = self.create_report()
+        report_path = gate.write_report(self.root, "_sandbox/review-gate/report.json", report)
+        self.codex.write_bytes(b"updated codex cli")
+        stale = gate.check_report(self.root, report_path)
+        self.assertEqual(stale["state"], "stale")
+        self.assertIn("Codex CLI", stale["stale_items"])
 
-    def test_staging_preexisting_dirty_content_cannot_be_claimed_as_task_change(self):
-        self.write("historical.py", "pre-existing untracked user content\n")
-        self.request["files"] = ["historical.py"]
-        work = gate.capture_work(self.repo, self.request, "unattended_change")
-        self.write("historical.py", "pre-existing untracked user content\nnew task edit\n")
-        self.git("add", "historical.py")
-        with self.assertRaisesRegex(gate.GateError, "暂存"):
-            gate.create_candidate(self.repo, work, self.claim(["historical.py"]))
+    def test_tampered_report_is_rejected(self):
+        report = self.create_report()
+        report_path = gate.write_report(self.root, "_sandbox/review-gate/report.json", report)
+        report["review"]["summary"] = "changed"
+        report_path.write_text(json.dumps(report), encoding="utf-8")
+        with self.assertRaisesRegex(gate.ReviewError, "指纹不匹配"):
+            gate.check_report(self.root, report_path)
 
-    def test_context_change_after_work_start_blocks_candidate(self):
-        work = gate.capture_work(self.repo, self.request, "unattended_change")
-        self.write("worker.py", "task change\n")
-        self.write("rules.md", "changed rule without candidate attribution\n")
-        with self.assertRaisesRegex(gate.GateError, "上下文"):
-            gate.create_candidate(self.repo, work, self.claim(["worker.py"]))
+    def test_reviewer_cli_is_launched_with_read_only_isolation(self):
+        response = self.response()
+        captured = {}
 
-    def test_context_index_change_blocks_even_when_worktree_is_unchanged(self):
-        work = gate.capture_work(self.repo, self.request, "unattended_change")
-        self.write("worker.py", "task change\n")
-        self.write("rules.md", "unrelated staged rule\n")
-        self.git("add", "rules.md")
-        self.write("rules.md", "current rules\n")
-        with self.assertRaisesRegex(gate.GateError, "上下文"):
-            gate.create_candidate(self.repo, work, self.claim(["worker.py"]))
+        def fake_subprocess(argv, **kwargs):
+            captured["argv"] = argv
+            output = Path(argv[argv.index("-o") + 1])
+            output.write_text(json.dumps(response), encoding="utf-8")
+            return SimpleNamespace(returncode=0, stderr="")
 
-    def test_dirty_context_requires_explicitly_registered_promotion(self):
-        self.write("rules.md", "pre-existing dirty rule\n")
-        with self.assertRaisesRegex(gate.GateError, "上下文"):
-            gate.capture_work(self.repo, self.request, "unattended_change")
-        self.request["context"] = []
-        self.request["files"].append("rules.md")
-        work = gate.capture_work(self.repo, self.request, "unattended_change")
-        self.write("worker.py", "task change\n")
-        claim = self.claim(["worker.py"])
-        claim["context"] = ["rules.md"]
-        candidate = gate.create_candidate(self.repo, work, claim)
-        self.assertEqual(candidate["context"]["rules.md"]["text"], "pre-existing dirty rule\n")
+        with mock.patch.object(gate.subprocess, "run", side_effect=fake_subprocess):
+            result, reviewer = gate._run_reviewer("review prompt")
+        self.assertEqual(result, response)
+        self.assertEqual(reviewer["path"], str(self.codex))
+        argv = captured["argv"]
+        self.assertIn("--sandbox", argv)
+        self.assertIn("read-only", argv)
+        self.assertIn("--ignore-user-config", argv)
+        self.assertIn("--ignore-rules", argv)
+        self.assertIn("--ephemeral", argv)
+        self.assertIn("shell_tool", argv)
+        self.assertIn("multi_agent", argv)
 
-    def test_missing_receipt_path_does_not_start_reviewer(self):
-        work = gate.capture_work(self.repo, self.request, "unattended_change")
-        self.write("worker.py", "our task edit\n")
-        candidate = gate.create_candidate(self.repo, work, self.claim(["worker.py"]))
-        work_path = Path(self.temp.name) / "work.json"
-        candidate_path = Path(self.temp.name) / "candidate.json"
-        work_path.write_text(json.dumps(work))
-        candidate_path.write_text(json.dumps(candidate))
-        argv = ["review_gate.py", "review", "--repo", str(self.repo), "--work", str(work_path),
-                "--candidate", str(candidate_path)]
-        with mock.patch.object(gate.sys, "argv", argv), mock.patch.object(gate, "call_reviewer") as reviewer:
-            self.assertEqual(gate.main(), 1)
-            reviewer.assert_not_called()
+    def test_reviewer_timeout_is_reported_as_incomplete_not_business_block(self):
+        with mock.patch.object(
+            gate.subprocess, "run",
+            side_effect=subprocess.TimeoutExpired(cmd="codex", timeout=gate.REVIEW_TIMEOUT_SECONDS),
+        ):
+            with self.assertRaisesRegex(gate.ReviewError, "可以继续有监督测试"):
+                gate._run_reviewer("review prompt")
 
-    def test_candidate_changes_during_review_and_missing_review_fail_closed(self):
-        work = gate.capture_work(self.repo, self.request, "unattended_change")
-        self.write("worker.py", "our task edit\n")
-        candidate = gate.create_candidate(self.repo, work, self.claim(["worker.py"]))
-        def changed(_):
-            self.write("worker.py", "changed during review\n")
-            return {"findings": []}
-        with self.assertRaises(gate.GateError):
-            gate.review_candidate(self.repo, work, candidate, changed)
-        with self.assertRaises(gate.GateError):
-            gate.review_candidate(self.repo, work, candidate, lambda _: {"findings": []})
-
-    def test_unavailable_reviewer_important_finding_and_skipped_verification_block(self):
-        work = gate.capture_work(self.repo, self.request, "unattended_change")
-        self.write("worker.py", "our task edit\n")
-        candidate = gate.create_candidate(self.repo, work, self.claim(["worker.py"]))
-        def unavailable(_):
-            raise gate.GateError("reviewer unavailable")
-        with self.assertRaises(gate.GateError):
-            gate.review_candidate(self.repo, work, candidate, unavailable)
-        finding = {"severity": "important", "file": "worker.py", "line": 1,
-                   "trigger": "two starts", "impact": "duplicate execution", "evidence": "no lock", "recommendation": "serialize"}
-        blocked = gate.review_candidate(self.repo, work, candidate, lambda _: {"findings": [finding]})
-        checks = [{"name": "isolated test", "result": "passed", "evidence": "test output"}]
-        with self.assertRaises(gate.GateError):
-            gate.verify_candidate(self.repo, work, candidate, blocked, [], checks)
-        receipt = gate.review_candidate(self.repo, work, candidate, lambda _: {"findings": []})
-        with self.assertRaises(gate.GateError):
-            gate.final_check(self.repo, work, candidate, receipt, [], None)
-        verification = gate.verify_candidate(self.repo, work, candidate, receipt, [], checks)
-        gate.final_check(self.repo, work, candidate, receipt, [], verification)
-        self.write("worker.py", "changed after verification\n")
-        with self.assertRaises(gate.GateError):
-            gate.final_check(self.repo, work, candidate, receipt, [], verification)
-
-    def test_revision_requires_new_candidate_and_new_review(self):
-        work = gate.capture_work(self.repo, self.request, "unattended_change")
-        self.write("worker.py", "unsafe edit\n")
-        first = gate.create_candidate(self.repo, work, self.claim(["worker.py"]))
-        finding = {"severity": "important", "file": "worker.py", "line": 1, "trigger": "repeat",
-                   "impact": "duplicate", "evidence": "no lock", "recommendation": "lock"}
-        first_review = gate.review_candidate(self.repo, work, first, lambda _: {"findings": [finding]})
-        checks = [{"name": "isolation", "result": "passed", "evidence": "fixture output"}]
-        with self.assertRaises(gate.GateError):
-            gate.verify_candidate(self.repo, work, first, first_review, [], checks)
-        self.write("worker.py", "fixed edit\n")
-        second = gate.create_candidate(self.repo, work, self.claim(["worker.py"]))
-        self.assertNotEqual(first["id"], second["id"])
-        with self.assertRaises(gate.GateError):
-            gate.verify_candidate(self.repo, work, second, first_review, [], checks)
-        second_review = gate.review_candidate(self.repo, work, second, lambda _: {"findings": []})
-        verification = gate.verify_candidate(self.repo, work, second, second_review, [], checks)
-        gate.final_check(self.repo, work, second, second_review, [], verification)
-
-
-class FixtureIsolationTests(unittest.TestCase):
-    def test_fixture_git_does_not_run_user_hooks(self):
-        with tempfile.TemporaryDirectory() as directory:
-            root = Path(directory)
-            hooks = root / "hooks"
-            hooks.mkdir()
-            hook = hooks / "pre-commit"
-            hook.write_text('#!/bin/sh\n: > "$REVIEW_GATE_TEST_MARKER"\n')
-            hook.chmod(0o700)
-            config = root / "gitconfig"
-            config.write_text(f'[core]\n  hooksPath = "{hooks}"\n')
-            marker = root / "executed"
-            fixture = ReviewGateTests("test_snapshot_changes_invalidate_receipt")
-            self.addCleanup(fixture.doCleanups)
-            with mock.patch.dict(os.environ, {"GIT_CONFIG_GLOBAL": str(config), "REVIEW_GATE_TEST_MARKER": str(marker)}):
-                fixture.setUp()
-            self.assertFalse(marker.exists(), "fixture executed the user's pre-commit hook")
+    def test_report_output_never_overwrites_existing_file(self):
+        report = self.create_report()
+        target = self.root / "_sandbox" / "report.json"
+        target.parent.mkdir()
+        target.write_text("keep", encoding="utf-8")
+        with self.assertRaisesRegex(gate.ReviewError, "不覆盖"):
+            gate.write_report(self.root, "_sandbox/report.json", report)
+        self.assertEqual(target.read_text(encoding="utf-8"), "keep")
 
 
 if __name__ == "__main__":

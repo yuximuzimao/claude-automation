@@ -4,16 +4,16 @@
 
 ## 启动顺序
 
-进入 `/Users/chat/claude` 或任一子项目时：
+进入 `[workspace:ws_cf6c701a0778888530eb4ae9]` 或任一子项目时：
 
-1. 先读取根`AGENTS.md`和根`CLAUDE.md`。**CodexPro若要切换到具体子项目或`/Users/chat/.config/superpowers/worktrees/...`，必须先以`/Users/chat/claude`为workspace打开一次。** 外置worktree不在根目录祖先链上，禁止假设工作区总规则会自动继承。
+1. 先读取根`AGENTS.md`和根`CLAUDE.md`。**CodexPro若要切换到具体子项目或`[allowed-root]/...`，必须先以`[workspace:ws_cf6c701a0778888530eb4ae9]`为workspace打开一次。** 外置worktree不在根目录祖先链上，禁止假设工作区总规则会自动继承。
 2. 先按资料归属执行统一查找与写入路由：已有项目优先，用户用中文项目名、简称或业务词描述任务时，先查 `docs/project-aliases.md` 定位目录，再按项目入口读取；项目内稳定经验归入该项目唯一 Owner。
    任务不属于现有项目，或项目资料未覆盖所需的个人参考时，先查 `docs/personal-reference/INDEX.md`，命中后读取对应资料；新增非项目个人参考统一放在 `docs/personal-reference/` 并补索引。当前状态只进 CURRENT，未完成事项只进 Todo，历史阶段只进对应 archive/NEAT；索引未命中后才扩大搜索范围。
 3. 进入子项目后先读该项目`SKILL.md`，再按SKILL需要读项目`CLAUDE.md`、Todo、INDEX、CURRENT或专项SOP。根CLAUDE已定义的工作区共识不得在子项目重复一份。
 4. 若旧项目缺`SKILL.md`，先读现有`CLAUDE.md/README/CURRENT`恢复最小上下文，同时明确标记“项目骨架不合规”；本次若涉及结构性维护，按`docs/new-project-template.md`补齐骨架。
 5. 禁止在有`SKILL.md`的项目里先用大范围 grep/glob 搜索业务逻辑再回来读SKILL。SKILL是一级导航；存在语义歧义时继续进入项目专项SOP，不在SKILL猜分支。
 
-提醒接入与排查先读 `docs/reminders.md`；定时任务按 `docs/scheduling.md` 转换并读回核验；工具支持 `durable: true` 时创建 cron 必须显式设置；跨项目提醒约定以 `/Users/chat/AGENTS.md`「提醒与通知」为准。
+提醒接入与排查先读 `docs/reminders.md`；定时任务按 `docs/scheduling.md` 转换并读回核验；工具支持 `durable: true` 时创建 cron 必须显式设置；跨项目提醒约定以 `[home]/AGENTS.md`「提醒与通知」为准。
 
 ## 工作区红线
 
@@ -38,7 +38,7 @@
 - **历史策略不得驱动现役实现。** 已被新规则覆盖的阶段方案、旧优先级、旧脚本和旧结论只能用于考古；不得被当前默认入口、builder、审计或测试继续读取为决策依据。若历史派生结论已经复制/硬编码进现役实现，视为架构缺陷，应从当前权威规则/数据重新推导并清除旧依赖。
 - 写入后读回确认，尤其是 `data/` 以外的配置、规则、文档、计划、cron 或运行脚本。
 - 不提交运行时数据：`data/`、`*.log`、`_sandbox/`、`_exports/`、`.server.lock` 默认不进 commit。
-- Review Gate 只在自动化首次准备实际投入无人监管运行，或已实际运行项目的本轮变更可能影响下一次真实执行时启动；开发、试做、调试且尚未准备运行时不进入 Delivery / Review，不因代码包含自动化机制而提前审查。具体边界遵循根 `CLAUDE.md`「无人监管自动化的独立审查」及 `docs/review-gate/README.md`。纯 NEAT 或历史 dirty 文件不自动触发 Review，二者互不替代。不得将规则提示误称为工具级自动门禁。
+- 无人监管自动化首次真实运行前，Agent 主动做一次独立 Review；已运行任务不因普通代码修改或报告 stale 自动重审，只有变更实质改变实际无人监管路径中的业务动作、操作目标、权限/副作用、失败/恢复/取消行为或目标运行环境，且确有重新确认价值时才重审。Review 只提供问题与风险信息，不是项目测试、交付审批或自动硬门禁；Findings 经主 Agent 核实后，由用户决定修复、按现有 SOP 规避、接受或暂缓，不要求清零 Findings，也不自动阻断无人监管运行。报告 stale 只表示审查快照与当前文件不完全一致，不代表必须重审。风险判断以目标执行设备、真实运行方式、用户明确的使用习惯和项目现役 SOP 为准，不把开发机偶发并发自动算作目标环境风险。桌面资源在 Status Island 完工前由项目 SOP 决定，Review 不负责调度。NEAT 与 Review 独立，纯 NEAT 和历史 dirty 不触发 Review。具体规则见根 `CLAUDE.md`「无人监管自动化的独立审查」及 `docs/review-gate/README.md`。
 
 ## 子项目入口
 
