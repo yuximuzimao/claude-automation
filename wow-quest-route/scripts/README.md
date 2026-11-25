@@ -2,7 +2,7 @@
 
 用途：这是`scripts/`文件夹的当前脚本目录，只回答“这里有什么、每个脚本现在做什么”。**它不决定业务流程**；该运行哪个脚本只看对应业务owner/SOP。已经退出当前体系的脚本只在`docs/archive/scripts/`保留，不在本目录维护兼容入口。
 
-当前顶层共有 **115 个 `.py` 文件**。
+当前顶层共有 **119 个 `.py` 文件**。
 
 视频取证与OCR辅助工具位于[`video-extraction/`](video-extraction/README.md)，只在需要重新核验原始视频画面时按视频流程调用。
 
@@ -53,7 +53,6 @@
 | `build_program_service_context.py` | 从当前Program Movement一次建立Program成员Service Context基线；不重算成员Movement。 |
 | `build_program_timing.py` | 初次/明确全Program Timing重建时，从当前Continuity/Movement/Service计算各成员Timing一次并汇总边界与总时间。 |
 | `build_program_xp.py` | 用显式Program XP起点建立当前Program XP基线；缺entry_state时立即生成requirements，不预加载所有成员Profile/Task Card，也不从标题/旧路线猜。 |
-| `build_route_atlas_layered.py` | Route Atlas早期分层工作台构建器；需确认是否仍有现役消费者，否则退役 |
 | `build_route_atlas_prototype.py` | Route Atlas原型构建器；需确认是否仍有现役消费者，否则退役 |
 | `build_route_display.py` | 从当前Profile/Task Card真源 + 已有Movement/Timing artifacts生成一张完整Route Display基线；不会重算任何业务owner。 |
 | `build_route_economy.py` | 只读取当前XP/Timing artifacts并重算一个Profile Economy/G-hour；成本输入显式传入，缺失时保持partial/requirements。 |
