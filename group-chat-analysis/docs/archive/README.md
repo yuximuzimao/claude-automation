@@ -12,6 +12,8 @@
 
 ## 阶段归档
 
+- [2026-11-24 历史知识卡补链](neat/2026-11-24-historical-source-anchor-merge.md)：37 张原文来源补链、正式阅读页验收、未合并分类及撤回边界。
+
 - [`neat/2026-11-17-reviewed-reading-batches-20261019-20.md`](neat/2026-11-17-reviewed-reading-batches-20261019-20.md)：10-19、10-20 两批的采集、分析、发布及阅读验收，分阶段计时，含 11-13 已退出的一次性夜间试验。
 
 - `neat/2026-11-03-silver-to-qa-display-projection.md`：不重做Silver清洗，将348/348 Silver正式投影为1034个QA；默认只显示问题+结论+高/中/低，依据折叠，时效性QA独立生命周期并禁止进入长期资料库，QA可局部裁决；旧私密FAQ/HTML预览退役，正式review-live接管展示，316项回归通过。
