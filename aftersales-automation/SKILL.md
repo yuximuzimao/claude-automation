@@ -169,7 +169,6 @@ await cdp.navigate(targetId, 'https://...');
   - ⚠️ `cdp.clickAt(input)` 会清除输入框内容，禁止在登录页点击任何输入框
 - **Phase 2**：点登录按钮 → 等协议弹窗（`.rc-kmui-com-dlg`）→ 点同意（`input.rc-btn-ok`）→ checkLogin 确认
 - 熔断：连续 3 次认证失败 → `erp-circuit-breaker.json` state=open，15 分钟冷却后 half_open
-- 后台心跳自 2026-06-16 起停用，`startErpHeartbeat()` 仅保留函数定义。当前操作时检查登录状态，过期后按登录恢复流程处理。
 - 详见 `docs/ops-erp.md §2`
 
 ### 鲸灵账号新增与重新登录机制

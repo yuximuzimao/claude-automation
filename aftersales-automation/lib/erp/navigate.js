@@ -7,7 +7,7 @@
  *
  * 登录保障层级（由外到内）:
  *   1. Session 缓存（6h TTL）—— 减少无谓 reload
- *   2. 保活心跳（server.js，1h fetch + checkLogin）—— 预防掉线
+ *   2. 服务启动时校验登录状态，操作期间按需检查和恢复
  *   3. 熔断器 —— 连续3次认证失败后快速失败，防止无效空转
  *   4. recoverLogin —— Chrome 自动填充 → 凭据注入 fallback
  *   5. erp-health.json —— 有状态可重复告警

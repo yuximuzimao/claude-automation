@@ -65,10 +65,9 @@ Phase 2: 点登录按钮 → 等协议弹窗（.rc-kmui-com-dlg）→ 点同意�
 - 熔断冷却 15 分钟 → `state: 'half_open'` → 允许一次探测
 - 熔断中任何 `erpNav()` 调用立即返回熔断错误，不重试
 
-**保活心跳（已停用）**：
-- `server.js` 仍保留 `startErpHeartbeat()` 函数，但自 2026-06-16 起启动流程不再调用它。
-- 当前不做每小时主动续期；ERP session 超时后，由实际操作入口的 `checkLogin()` → `recoverLogin()` 现场恢复。
-- 排查登录问题时不要等待心跳，以本次操作返回和 `data/erp-health.json` 为准。
+**检查入口**：
+- 售后服务启动时校验 ERP 登录状态。实际操作遇到会话过期时，由操作入口调用 `checkLogin()` 和 `recoverLogin()`。
+- 排查登录问题时，以本次操作返回和 `data/erp-health.json` 为准。
 
 **异常提醒**：
 
