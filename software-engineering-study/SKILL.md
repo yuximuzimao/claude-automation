@@ -5,7 +5,7 @@
 1. 读取 `tasks/todo.md`。
 2. 读取 `docs/CURRENT.md`。
 3. 读取 `docs/INDEX.md`，按当前学习任务加载对应资料。
-4. 正式学习或调整进度时读取 `docs/learning-plan.md`；教材身份和 PDF 证据读取 `docs/book-catalog.md`、`docs/book-audit.md`；逐章预处理与复核遵循 `docs/book-processing-protocol.md`；知识讲解遵循 `docs/learning-method.md`。
+4. 正式学习或调整进度时读取 `docs/learning-plan.md`；教材身份和 PDF 证据读取 `docs/book-catalog.md`、`docs/book-audit.md`；查阅或补齐教材档案时读取 `docs/book-processing-protocol.md`；知识讲解遵循 `docs/learning-method.md`。
 5. 涉及 AI Agent 工程实践时读取 `docs/ai-engineering-practice.md`。
 
 ## 学习原则
@@ -16,7 +16,7 @@
 - 关键知识必须能够追溯到教材章节/页码、官方资料或明确标注的实践来源。
 - 严格区分教材原文、解释、推论、项目建议和实际验证结果。
 - 不确定的内容明确标注，不编造章节、页码、作者观点或测试结论。
-- 不把整本 PDF 加载进 Chat；正式学习只读取当前章节最终稿。逐章预处理遵循 book-processing-protocol.md，由 Workbuddy / DeepSeek 主控，千问默认复核，额度不足时可替换为 Kimi K2.8 或 Kimi 3.1 Pro。
+- 正式学习只读取当前知识单元对应的最终章节，按需回查原始 PDF 的相关页。
 
 ## ENTRY MAP
 
@@ -29,7 +29,7 @@
 | `docs/book-audit.md` | PDF核验依据、质量限制和候选章节 | 确认本地教材可用性或选择章节 |
 | `docs/learning-method.md` | 来源、讲解、验证和学习单元规则 | 每次正式学习 |
 | `docs/learning-plan.md` | 已确认第一阶段顺序、章节、周期和知识单元 | 制定进度/开始学习 |
-| `docs/book-processing-protocol.md` | 五本教材逐章原文处理、独立复核、状态机和固定提示词 | 预处理/复核工作流 |
+| `docs/book-processing-protocol.md` | 教材档案入口、证据优先级和补档规则 | 查阅、核对或补齐教材档案 |
 | `docs/ai-engineering-practice.md` | AI 工程实践补充资料 | 学习 Harness / Agent 工程 |
 | `docs/archive/` | 阶段历史 | 需要恢复历史决策时 |
 

@@ -24,8 +24,8 @@
 - 教材核验报告：`docs/book-audit.md`
 - 学习方法与证据规则：`docs/learning-method.md`
 - 第一阶段学习计划：`docs/learning-plan.md`
-- 教材逐章处理与复核协议：`docs/book-processing-protocol.md`
+- 教材档案查阅与补档规程：`docs/book-processing-protocol.md`
 - AI 工程实践资料：`docs/ai-engineering-practice.md`
 - 文档导航：`docs/INDEX.md`
 
-原始教材 PDF 放在本地 `resources/books/`，不进入 Git。项目长期保存的是经核对的知识、出处、学习过程和项目实践记录，不复制整本教材。
+原始教材 PDF 与逐章档案在本地保存，入口见[教材档案规程](docs/book-processing-protocol.md)。项目 Git 保存知识、出处、学习过程和项目实践记录。
