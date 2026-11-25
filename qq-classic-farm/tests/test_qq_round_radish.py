@@ -466,7 +466,9 @@ def test_daily_radish_selects_rounds_in_child_after_full_field_harvest(
     def run(command, **kwargs):
         script = Path(command[1]).name
         events.append(script)
-        if script == 'farm_fertilize_once.py':
+        if script == 'farm_home_check.py':
+            reply = {'mode': 'live', 'state': 'home', 'ready_for_input': True, 'visual_ready': True}
+        elif script == 'farm_fertilize_once.py':
             reply = {'status': 'fertilizer_click_sent', 'level_up_dismissals': 1}
         elif script == 'farm_harvest_once.py':
             reply = {'status': 'harvest_click_sent_unverified', 'level_up_dismissals': 0}
@@ -499,6 +501,6 @@ def test_daily_radish_selects_rounds_in_child_after_full_field_harvest(
     monkeypatch.setattr(xp, 'run_script', radish_action)
     monkeypatch.setattr(farm, 'run_action', run)
     assert farm.main() == 0
-    assert events == ['farm_fertilize_once.py', 'farm_harvest_once.py',
+    assert events == ['farm_home_check.py', 'farm_fertilize_once.py', 'farm_harvest_once.py',
                       'farm_radish_xp.py', 'farm_plant_once.py']
     assert json.loads(capsys.readouterr().out)['level_up_dismissals'] == expected_rounds + 1

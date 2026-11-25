@@ -120,6 +120,22 @@ def main():
                           "level_up_dismissals": level_up_dismissals, **failure}, ensure_ascii=False))
         return 2
 
+    # The opening check can pass before a delayed game update covers the field.
+    # Reuse the recognized-dismissal guard without reactivation or startup wait.
+    guard = "farm_home_check.py"
+    try:
+        result = run_action(command(guard, "--live", "--pre-action"), timeout=70)
+    except (subprocess.TimeoutExpired, ActionCancelled, ActionCleanupError, OSError) as exc:
+        return stop(guard, reason=str(exc), process_group_stopped=True)
+    try:
+        home = json.loads(result.stdout)
+        if (result.returncode or not isinstance(home, dict) or home.get("mode") != "live"
+                or home.get("state") != "home" or home.get("ready_for_input") is not True
+                or home.get("visual_ready") is not True):
+            raise ValueError("HOME_NOT_READY_BEFORE_FIRST_ACTION")
+    except (ValueError, TypeError) as exc:
+        return stop(guard, reason=str(exc), detail=result.stdout.strip() or result.stderr.strip())
+
     for step in steps:
         if isinstance(step, tuple):
             sleep(step[1])

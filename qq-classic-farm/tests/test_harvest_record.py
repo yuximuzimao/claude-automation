@@ -122,15 +122,46 @@ def test_post_harvest_wait_handles_late_upgrade(overlay_at, expected_checks, mon
     assert checks == expected_checks
 
 
+def home_action_result():
+    return SimpleNamespace(returncode=0, stderr='', stdout=json.dumps({
+        'mode': 'live', 'state': 'home', 'ready_for_input': True, 'visual_ready': True,
+    }))
+
+
+@pytest.mark.parametrize("field_state", ["tail", "mature", "empty"])
+@pytest.mark.parametrize("guard_reply", [
+    {"mode": "live", "state": "update_announcement", "ready_for_input": False},
+    {"mode": "offline", "state": "home", "ready_for_input": True, "visual_ready": True},
+    {"mode": "live", "state": "home", "ready_for_input": 1, "visual_ready": True},
+    None,
+])
+def test_round_fails_closed_before_any_field_input(record, monkeypatch, capsys, field_state, guard_reply):
+    monkeypatch.setattr(sys, 'argv', ['round', '--field-state', field_state,
+                                    '--harvest-plan', str(record), '--execute'])
+    calls = []
+    def run(command, **kw):
+        calls.append(command[2:])
+        assert Path(command[1]).name == 'farm_home_check.py'
+        return SimpleNamespace(returncode=0, stdout=json.dumps(guard_reply), stderr='')
+    monkeypatch.setattr(round_script, 'run_action', run)
+    assert round_script.main() == 2
+    assert calls == [['--live', '--pre-action']]
+    receipt = json.loads(capsys.readouterr().out)
+    assert receipt['failed_stage'] == 'farm_home_check.py'
+    assert receipt['completed_stages'] == []
+
+
 def test_failed_fertilizer_never_reaches_fixed_harvest(record, monkeypatch):
     monkeypatch.setattr(sys,'argv',['round','--field-state','tail','--harvest-plan',str(record),'--execute'])
     calls=[]
     def fail(command, **kw):
         calls.append(command)
+        if 'farm_home_check.py' in command[1]:
+            return home_action_result()
         return SimpleNamespace(returncode=2,stdout='stopped',stderr='')
     monkeypatch.setattr(round_script,'run_action',fail)
     assert round_script.main()==2
-    assert len(calls)==1 and 'farm_fertilize_once.py' in calls[0][1]
+    assert [Path(command[1]).name for command in calls] == ['farm_home_check.py', 'farm_fertilize_once.py']
 
 
 def test_successful_tail_waits_then_harvests(record,monkeypatch,capsys):
@@ -138,6 +169,8 @@ def test_successful_tail_waits_then_harvests(record,monkeypatch,capsys):
     events=[]
     def success(command, **kw):
         events.append(Path(command[1]).name)
+        if 'farm_home_check.py' in command[1]:
+            return home_action_result()
         if 'farm_harvest_once.py' in command[1]:
             assert '--mature-confirmed' in command
             return SimpleNamespace(returncode=0, stdout='{"level_up_dismissals": 1}', stderr='')
@@ -152,7 +185,7 @@ def test_successful_tail_waits_then_harvests(record,monkeypatch,capsys):
     monkeypatch.setattr(round_script,'run_action',success)
     monkeypatch.setattr(round_script,'sleep',lambda seconds:events.append(seconds))
     assert round_script.main()==0
-    assert events==['farm_fertilize_once.py',2.2,'farm_harvest_once.py','farm_plant_once.py']
+    assert events==['farm_home_check.py','farm_fertilize_once.py',2.2,'farm_harvest_once.py','farm_plant_once.py']
     receipt = json.loads(capsys.readouterr().out)
     assert receipt['seed_selections'][0]['slot']==2
     assert receipt['harvest_level_up_dismissals'] == 1

@@ -111,11 +111,14 @@ def test_offline_never_sets_live_permission(monkeypatch,tmp_path,capsys):
     assert json.loads(capsys.readouterr().out)['ready_for_input'] is False
 
 
-@pytest.mark.parametrize(('prepare', 'next_state'), [
-    (False, None), (True, 'home'), (True, 'update_announcement'), (True, 'scene_misaligned'),
+@pytest.mark.parametrize(('prepare', 'pre_action', 'next_state'), [
+    (False, False, None), (True, False, 'home'), (True, False, 'update_announcement'),
+    (True, False, 'scene_misaligned'), (False, True, 'home'),
+    (False, True, 'update_announcement'), (False, True, 'scene_misaligned'),
 ])
-def test_update_announcement_click_is_prepare_only_and_requires_fresh_home(monkeypatch, prepare, next_state):
-    install_probe(monkeypatch, [window()] * (5 if prepare else 2))
+def test_update_announcement_click_requires_explicit_mode_and_fresh_home(monkeypatch, prepare, pre_action, next_state):
+    dismiss = prepare or pre_action
+    calls = install_probe(monkeypatch, [window()] * (5 if dismiss else 2))
     capture = Mock(return_value=SimpleNamespace(rgb=np.zeros((1111,603,3),dtype=np.uint8)))
     monkeypatch.setattr(farm_capture, 'capture_window', capture)
     click = Mock()
@@ -125,12 +128,15 @@ def test_update_announcement_click_is_prepare_only_and_requires_fresh_home(monke
         {'state': state, 'visual_ready': state == 'home'}
         for state in ('update_announcement', next_state)
     ]
-    result = home.live_check(recognizer, 'helper', prepare=prepare, click_helper='click-helper')
+    result = home.live_check(recognizer, 'helper', prepare=prepare, click_helper='click-helper',
+                             pre_action=pre_action)
+    assert [call[1] for call in calls] == (['--prepare' if prepare else '--check']
+                                           + ['--check'] * (4 if dismiss else 1))
     assert result['state'] == (next_state or 'update_announcement')
     assert result['ready_for_input'] is (next_state == 'home')
-    assert result['announcement_click_sent'] is prepare
-    assert capture.call_count == (2 if prepare else 1)
-    if prepare:
+    assert result['announcement_click_sent'] is dismiss
+    assert capture.call_count == (2 if dismiss else 1)
+    if dismiss:
         target = {key: value for key, value in window().items() if key != 'state'}
         click.assert_called_once_with('click-helper', '--execute', target,
                                       [{'x': 301, 'y': 1088, 'delay_ms': 800}])

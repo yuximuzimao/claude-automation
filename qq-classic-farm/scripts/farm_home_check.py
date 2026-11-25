@@ -70,7 +70,7 @@ class HomeRecognizer:
                 'blockers':blockers,'misaligned':misaligned,'features':results}
 
 
-def live_check(recognizer, helper, prepare=False, click_helper=CLICK_HELPER):
+def live_check(recognizer, helper, prepare=False, click_helper=CLICK_HELPER, *, pre_action=False):
     from farm_capture import capture_window
     from farm_geometry import WindowFrame
     def probe(mode):
@@ -93,7 +93,7 @@ def live_check(recognizer, helper, prepare=False, click_helper=CLICK_HELPER):
 
     result = classify_capture()
     announcement_click_sent = False
-    if prepare and result['state'] == 'update_announcement':
+    if (prepare or pre_action) and result['state'] == 'update_announcement':
         from farm_fertilize_once import FertilizerStop, click_batch
         x, y = recognizer.config['update_announcement_dismiss_point']
         target = {key: before[key] for key in ('window_id', 'pid', 'owner', 'title', 'frame')}
@@ -114,17 +114,20 @@ def main():
     mode=parser.add_mutually_exclusive_group(required=True)
     mode.add_argument('--image',type=Path)
     mode.add_argument('--live',action='store_true',help='Read current window and capture once; no game input.')
-    parser.add_argument('--prepare',action='store_true',
+    phase=parser.add_mutually_exclusive_group()
+    phase.add_argument('--prepare',action='store_true',
                         help='Activate the existing farm, wait 5 seconds and dismiss a recognized update announcement once.')
+    phase.add_argument('--pre-action',action='store_true',
+                       help='Check the already-front farm without startup wait; dismiss a recognized update announcement once.')
     parser.add_argument('--window-helper',type=Path,default=ROOT/'_sandbox/farm_home_window')
     parser.add_argument('--click-helper',type=Path,default=CLICK_HELPER)
     args=parser.parse_args()
-    if args.prepare and not args.live:
-        parser.error('--prepare requires --live')
+    if (args.prepare or args.pre_action) and not args.live:
+        parser.error('--prepare and --pre-action require --live')
     try:
         recognizer=HomeRecognizer()
         if args.live:
-            result=live_check(recognizer,args.window_helper,args.prepare,args.click_helper)
+            result=live_check(recognizer,args.window_helper,args.prepare,args.click_helper,pre_action=args.pre_action)
         else:
             with Image.open(args.image) as im:
                 result={'mode':'offline','ready_for_input':False,**recognizer.classify(im)}
