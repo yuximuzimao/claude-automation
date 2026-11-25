@@ -25,13 +25,37 @@ function attachImageUrlsByLink(products, imgMap) {
   return products;
 }
 
+async function selectCorrespondenceShop(erpId, shopName) {
+  if (typeof shopName !== 'string' || !shopName.trim()) {
+    throw new Error('读取商品对应表必须指定店铺');
+  }
+  const selected = await cdp.eval(erpId, `(() => {
+    const shopName = ${JSON.stringify(shopName)};
+    const candidates = [...document.querySelectorAll('.el-tree-node span.el-tooltip')].filter(el => {
+      const rect = el.getBoundingClientRect();
+      return rect.width > 0 && rect.height > 0 && getComputedStyle(el).visibility !== 'hidden'
+        && !el.closest('.el-dialog__wrapper') && el.innerText.trim().includes(shopName);
+    });
+    const exact = candidates.filter(el => el.innerText.trim() === shopName);
+    const matches = exact.length > 0 ? exact : candidates;
+    if (matches.length === 0 || (shopName && matches.length !== 1)) return null;
+    const shop = matches[0];
+    shop.click();
+    return shop.innerText.trim();
+  })()`);
+  if (!selected) throw new Error(`商品对应表左侧未能唯一定位店铺「${shopName}」`);
+  await sleep(1500);
+  return selected;
+}
+
 /**
- * 触发 ERP「下载平台商品」：选店铺 → 全量下载 → 确认 → 等待完成
+ * 触发 ERP「下载平台商品」：选左侧店铺 → 打开弹窗 → 全量下载 → 核验店铺后确认
  * 必须在 navigateErp('商品对应表') 之后调用
  * @param {string} erpId
  * @param {string} shopName
  */
 async function downloadPlatformProducts(erpId, shopName) {
+  if (!shopName?.trim()) throw new Error('下载平台商品必须指定店铺');
   console.error('[corr] 触发「下载平台商品」...');
 
   // 前置清理：关闭页面上可能残留的旧下载弹窗（避免干扰新对话框检测）。
@@ -67,6 +91,9 @@ async function downloadPlatformProducts(erpId, shopName) {
   );
   await sleep(1500);
 
+  const selectedShop = await selectCorrespondenceShop(erpId, shopName);
+  console.error(`[corr] 左侧店铺: ${selectedShop}`);
+
   // 按优先级尝试多种按钮文字
   const clicked = await cdp.eval(erpId,
     '(function(){' +
@@ -92,69 +119,6 @@ async function downloadPlatformProducts(erpId, shopName) {
   console.error(`[corr] ${clicked}`);
   await sleep(3000);
 
-  // 验证弹窗出现
-  const dialogVisible = await cdp.eval(erpId,
-    '(function(){var ds=document.querySelectorAll(".el-dialog__wrapper");for(var i=0;i<ds.length;i++){if(ds[i].getBoundingClientRect().height>0)return true;}return false;})()'
-  );
-  if (!dialogVisible) throw new Error('点击下载按钮后弹窗未出现');
-
-  // 选择店铺：只操作带 .el-select 的下载配置弹窗。
-  // 已是唯一目标时保持现状；否则清掉多余 tag，再走组件自己的 handleOptionSelect。
-  const shopSelected = await cdp.eval(erpId,
-    '(function(){' +
-    '  var ds=document.querySelectorAll(".el-dialog__wrapper");' +
-    '  var d=null;for(var i=0;i<ds.length;i++){if(ds[i].getBoundingClientRect().height>0&&ds[i].querySelector(".el-select")){d=ds[i];break;}}' +
-    '  if(!d)return "no-dialog";' +
-    '  var sel=d.querySelector(".el-select");' +
-    '  if(!sel)return "no-select";' +
-    '  var vm=sel.__vue__;' +
-    '  if(!vm)return "no-vue";' +
-    '  var opts=vm.options||[];' +
-    '  var targetOpt=opts.find(function(o){return (o.label||"").includes(' + JSON.stringify(shopName) + ');});' +
-    '  if(!targetOpt)return "not-found:"+opts.map(function(o){return o.label;}).join(",");' +
-    '  var targetVal=targetOpt.value;' +
-    '  var curVal=vm.value||[];' +
-    '  if(!Array.isArray(curVal))curVal=[curVal];' +
-    '  if(curVal.length===1&&curVal[0]===targetVal)return "already-selected:"+targetOpt.label;' +
-    '  var tags=Array.from(d.querySelectorAll(".el-tag .el-tag__close"));' +
-    '  for(var ti=0;ti<tags.length;ti++){var r=tags[ti].getBoundingClientRect();if(r.width>0)tags[ti].click();}' +
-    '  if(!curVal.includes(targetVal)){' +
-    '    if(vm.handleOptionSelect){vm.handleOptionSelect(targetOpt);}' +
-    '    else{vm.$emit("input",[targetVal]);vm.$emit("change",[targetVal]);}' +
-    '  }' +
-    '  return "selected:"+targetOpt.label+":"+targetVal;' +
-    '})()'
-  );
-  console.error(`[corr] 店铺选择: ${shopSelected}`);
-  if (!shopSelected.startsWith('selected:') && !shopSelected.startsWith('already-selected:')) {
-    throw new Error(`下载弹窗未找到店铺「${shopName}」: ${shopSelected}`);
-  }
-  await sleep(300);
-
-  const verifySelect = await cdp.eval(erpId,
-    '(function(){' +
-    '  var ds=document.querySelectorAll(".el-dialog__wrapper");' +
-    '  var d=null;for(var i=0;i<ds.length;i++){if(ds[i].getBoundingClientRect().height>0&&ds[i].querySelector(".el-select")){d=ds[i];break;}}' +
-    '  if(!d)return "no-dialog";' +
-    '  var sel=d.querySelector(".el-select");' +
-    '  if(!sel||!sel.__vue__)return "no-vue";' +
-    '  var vm=sel.__vue__;' +
-    '  var tags=d.querySelectorAll(".el-tag");' +
-    '  var tagTexts=Array.from(tags).map(function(t){return t.innerText.trim();}).join(",");' +
-    '  return JSON.stringify({value:vm.value,tags:tagTexts});' +
-    '})()'
-  );
-  console.error(`[corr] el-select 验证: ${JSON.stringify(verifySelect)}`);
-  if (typeof verifySelect === 'string') {
-    throw new Error(`el-select 状态查询失败: ${verifySelect}`);
-  }
-  const selState = verifySelect;
-  const hasShop = Array.isArray(selState.value) ? selState.value.length > 0 : !!selState.value;
-  if (!hasShop) {
-    throw new Error(`店铺选择验证失败，el-select value 为空: ${JSON.stringify(selState)}`);
-  }
-  await sleep(500);
-
   // 选择「全量下载」—— 实际是 el-radio（不是 el-checkbox，改用 el-radio 选择器）
   await cdp.eval(erpId,
     '(function(){' +
@@ -171,18 +135,34 @@ async function downloadPlatformProducts(erpId, shopName) {
   );
   await sleep(300);
 
-  // 点确认：只在下载配置弹窗里找真实可见 primary 按钮。
-  const confirmResult = await cdp.eval(erpId,
-    '(function(){' +
-    '  var ds=document.querySelectorAll(".el-dialog__wrapper");' +
-    '  var d=null;for(var i=0;i<ds.length;i++){if(ds[i].getBoundingClientRect().height>0&&ds[i].querySelector(".el-select")){d=ds[i];break;}}' +
-    '  if(!d)return "no-dialog";' +
-    '  var allBtns=Array.from(d.querySelectorAll(".el-button--primary"));' +
-    '  var btn=allBtns.find(function(b){return b.getBoundingClientRect().width>0;});' +
-    '  if(!btn)return "no-visible-btn";' +
-    '  btn.click();return "clicked:"+btn.innerText.trim();' +
-    '})()'
-  );
+  // 下载方式切换后，在点确认的同一次 DOM 操作中核验弹窗只选中目标店铺。
+  const confirmResult = await cdp.eval(erpId, `(() => {
+    const visible = el => {
+      const rect = el.getBoundingClientRect();
+      return rect.width > 0 && rect.height > 0 && getComputedStyle(el).visibility !== 'hidden';
+    };
+    const dialog = [...document.querySelectorAll('.el-dialog__wrapper')].find(el =>
+      visible(el) && [...el.querySelectorAll('.el-select')].some(visible)
+    );
+    if (!dialog) return '未找到下载配置弹窗';
+    const select = [...dialog.querySelectorAll('.el-select')].find(visible)?.__vue__;
+    if (!select || !Array.isArray(select.options)) return '无法读取弹窗店铺选项';
+    const label = ${JSON.stringify(selectedShop)};
+    const target = select.options.filter(option => option.label?.trim() === label);
+    const values = Array.isArray(select.value) ? select.value : [select.value];
+    if (target.length !== 1 || values.length !== 1 || values[0] !== target[0].value) {
+      const shops = values.map(value => select.options.find(option => option.value === value)?.label || value);
+      return '弹窗须仅选中「' + label + '」，当前选择：' + (shops.filter(Boolean).join('、') || '无');
+    }
+    const fullDownload = [...dialog.querySelectorAll('.el-radio')].find(el =>
+      visible(el) && el.innerText.trim() === '全量下载'
+    );
+    if (!fullDownload?.classList.contains('is-checked')) return '弹窗未选中全量下载';
+    const button = [...dialog.querySelectorAll('.el-button--primary')].find(visible);
+    if (!button || button.disabled) return '未找到可用的下载确认按钮';
+    button.click();
+    return 'clicked:' + button.innerText.trim();
+  })()`);
   console.error(`[corr] 确认按钮: ${confirmResult}`);
   if (typeof confirmResult !== 'string' || !confirmResult.startsWith('clicked:')) {
     throw new Error(`下载确认按钮操作失败: ${confirmResult}`);
@@ -241,19 +221,7 @@ async function downloadPlatformProducts(erpId, shopName) {
  * @private
  */
 async function _readCorrData(erpId, shopName) {
-
-  // 点击左侧树对应店铺
-  await cdp.eval(erpId,
-    '(function(){' +
-    '  var spans=document.querySelectorAll("span");' +
-    '  for(var i=0;i<spans.length;i++){' +
-    '    if(spans[i].innerText.trim().includes(' + JSON.stringify(shopName) + ')&&spans[i].className.includes("el-tooltip")){' +
-    '      spans[i].click();return;' +
-    '    }' +
-    '  }' +
-    '})()'
-  );
-  await sleep(1500);
+  await selectCorrespondenceShop(erpId, shopName);
 
   // 重置搜索筛选条件：清空 select 过滤（精确搜索→默认第一项）+ 清空搜索输入框
   // 必要性：navigateErp 在 session 新鲜时跳过 reload，前次 read-skus 的精确搜索/平台商家编码筛选会残留

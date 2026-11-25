@@ -55,6 +55,11 @@ function isVisible(element) {
   return width > 0 && height > 0;
 }
 
+function isActiveLoadingMask(mask) {
+  if (!isVisible(mask)) return false;
+  return !(mask.classList.contains('el-loading-fade-leave-active') && getComputedStyle(mask).opacity === '0');
+}
+
 function pickerRow(item) {
   return {
     key: item.key,
@@ -92,7 +97,7 @@ async function waitInPicker(read, label) {
 }
 
 async function inProductPicker(erpId, action, ...args) {
-  const helpers = [isVisible, pickerRow, setInput, setSelect, waitInPicker]
+  const helpers = [isVisible, isActiveLoadingMask, pickerRow, setInput, setSelect, waitInPicker]
     .map(helper => helper.toString()).join('\n');
   const result = await cdp.eval(erpId, `(async function(){
     ${helpers}
@@ -153,7 +158,7 @@ function fetchPickerPage(erpId, operation, codes = []) {
         await setSelect(size, capacity);
         await waitInPicker(() => pagination.internalPageSize >= codes.length
           && store.data !== previousRows
-          && ![...dialog.querySelectorAll('.el-loading-mask')].some(isVisible), '修改每页显示数量后，商品列表未完成刷新');
+          && ![...dialog.querySelectorAll('.el-loading-mask')].some(isActiveLoadingMask), '修改每页显示数量后，商品列表未完成刷新');
       }
       if (main.value) setInput(main, '');
       if (name.value) setInput(name, '');
@@ -170,7 +175,7 @@ function fetchPickerPage(erpId, operation, codes = []) {
     const expectedPage = operation === 'next' ? previousPage + 1 : 1;
     return waitInPicker(() => {
       const { internalPageSize: size, internalCurrentPage: page, total } = pagination;
-      const busy = [...dialog.querySelectorAll('.el-loading-mask')].some(isVisible);
+      const busy = [...dialog.querySelectorAll('.el-loading-mask')].some(isActiveLoadingMask);
       if (busy || store.data === beforeClick || page !== expectedPage) return null;
       if (store.data.length !== Math.min(size, Math.max(0, total - (page - 1) * size))) return null;
       return { page, size, total, items: store.data.map(pickerRow) };
