@@ -20,4 +20,5 @@
 - [2026-11-11-review-gate-concurrent-scope/](2026-11-11-review-gate-concurrent-scope/README.md) — Review Gate 无关并发范围修复：89 项回归、24 项新增用例、两项独立审查 finding 修复及最终空 findings；保留原农场 blocked 证据，不重置 Work。
 - [2026-11-13-scheduling-timezone-standard/](2026-11-13-scheduling-timezone-standard/README.md) — 建立工作区统一定时任务时间规范，复用农场 datetime/zoneinfo 与 next_run_at 读回经验；核验农场现役任务，记录群聊 heartbeat 时区事故与离线边界测试。
 - [2026-11-14-review-gate-simplification/](2026-11-14-review-gate-simplification/README.md) — 退役过度复杂的 Work/Claim/Candidate/Delivery 与分包依赖审查体系，保留单次独立只读 Review、文件版本指纹和可选过期检查；最终用户决策、农场接受风险与群聊送审超时实测见 final-policy-and-field-trial.md。
+- [2026-11-16-chat-codex-learning-and-system-design.md](2026-11-16-chat-codex-learning-and-system-design.md) — 记录 Chat 与 Codex 的能力差异、教材学习分工，以及需求表达、Prompt / 技术文档编写和系统设计判断之间的关系；不改变现有教材计划。
 - [2026-11-20-jinfu-sf-freight-repricing.md](2026-11-20-jinfu-sf-freight-repricing.md) — 锦福仓 1–8 月及 10 月顺丰运费重算，收录逐月价差、报价与计价规则、原账单取数范围及例外。
