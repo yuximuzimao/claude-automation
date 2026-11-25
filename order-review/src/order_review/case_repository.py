@@ -103,6 +103,7 @@ class ConfirmedCase:
     decision: Decision
     previous_case_id: str | None = None
     order_version: int = 1
+    replaces_previous: bool = False
 
     @property
     def is_freight(self) -> bool:
@@ -118,6 +119,7 @@ class ConfirmedCase:
             "decision": self.decision.to_dict(),
             "previousCaseId": self.previous_case_id,
             "orderVersion": self.order_version,
+            **({"replacesPrevious": True} if self.replaces_previous else {}),
         }
 
     @classmethod
@@ -137,6 +139,7 @@ class ConfirmedCase:
             decision=Decision.from_dict(value.get("decision", {})),
             previous_case_id=value.get("previousCaseId"),
             order_version=int(value.get("orderVersion", 1)),
+            replaces_previous=value.get("replacesPrevious") is True,
         )
 
 
@@ -150,6 +153,7 @@ class OrderAssignment:
     decision: Decision | None = None
     version: int = 1
     previous_assignment_id: str | None = None
+    replaces_previous: bool = False
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -161,6 +165,7 @@ class OrderAssignment:
             "decision": self.decision.to_dict() if self.decision else None,
             "version": self.version,
             "previousAssignmentId": self.previous_assignment_id,
+            **({"replacesPrevious": True} if self.replaces_previous else {}),
         }
 
     @classmethod
@@ -178,6 +183,7 @@ class OrderAssignment:
             ),
             version=int(value.get("version", 1)),
             previous_assignment_id=value.get("previousAssignmentId"),
+            replaces_previous=value.get("replacesPrevious") is True,
         )
 
 

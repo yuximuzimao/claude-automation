@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from contextlib import closing
+from dataclasses import replace
 import ctypes
 import errno
 import hashlib
@@ -173,6 +174,31 @@ def _order_history(db, source, previous_id=None):
             "orderAssignments": list(assignments.values()), "ruleStats": {}}
 
 
+def _superseded_cases(db, own_cases, own_assignment_ids):
+    """保留仍被其他订单的历史记录引用的旧案例及其前序。"""
+    if not own_cases:
+        return set()
+    ids = set(own_cases)
+    markers = ",".join("?" for _ in ids)
+    retained = {
+        case_id for assignment_id, case_id in db.execute(
+            f"SELECT id, case_id FROM assignments WHERE case_id IN ({markers})", tuple(ids),
+        ) if assignment_id not in own_assignment_ids
+    }
+    retained.update(
+        previous_id for case_id, previous_id in db.execute(
+            f"""SELECT id, json_extract(payload, '$.previousCaseId') FROM cases
+                WHERE json_extract(payload, '$.previousCaseId') IN ({markers})""", tuple(ids),
+        ) if case_id not in ids
+    )
+    for case_id in tuple(retained):
+        previous = own_cases[case_id].previous_case_id
+        while previous in ids and previous not in retained:
+            retained.add(previous)
+            previous = own_cases[previous].previous_case_id
+    return ids - retained
+
+
 class SqliteCaseRepository(JsonCaseRepository):
     """CURRENT 将唯一现役数据库文件与其可信指纹一起原子发布。"""
 
@@ -292,20 +318,50 @@ class SqliteCaseRepository(JsonCaseRepository):
             history = _order_history(db, source, options["previous_case_id"])
             cases = [ConfirmedCase.from_dict(item) for item in history["cases"]]
             assignments = [OrderAssignment.from_dict(item) for item in history["orderAssignments"]]
+            signature = same_order_signature_key(source)
+            own_cases = {
+                c.case_id: c for c in cases if (
+                    same_order_signature_key(c.source_snapshot) == signature
+                    if signature else c.source_snapshot.snapshot_id == source.snapshot_id
+                )
+            }
+            own_assignments = [a for a in assignments if a.same_order_signature == signature]
+            previous_id = options["previous_case_id"]
+            if previous_id:
+                if own_assignments:
+                    current_id = max(own_assignments, key=lambda a: a.version).case_id
+                else:
+                    current = max(own_cases.values(), key=lambda c: c.order_version, default=None)
+                    current_id = current.case_id if current else None
+                if current_id != previous_id:
+                    raise CaseRepositoryError("本单已保存其他方案，请刷新后重新修改")
+
             count = len(assignments)
             saved = self._append_confirmation(cases, assignments, source, plan, decision, **options)
             assignment = assignments[-1] if len(assignments) != count else None
-            raw = saved.to_dict()
-            history["cases"].append(raw)
-            if assignment:
-                history["orderAssignments"].append(assignment.to_dict())
-            _validate(history)
-            _insert_case(db, raw, same_order_signature_key(source))
+            removed_cases, removed_assignments = set(), set()
+            if saved.previous_case_id:
+                removed_assignments = {a.assignment_id for a in own_assignments}
+                removed_cases = _superseded_cases(db, own_cases, removed_assignments)
+                # 旧版存在跨订单采用后再修改的记录。保留仍在用的版本链索引，避免断开历史订单。
+                if any(c.previous_case_id and c.previous_case_id not in own_cases
+                       for c in own_cases.values() if c.case_id not in removed_cases):
+                    removed_assignments.clear()
+                    removed_cases = _superseded_cases(db, own_cases, removed_assignments)
+                db.executemany("DELETE FROM assignments WHERE id=?", ((ident,) for ident in removed_assignments))
+                db.executemany("DELETE FROM cases WHERE id=?", ((ident,) for ident in removed_cases))
+                latest_version = max((c.order_version for c in own_cases.values()), default=0)
+                saved = replace(saved, previous_case_id=None, replaces_previous=True,
+                                order_version=max(saved.order_version, latest_version + 1))
+                if assignment:
+                    assignment = replace(assignment, previous_assignment_id=None, replaces_previous=True)
+            _insert_case(db, saved.to_dict(), signature)
             if assignment:
                 _insert_assignment(db, assignment.to_dict())
-        return saved, assignment
+            _validate(_order_history(db, source, saved.case_id))
+        return saved, assignment, removed_cases, removed_assignments
 
-    def _verify_order(self, path, saved, assignment):
+    def _verify_order(self, path, saved, assignment, removed_cases, removed_assignments):
         with _connect(path) as db:
             actual = db.execute("SELECT payload FROM cases WHERE id=?", (saved.case_id,)).fetchone()
             if actual != (_encode(saved.to_dict()),):
@@ -314,6 +370,9 @@ class SqliteCaseRepository(JsonCaseRepository):
                 actual = db.execute("SELECT payload FROM assignments WHERE id=?", (assignment.assignment_id,)).fetchone()
                 if actual != (_encode(assignment.to_dict()),):
                     raise CaseRepositoryError("订单索引读回不一致")
+            for table, removed in (("cases", removed_cases), ("assignments", removed_assignments)):
+                if any(db.execute(f"SELECT 1 FROM {table} WHERE id=?", (ident,)).fetchone() for ident in removed):
+                    raise CaseRepositoryError("已替换的旧方案或索引仍存在")
             _validate(_order_history(db, saved.source_snapshot, saved.case_id))
 
     def confirm(self, source_snapshot: SourceSnapshot, package_plan: PackagePlan, decision: Decision,
@@ -328,8 +387,9 @@ class SqliteCaseRepository(JsonCaseRepository):
             try:
                 backup_entry = self._checkpoint(old, before["current"][1], backup)
                 _clone(old, candidate)
-                saved, assignment = self._write_order(candidate, source_snapshot, package_plan, decision, options)
-                self._verify_order(candidate, saved, assignment)
+                written = self._write_order(candidate, source_snapshot, package_plan, decision, options)
+                saved, assignment, removed_cases, removed_assignments = written
+                self._verify_order(candidate, *written)
                 _sync(candidate)
                 after = {"current": [candidate.name, _digest(candidate)],
                          "backups": [backup_entry, *before["backups"]][:self.backup_keep]}
@@ -338,7 +398,7 @@ class SqliteCaseRepository(JsonCaseRepository):
                 self._publish(after)
                 if self._manifest() != after:
                     raise CaseRepositoryError("保存后的版本与指纹清单读回不一致")
-                self._verify_order(self._authenticated(after["current"]), saved, assignment)
+                self._verify_order(self._authenticated(after["current"]), *written)
             except Exception:
                 if publishing:
                     # 锁仍持有；旧版本及其备份均保留到恢复验证完成。
@@ -366,7 +426,9 @@ class SqliteCaseRepository(JsonCaseRepository):
             if self._generation and self._generation[0] == tuple(before["current"]):
                 snapshot = self._cached_snapshot
                 self._cached_snapshot = RepositorySnapshot(
-                    (*snapshot.cases, saved), (*snapshot.assignments, assignment) if assignment else snapshot.assignments,
+                    tuple(case for case in snapshot.cases if case.case_id not in removed_cases) + (saved,),
+                    tuple(item for item in snapshot.assignments if item.assignment_id not in removed_assignments)
+                    + ((assignment,) if assignment else ()),
                     snapshot.rule_stats,
                 )
                 self._generation = (tuple(after["current"]), candidate.stat().st_mtime_ns)

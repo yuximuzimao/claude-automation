@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from collections import OrderedDict
+from concurrent.futures import Future, ThreadPoolExecutor
 from dataclasses import dataclass, field
 import os
 import queue
@@ -33,8 +34,10 @@ from .macos_companion import (
     companion_should_be_visible,
     get_frontmost_application,
 )
-from .package_plan import PackagePlanValidationError, build_package_formula
+from .package_plan import PackagePlanValidationError, SourceSnapshot, build_package_formula
 from .package_workflow import PackagePlanWorkflow
+from .parcel_preview import ParcelPreview, calculate as calculate_parcel_preview
+from .parcel_preview_runtime import VERSION as PARCEL_PREVIEW_VERSION
 from .recommendations import (
     MATCH_EXACT_STRUCTURE,
     MATCH_HISTORICAL_PACKAGE_COMPOSITION,
@@ -84,10 +87,7 @@ MACOS_THEME = {
     "package_soft": "#f2eefb",
     "warning": "#a45f0a",
     "warning_soft": "#fff6e8",
-    "close": "#ff5f57",
-    "close_pressed": "#e0443e",
     "refresh_text": "刷新",
-    "close_text": "×",
 }
 
 
@@ -429,6 +429,7 @@ class OrderReviewWindow:
         ),
         monotonic: Callable[[], float] = time.monotonic,
         memory_diagnostics: MemoryDiagnostics | None = None,
+        parcel_advisor: Callable[[OrderSnapshot, SourceSnapshot], ParcelPreview] | None = None,
     ) -> None:
         self.root = root
         self.reader = reader
@@ -473,6 +474,14 @@ class OrderReviewWindow:
         self._audit_events: queue.Queue[tuple[str, object]] = queue.Queue()
         self._audit_poll_job: str | None = None
         self._show_package_editor = False
+        self._parcel_advisor = parcel_advisor
+        self._parcel_executor = (
+            ThreadPoolExecutor(max_workers=1, thread_name_prefix="order-review-parcel")
+            if parcel_advisor is not None else None
+        )
+        self._parcel_future: Future[ParcelPreview] | None = None
+        self._parcel_poll_job: str | None = None
+        self._parcel_preview: ParcelPreview | None = None
         self._order_watch_events: queue.Queue[tuple[str, object]] = queue.Queue()
         self._order_watch_thread: threading.Thread | None = None
         self._order_watch_job: str | None = None
@@ -768,39 +777,8 @@ class OrderReviewWindow:
         header.bind("<ButtonPress-1>", self._start_drag)
         header.bind("<B1-Motion>", self._on_drag)
 
-        close_btn = tk.Label(
-            header,
-            text=MACOS_THEME["close_text"],
-            bg=MACOS_THEME["close"],
-            fg="#7a1f1b",
-            font=(FONT_FAMILY, 9, "bold"),
-            cursor="hand2",
-            width=2,
-            height=1,
-        )
-        close_btn.bind("<Button-1>", lambda _event: self.close())
-        close_btn.bind(
-            "<Enter>",
-            lambda _event: close_btn.configure(
-                bg=MACOS_THEME["close_pressed"], fg="#ffffff"
-            ),
-        )
-        close_btn.bind(
-            "<Leave>",
-            lambda _event: close_btn.configure(
-                bg=MACOS_THEME["close"], fg="#7a1f1b"
-            ),
-        )
-        close_btn.pack(side="left", padx=(12, 8), pady=12)
-
-        tk.Label(
-            header,
-            text="审单 · 订单结构",
-            bg=MACOS_THEME["titlebar_bg"],
-            fg=MACOS_THEME["primary_text"],
-            font=(FONT_FAMILY, 13, "bold"),
-            anchor="w",
-        ).pack(side="left", padx=(8, 0))
+        self.close_button = self._action_button(header, "关闭浮窗", self.close, danger=True)
+        self.close_button.pack(side="left", padx=(10, 7), pady=8)
 
         self.refresh_button = tk.Button(
             header,
@@ -836,6 +814,15 @@ class OrderReviewWindow:
             cursor="hand2",
         )
         self.auto_refresh_button.pack(side="right", pady=8)
+
+        tk.Label(
+            header,
+            text="审单 · 订单结构",
+            bg=MACOS_THEME["titlebar_bg"],
+            fg=MACOS_THEME["primary_text"],
+            font=(FONT_FAMILY, 13, "bold"),
+            anchor="w",
+        ).pack(side="left", fill="x", expand=True)
 
     def _build_overview(self) -> None:
         self.overview = tk.Frame(
@@ -919,6 +906,7 @@ class OrderReviewWindow:
             except tk.TclError:
                 pass
             self._initial_refresh_job = None
+        self._clear_parcel_preview()
         try:
             snapshot = (
                 self.auto_refresh_reader(expected_system_order_id)
@@ -933,11 +921,13 @@ class OrderReviewWindow:
             self._audit_feedback = ""
             self._auto_refresh_paused = False
             self._reset_order_change_candidate()
+            self._start_parcel_preview(snapshot)
             self._render_view(build_sidebar_view(snapshot))
             memory_diagnostics = getattr(self, "memory_diagnostics", None)
             if memory_diagnostics is not None:
                 memory_diagnostics.record_refresh(self.root)
         except Exception as exc:
+            self._clear_parcel_preview()
             self.current_snapshot = None
             self.package_workflow.clear_order()
             self._active_package_id = None
@@ -964,6 +954,57 @@ class OrderReviewWindow:
                     footer_note=detail,
                 )
             )
+
+    def _can_preview_parcels(self) -> bool:
+        workflow = self.package_workflow
+        return (
+            workflow.source_snapshot is not None
+            and bool(workflow.source_snapshot.products)
+            and workflow.draft is None
+            and workflow.historical_case is None
+            and workflow.confirmed_case is None
+            and workflow.direct_single_item_plan is None
+            and not workflow.freight_pending
+            and not workflow.recommendations.conflict
+        )
+
+    def _start_parcel_preview(self, snapshot: OrderSnapshot) -> None:
+        if (
+            self._parcel_executor is None or self._parcel_advisor is None
+            or not snapshot.is_expanded or not snapshot.system_order_id
+            or not self._can_preview_parcels()
+        ):
+            return
+        source = self.package_workflow.source_snapshot
+        if source is None:
+            return
+        self._parcel_future = self._parcel_executor.submit(self._parcel_advisor, snapshot, source)
+        self._parcel_poll_job = self.root.after(50, self._poll_parcel_preview, source)
+
+    def _poll_parcel_preview(self, source: SourceSnapshot) -> None:
+        self._parcel_poll_job = None
+        future = self._parcel_future
+        if future is None or self.package_workflow.source_snapshot is not source:
+            return
+        if not future.done():
+            self._parcel_poll_job = self.root.after(50, self._poll_parcel_preview, source)
+            return
+        self._parcel_future = None
+        try:
+            self._parcel_preview = future.result()
+        except Exception:
+            self._parcel_preview = ParcelPreview("建议暂不可用", "本单计算未完成，可继续手动处理")
+        if self._can_preview_parcels() and not self._audit_running:
+            self._rerender_current_snapshot()
+
+    def _clear_parcel_preview(self) -> None:
+        if self._parcel_poll_job is not None:
+            self.root.after_cancel(self._parcel_poll_job)
+            self._parcel_poll_job = None
+        if self._parcel_future is not None:
+            self._parcel_future.cancel()
+            self._parcel_future = None
+        self._parcel_preview = None
 
     def _render_lines(self, lines: list[str]) -> None:
         self._render_view(
@@ -1526,9 +1567,7 @@ class OrderReviewWindow:
             if len(workflow.historical_plan.packages) == 1:
                 self._render_single_order_audit(
                     workflow.historical_plan,
-                    edit_command=lambda: self._package_action(
-                        self._edit_historical_plan
-                    ),
+                    edit_command=self._edit_historical_plan,
                 )
             else:
                 self._render_split_dry_run(workflow.historical_plan)
@@ -1562,6 +1601,7 @@ class OrderReviewWindow:
                 workflow.freight_reminder.message,
                 tone="warning",
             )
+        self._render_parcel_preview()
         self._render_recommendations()
         self._render_package_entry_actions()
         if self._package_feedback:
@@ -1679,7 +1719,7 @@ class OrderReviewWindow:
             self._action_button(
                 actions,
                 "修改方案",
-                edit_command,
+                lambda: self._package_action(edit_command),
                 accented=True,
                 compact=True,
                 enabled=not self._audit_running,
@@ -2129,6 +2169,46 @@ class OrderReviewWindow:
                     wrap_chars=40,
                 ).pack(fill="x", pady=(5, 0))
 
+    def _render_parcel_preview(self) -> None:
+        if self._parcel_future is not None:
+            self._render_package_notice("正在计算普通快递建议…", tone="info")
+            return
+        preview = self._parcel_preview
+        source = self.package_workflow.source_snapshot
+        if preview is None or source is None:
+            return
+        if preview.draft is None:
+            self._render_package_notice(
+                f"普通快递建议 · {preview.status}\n{preview.detail}", tone="info"
+            )
+            return
+        count = len(preview.draft.packages)
+        heading = f"普通快递建议 · {count} 包"
+        self._render_package_notice(f"{heading} · {preview.detail}", tone="info")
+        for index, package in enumerate(preview.draft.packages, start=1):
+            items: dict[str, int] = {}
+            for item in package.items:
+                items[item.product_name] = items.get(item.product_name, 0) + item.quantity
+            summary = " + ".join(f"{name} ×{quantity}" for name, quantity in items.items())
+            carton = preview.carton_names[index - 1] if preview.carton_names else ""
+            label = f"包裹 {index} · {carton}" if carton else f"包裹 {index}"
+            self._selectable_text(
+                self.content_frame,
+                f"{label}\n{summary}",
+                background=MACOS_THEME["window_bg"],
+                foreground=MACOS_THEME["secondary_text"],
+                font=(FONT_FAMILY, 9),
+                wrap_chars=38,
+            ).pack(fill="x", padx=6, pady=(0, 5))
+        if preview.parcel_unconfirmed:
+            self._render_package_notice("请先核对发货方式，再按普通快递采用。", tone="info")
+        self._action_button(
+            self.content_frame,
+            "按普通快递采用" if preview.parcel_unconfirmed else "采用并编辑",
+            lambda: self._package_action(lambda: self._adopt_parcel_preview(preview)),
+            accented=True,
+        ).pack(fill="x", pady=(0, 8))
+
     def _render_recommendations(self) -> None:
         result = self.package_workflow.recommendations
         if result.advisory_note:
@@ -2350,6 +2430,13 @@ class OrderReviewWindow:
             lambda: self._package_action(self._reset_package_plan),
             compact=True,
         ).pack(side="left", fill="x", expand=True, padx=2)
+        if workflow.editing_historical_case is not None or workflow.auto_adopted_recommendation:
+            self._action_button(
+                actions,
+                "取消修改",
+                self._cancel_package_plan,
+                compact=True,
+            ).pack(side="left", fill="x", expand=True, padx=2)
         self._action_button(
             actions,
             "保存方案",
@@ -2590,11 +2677,14 @@ class OrderReviewWindow:
             width=34,
         ).pack(side="left", padx=(2, 0))
 
-    def _save_package_plan(self) -> None:
-        if any(
+    def _has_unconfirmed_quantity_input(self) -> bool:
+        return any(
             variable.get().strip() != str(current)
             for variable, current in self._quantity_inputs
-        ):
+        )
+
+    def _save_package_plan(self) -> None:
+        if self._has_unconfirmed_quantity_input():
             self.status.set("数量尚未确认，请按回车，再保存方案。")
             return
         self._submit_package_save()
@@ -2667,6 +2757,13 @@ class OrderReviewWindow:
         self._show_package_editor = True
         self._active_package_id = self.package_workflow.draft.packages[0].package_id
 
+    def _adopt_parcel_preview(self, preview: ParcelPreview) -> None:
+        if preview is not self._parcel_preview or preview.draft is None:
+            raise PackagePlanValidationError("该包裹建议已失效")
+        self.package_workflow.adopt_parcel_preview(preview.draft, version=PARCEL_PREVIEW_VERSION)
+        self._show_package_editor = True
+        self._active_package_id = preview.draft.packages[0].package_id
+
     def _activate_package(self, package_id: str) -> None:
         self._active_package_id = package_id
         self._package_feedback = ""
@@ -2701,7 +2798,20 @@ class OrderReviewWindow:
             self._active_package_id = package_ids[0]
 
     def _cancel_package_plan(self) -> None:
-        self.package_workflow.cancel()
+        if (
+            self.package_workflow.draft_has_changes or self._has_unconfirmed_quantity_input()
+        ) and not messagebox.askyesno(
+            "取消修改", "放弃未保存的修改，返回原方案？", parent=self.root
+        ):
+            return
+        self._package_action(self._restore_plan_before_edit)
+
+    def _restore_plan_before_edit(self) -> None:
+        workflow = self.package_workflow
+        if workflow.auto_adopted_recommendation:
+            workflow.reset()
+        else:
+            workflow.cancel()
         self._show_package_editor = False
         self._active_package_id = None
 
@@ -3063,6 +3173,9 @@ class OrderReviewWindow:
             self._audit_feedback = "审核正在进行，完成前不能关闭悬浮窗。"
             self._rerender_current_snapshot()
             return
+        self._clear_parcel_preview()
+        if self._parcel_executor is not None:
+            self._parcel_executor.shutdown(wait=False, cancel_futures=True)
         if self._audit_poll_job is not None:
             try:
                 self.root.after_cancel(self._audit_poll_job)
@@ -3141,6 +3254,10 @@ class VerifiedSaveWindow(OrderReviewWindow):
         if self.save_thread is None:
             super()._package_action(action)
 
+    def _restore_plan_before_edit(self):
+        super()._restore_plan_before_edit()
+        self.save_failed = False
+
     def _render_package_workspace(self, placeholder):
         if self.save_thread is not None:
             self._render_package_heading("正在保存…")
@@ -3212,7 +3329,12 @@ class VerifiedSaveWindow(OrderReviewWindow):
 
 def run_app(memory_diagnostics: MemoryDiagnostics | None = None, *, repository=None) -> None:
     root = tk.Tk()
-    window = VerifiedSaveWindow(root, memory_diagnostics=memory_diagnostics, repository=repository)
+    window = VerifiedSaveWindow(
+        root,
+        memory_diagnostics=memory_diagnostics,
+        repository=repository,
+        parcel_advisor=calculate_parcel_preview,
+    )
     root.after_idle(lambda: print(
         f"审单浮窗就绪 pid={os.getpid()} 仓库={window.package_workflow.repository.path} "
         f"自动刷新={window._auto_refresh_enabled}", flush=True))

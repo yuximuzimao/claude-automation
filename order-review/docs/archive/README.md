@@ -28,6 +28,10 @@
 
 - [阶段归档](2026-11-23-package-quantity-input/neat-handoff.md)：macOS原生键盘焦点根因、可见离线窗口核验、343项回归及用户正式浮窗验收。
 
+## 2026-11-22 固定清单批量转异常
+
+- [实跑记录](2026-11-22-batch-order-exception/README.md)记录清单对账、真实 ERP 页面行为和脚本迁移。
+
 ## 2026-10-30 逐包复制商品组合公式
 
 - [阶段归档](2026-10-30-package-formula-copy/neat-handoff.md)：每个拆分包裹独立复制公式的最终需求、348项回归和浮窗单实例重启记录。

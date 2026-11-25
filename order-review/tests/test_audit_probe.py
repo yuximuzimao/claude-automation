@@ -198,3 +198,21 @@ def test_preflight_treats_footer_as_history_before_checkbox_selection():
     )
     assert footer_check.status == "info"
     assert "不参与放行判定" in footer_check.detail
+
+
+def test_preflight_leaves_existing_selection_to_execution_step():
+    probe = _probe_payload()
+    probe["targetRows"][0]["checkboxCheckedCount"] = 1
+    probe["selectedRowCount"] = 2
+    probe["selectedSystemOrderIds"] = [SYSTEM_ORDER_ID, "OTHER-ORDER"]
+    payloads = iter([probe, _order_payload()])
+
+    report = run_audit_preflight(
+        target_system_order_id=SYSTEM_ORDER_ID,
+        expected_source=_source(),
+        target_id="target-1",
+        evaluator=lambda _target_id, _js: next(payloads),
+    )
+
+    assert report.preflight_ready
+    assert next(check for check in report.checks if check.code == "OBSERVED_SELECTION").status == "info"

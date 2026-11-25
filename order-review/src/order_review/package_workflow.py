@@ -78,6 +78,7 @@ class PackagePlanWorkflow:
         self.recommendations = RecommendationResult(candidates=(), conflict=False)
         self.recommendation_error = ""
         self.selected_recommendation: RecommendationCandidate | None = None
+        self.parcel_preview_version: int | None = None
         self.recommendation_modified = False
         self.auto_adopted_recommendation = False
         self.load_notice = ""
@@ -202,6 +203,7 @@ class PackagePlanWorkflow:
         self.recommendations = RecommendationResult(candidates=(), conflict=False)
         self.recommendation_error = ""
         self.selected_recommendation = None
+        self.parcel_preview_version = None
         self.recommendation_modified = False
         self.auto_adopted_recommendation = False
         self.load_notice = ""
@@ -238,6 +240,7 @@ class PackagePlanWorkflow:
         self._initial_draft = self.draft
         self.editing_historical_case = self.historical_case
         self.selected_recommendation = None
+        self.parcel_preview_version = None
         self.recommendation_modified = False
         self.auto_adopted_recommendation = False
         self.freight_pending = False
@@ -259,10 +262,25 @@ class PackagePlanWorkflow:
         self.draft = apply_recommendation(source, candidate)
         self._initial_draft = self.draft
         self.selected_recommendation = candidate
+        self.parcel_preview_version = None
         self.recommendation_modified = False
         self.auto_adopted_recommendation = automatic
         self.editing_historical_case = None
         self.freight_pending = False
+
+    def adopt_parcel_preview(self, draft: PackageDraft, *, version: int) -> None:
+        source = self._require_source()
+        if (
+            self.draft is not None or self.historical_case is not None
+            or self.confirmed_case is not None or self.freight_pending
+            or self.direct_single_item_plan is not None
+        ):
+            raise PackagePlanValidationError("当前订单的包裹方案已变化")
+        draft.confirm(source)
+        self._abandon_pending_recommendations()
+        self._clear_recommendation_selection()
+        self.draft = self._initial_draft = draft
+        self.parcel_preview_version = version
 
     def set_quantity(self, package_id: str, source_product_id: str, quantity: int) -> None:
         source, draft = self._require_draft()
@@ -362,11 +380,12 @@ class PackagePlanWorkflow:
         self._abandon_pending_recommendations()
         self.draft = None
         self._initial_draft = None
-        self.editing_historical_case = None
-        self.selected_recommendation = None
-        self.recommendation_modified = False
-        self.auto_adopted_recommendation = False
+        self._clear_recommendation_selection()
         self.freight_pending = False
+
+    @property
+    def draft_has_changes(self) -> bool:
+        return self.draft is not None and self.draft != self._initial_draft
 
     @property
     def remaining_quantity(self) -> int:
@@ -394,7 +413,6 @@ class PackagePlanWorkflow:
                     source=DecisionSource.ORDER_VERSION,
                     recommendation_id=self.historical_rule_id,
                     recommendation_modified=True,
-                    recommendation_case_ids=(previous.case_id,),
                 ),
                 previous_case_id=previous.case_id,
                 rule_id=self.historical_rule_id,
@@ -404,7 +422,7 @@ class PackagePlanWorkflow:
             self.load_notice = ""
             self.confirmed_case = saved
             self.confirmed_plan = package_plan
-            self.confirmation_note = f"已保存为该订单的第 {saved.order_version} 个方案版本。"
+            self.confirmation_note = "已保存修改后的包裹方案。"
             self._finish_confirmation()
             return saved
 
@@ -495,10 +513,7 @@ class PackagePlanWorkflow:
     def _finish_confirmation(self) -> None:
         self.draft = None
         self._initial_draft = None
-        self.editing_historical_case = None
-        self.selected_recommendation = None
-        self.recommendation_modified = False
-        self.auto_adopted_recommendation = False
+        self._clear_recommendation_selection()
         self.freight_pending = False
 
     def _build_decision(self) -> Decision:
@@ -517,6 +532,18 @@ class PackagePlanWorkflow:
                 recommendation_algorithm_version=candidate.algorithm_version,
                 recommendation_match_type=candidate.match_type,
             )
+        if self.parcel_preview_version is not None:
+            return Decision(
+                source=(
+                    DecisionSource.RECOMMENDED_MODIFIED
+                    if self.recommendation_modified
+                    else DecisionSource.RECOMMENDED_ACCEPTED
+                ),
+                recommendation_id=f"parcel-preview-{self._require_source().snapshot_id}",
+                recommendation_modified=self.recommendation_modified,
+                recommendation_algorithm_version=self.parcel_preview_version,
+                recommendation_match_type="parcel_preview",
+            )
         return Decision(source=DecisionSource.MANUAL)
 
     @staticmethod
@@ -530,12 +557,17 @@ class PackagePlanWorkflow:
 
     def _clear_recommendation_selection(self) -> None:
         self.selected_recommendation = None
+        self.parcel_preview_version = None
         self.recommendation_modified = False
         self.auto_adopted_recommendation = False
         self.editing_historical_case = None
 
     def _mark_modified(self) -> None:
-        if self.selected_recommendation is not None or self.editing_historical_case is not None:
+        if (
+            self.selected_recommendation is not None
+            or self.editing_historical_case is not None
+            or self.parcel_preview_version is not None
+        ):
             self.recommendation_modified = True
 
     def _record_recommendation_confirmation(

@@ -410,7 +410,7 @@ def test_action_scripts_keep_scope_guards_and_only_selection_uses_dom_click():
     ordinary_js = build_prepare_ordinary_audit_item_js(SYSTEM_ORDER_ID)
     confirm_js = build_prepare_confirm_js(SYSTEM_ORDER_ID)
 
-    assert select_js.count(".click()") == 1
+    assert "readSelectionModel" in select_js
     assert "FOOTER_MULTIPLE_ORDERS" in select_js
     assert "batch_force_audit" in trigger_js
     assert "强制审核" in ordinary_js
@@ -429,7 +429,7 @@ def test_split_selection_can_disable_only_the_stale_footer_guard():
 
     assert "FOOTER_MULTIPLE_ORDERS" not in select_js
     assert "TARGET_NOT_UNIQUE" in select_js
-    assert "EXISTING_SELECTION" in select_js
+    assert "CLEAR_SELECTION_NOT_VERIFIED" in select_js
     assert "EXISTING_DIALOG" in select_js
 
 

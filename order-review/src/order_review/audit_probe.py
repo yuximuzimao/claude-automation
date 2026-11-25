@@ -488,14 +488,14 @@ def _build_probe_checks(
         target_row.get("checkboxCount") == 1
         and target_row.get("checkboxVisibleCount") == 1
         and target_row.get("checkboxEnabledCount") == 1
-        and target_row.get("checkboxCheckedCount") == 0
+        and target_row.get("checkboxCheckedCount") in (0, 1)
     )
     checks.append(
         _binary_check(
             "TARGET_CHECKBOX_READY",
             "目标复选框",
             checkbox_ok,
-            "唯一、可见、可用且未勾选"
+            "目标复选框唯一、可见且可用"
             if checkbox_ok
             else (
                 f"总数 {target_row.get('checkboxCount', 0)}，"
@@ -509,11 +509,11 @@ def _build_probe_checks(
     footer_counts = probe.get("footerSelectedCounts")
     footer_counts = footer_counts if isinstance(footer_counts, list) else []
     checks.append(
-        _binary_check(
-            "NO_EXISTING_SELECTION",
-            "页面真实勾选",
-            selected_count == 0,
-            f"真实选中行 {selected_count}，审核前必须为 0",
+        ProbeCheck(
+            code="OBSERVED_SELECTION",
+            label="已挂载订单的勾选",
+            status="info",
+            detail=f"当前读到 {selected_count} 行已勾选，执行时将另核对 ERP 勾选清单",
         )
     )
     checks.append(

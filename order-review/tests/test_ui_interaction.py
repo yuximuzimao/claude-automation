@@ -84,19 +84,25 @@ def _enter_quantity(root, window, value: int):
         maximum,
         current,
     )
-    root.update()
+    root.update_idletasks()
 
 
 @pytest.fixture
 def rendered_window(tmp_path, monkeypatch):
     root = None
     window = None
+    original_tk_scaling = None
     try:
         root = tk.Tk()
     except tk.TclError as exc:
         pytest.skip(f"Tk unavailable: {exc}")
     try:
+        original_tk_scaling = float(root.tk.call("tk", "scaling"))
         root.withdraw()
+        clipboard = []
+        monkeypatch.setattr(root, "clipboard_clear", clipboard.clear)
+        monkeypatch.setattr(root, "clipboard_append", clipboard.append)
+        monkeypatch.setattr(root, "clipboard_get", lambda: "".join(clipboard))
         monkeypatch.setattr(ui, "get_chrome_window_bounds", lambda: None)
         monkeypatch.setattr(ui, "get_chrome_window_state", lambda: None)
         monkeypatch.setattr(ui, "WINDOW_FOLLOW_INTERVAL_MS", 60_000)
@@ -124,8 +130,11 @@ def rendered_window(tmp_path, monkeypatch):
         window._follow_browser_job = None
         root.after_cancel(window._order_watch_job)
         window._order_watch_job = None
+        root.after_cancel(window._companion_visibility_job)
+        window._companion_visibility_job = None
         window.refresh()
-        root.update()
+        # Render geometry without running unrelated timer callbacks in the test fixture.
+        root.update_idletasks()
         yield root, window
     finally:
         if window is not None:
@@ -147,6 +156,9 @@ def rendered_window(tmp_path, monkeypatch):
             window.package_workflow.close()
         if root is not None:
             try:
+                root.unbind_all("<MouseWheel>")
+                if original_tk_scaling is not None:
+                    root.tk.call("tk", "scaling", original_tk_scaling)
                 root.destroy()
             except tk.TclError:
                 pass
@@ -155,7 +167,7 @@ def rendered_window(tmp_path, monkeypatch):
 def test_split_quantity_keeps_edit_until_enter_or_step(rendered_window):
     root, window = rendered_window
     _buttons(window, "拆分包裹")[0].invoke()
-    root.update()
+    root.update_idletasks()
     entry = _quantity_entries(window)[0]
     assert entry.cget("state") == "normal"
     if root.tk.call("tk", "windowingsystem") == "aqua":
@@ -173,7 +185,7 @@ def test_split_quantity_keeps_edit_until_enter_or_step(rendered_window):
         # intentionally cannot receive physical keyboard input on the desktop.
         script = entry.bind("<Return>").replace("%#", "0").replace("%W", str(entry))
         assert entry.tk.call("catch", script) == 3  # Tk binding consumed Return.
-        root.update()
+        root.update_idletasks()
 
     type_value("1")
     time.sleep(0.48)
@@ -190,13 +202,13 @@ def test_split_quantity_keeps_edit_until_enter_or_step(rendered_window):
 
     entry = _quantity_entries(window)[0]
     type_value("20")
-    _micro_controls(window, "+")[0].event_generate("<Button-1>")
-    root.update()
+    _micro_controls(window, "+")[0].event_generate("<Button-1>", when="now")
+    root.update_idletasks()
     assert window.package_workflow.remaining_quantity == 99
 
     entry = _quantity_entries(window)[0]
-    _micro_controls(window, "−")[0].event_generate("<Button-1>")
-    root.update()
+    _micro_controls(window, "−")[0].event_generate("<Button-1>", when="now")
+    root.update_idletasks()
     assert window.package_workflow.remaining_quantity == 100
 
     entry = _quantity_entries(window)[0]
@@ -218,8 +230,17 @@ def test_split_quantity_keeps_edit_until_enter_or_step(rendered_window):
 
 def test_package_buttons_refresh_visible_state_and_enforce_package_rules(
     rendered_window,
+    monkeypatch,
 ):
     root, window = rendered_window
+    assert isinstance(window.close_button, tk.Button)
+    assert window.close_button.cget("text") == "关闭浮窗"
+    window._audit_running = True
+    window.close_button.invoke()
+    assert root.winfo_exists()
+    assert "完成前不能关闭" in window._audit_feedback
+    window._audit_running = False
+    window._audit_feedback = ""
     assert not _buttons(window, "复制组合公式")
     assert window._auto_refresh_enabled is False
     assert window.auto_refresh_button.cget("text") == "自动刷新"
@@ -249,7 +270,7 @@ def test_package_buttons_refresh_visible_state_and_enforce_package_rules(
     )
 
     _buttons(window, "单包方案")[0].invoke()
-    root.update()
+    root.update_idletasks()
     assert not _buttons(window, "复制组合公式")
     assert _buttons(window, "新增包裹")[0].cget("state") == "disabled"
     save_button = _buttons(window, "保存方案")[0]
@@ -279,8 +300,8 @@ def test_package_buttons_refresh_visible_state_and_enforce_package_rules(
     _enter_quantity(root, window, 37)
     assert window.package_workflow.remaining_quantity == 83
     assert len(_micro_controls(window, "MIN")) == 1
-    _micro_controls(window, "MIN")[0].event_generate("<Button-1>")
-    root.update()
+    _micro_controls(window, "MIN")[0].event_generate("<Button-1>", when="now")
+    root.update_idletasks()
     assert window.package_workflow.remaining_quantity == 120
     _enter_quantity(root, window, 37)
     assert window.package_workflow.remaining_quantity == 83
@@ -288,25 +309,25 @@ def test_package_buttons_refresh_visible_state_and_enforce_package_rules(
     assert all(control.winfo_width() <= 24 for control in _micro_controls(window, "+"))
     assert all(control.winfo_width() <= 24 for control in _micro_controls(window, "−"))
 
-    _micro_controls(window, "+")[0].event_generate("<Button-1>")
-    root.update()
+    _micro_controls(window, "+")[0].event_generate("<Button-1>", when="now")
+    root.update_idletasks()
     assert window.package_workflow.remaining_quantity == 82
-    _micro_controls(window, "−")[0].event_generate("<Button-1>")
-    root.update()
+    _micro_controls(window, "−")[0].event_generate("<Button-1>", when="now")
+    root.update_idletasks()
     assert window.package_workflow.remaining_quantity == 83
 
     _buttons(window, "新增包裹")[0].invoke()
-    root.update()
+    root.update_idletasks()
     assert len(window.package_workflow.draft.packages) == 2
     assert len(_quantity_entries(window)) == 1
     assert len(_buttons(window, "编辑")) == 1
     _buttons(window, "删除空包裹")[0].invoke()
-    root.update()
+    root.update_idletasks()
     assert len(window.package_workflow.draft.packages) == 1
     assert not _buttons(window, "删除空包裹")
 
     _buttons(window, "新增包裹")[0].invoke()
-    root.update()
+    root.update_idletasks()
     assert len(_quantity_entries(window)) == 1
     assert len(_micro_controls(window, "MAX")) == 1
     assert not _buttons(window, "剩余全部归入本包")
@@ -314,7 +335,7 @@ def test_package_buttons_refresh_visible_state_and_enforce_package_rules(
     assert window.package_workflow.remaining_quantity == 83
 
     _buttons(window, "保存方案")[0].invoke()
-    root.update()
+    root.update_idletasks()
     assert window.package_workflow.confirmed_case is not None, window._package_feedback
     assert [
         package.total_quantity
@@ -338,7 +359,7 @@ def test_package_buttons_refresh_visible_state_and_enforce_package_rules(
     assert len(copy_buttons) == 2
     for button, quantity in zip(copy_buttons, (37, 83)):
         button.invoke()
-        root.update()
+        root.update_idletasks()
         assert root.clipboard_get() == f"CODE-A*{quantity}"
     assert not any(
         isinstance(item, tk.Text) and "CODE-A*" in item.get("1.0", "end-1c")
@@ -355,16 +376,16 @@ def test_package_buttons_refresh_visible_state_and_enforce_package_rules(
     widget = text_widgets[0]
     widget.tag_add("sel", "1.0", "end-1c")
     window._copy_text_selection(type("CopyEvent", (), {"widget": widget})())
-    root.update()
+    root.update_idletasks()
 
     assert "简称A" in root.clipboard_get()
     widget.tag_remove("sel", "1.0", "end")
     window._copy_text_selection(type("CopyEvent", (), {"widget": widget})())
-    root.update()
+    root.update_idletasks()
     assert "简称A" in root.clipboard_get()
     assert len(_buttons(window, "复制单号")) == 1
     _buttons(window, "复制单号")[0].invoke()
-    root.update()
+    root.update_idletasks()
     assert root.clipboard_get() == "ORDER-COPY"
 
     split_calls = []
@@ -393,7 +414,7 @@ def test_package_buttons_refresh_visible_state_and_enforce_package_rules(
     assert split_button.cget("state") == "normal"
     split_button.invoke()
     for _ in range(20):
-        root.update()
+        window._drain_audit_events()
         if not window._audit_running:
             break
         time.sleep(0.01)
@@ -412,14 +433,39 @@ def test_package_buttons_refresh_visible_state_and_enforce_package_rules(
     assert not _buttons(window, "审核当前订单")
 
     window.refresh()
-    root.update()
+    root.update_idletasks()
     assert _buttons(window, "修改方案")
     assert not _buttons(window, "单包方案")
-    assert window.package_workflow.historical_plan is not None
+    original_plan = window.package_workflow.historical_plan
+    assert original_plan is not None
+    case_path = window.package_workflow.repository.path
+    saved_bytes = case_path.read_bytes()
     _buttons(window, "修改方案")[0].invoke()
-    root.update()
+    root.update_idletasks()
     assert window.package_workflow.draft is not None
     assert _buttons(window, "保存方案")
+    monkeypatch.setattr(
+        ui.messagebox, "askyesno", lambda *args, **kwargs: pytest.fail("未修改的草稿无需确认")
+    )
+    _buttons(window, "取消修改")[0].invoke()
+    assert window.package_workflow.draft is None
+    assert window.package_workflow.historical_plan == original_plan
+    assert _buttons(window, "修改方案") and not _buttons(window, "保存方案")
+    assert case_path.read_bytes() == saved_bytes
+
+    _buttons(window, "修改方案")[0].invoke()
+    variable, quantity = window._quantity_inputs[0]
+    variable.set(str(quantity + 1))
+    answers = iter((False, True))
+    monkeypatch.setattr(ui.messagebox, "askyesno", lambda *args, **kwargs: next(answers))
+    _buttons(window, "取消修改")[0].invoke()
+    assert window.package_workflow.draft is not None
+    assert window._quantity_inputs[0][0] is variable
+    assert variable.get() == str(quantity + 1)
+    _buttons(window, "取消修改")[0].invoke()
+    assert window.package_workflow.draft is None
+    assert window.package_workflow.historical_plan == original_plan
+    assert case_path.read_bytes() == saved_bytes
 
     large_snapshot = OrderSnapshot(
         is_expanded=True,
@@ -455,18 +501,18 @@ def test_package_buttons_refresh_visible_state_and_enforce_package_rules(
         window.package_workflow.add_package()
     window._active_package_id = window.package_workflow.draft.packages[-1].package_id
     window._rerender_current_snapshot()
-    root.update()
+    root.update_idletasks()
 
     assert len(window.package_workflow.draft.packages) == 10
     assert len(_buttons(window, "编辑")) == 9
     assert len(_quantity_entries(window)) == 10
 
     window.canvas.yview_moveto(0.5)
-    root.update()
+    root.update_idletasks()
     scroll_offset = window.canvas.canvasy(0)
     window._audit_feedback = "拆分进行中：" + "结果核对状态更新。\n" * 20
     window._rerender_current_snapshot()
-    root.update()
+    root.update_idletasks()
     assert abs(window.canvas.canvasy(0) - scroll_offset) <= 2
     window._audit_feedback = ""
 
@@ -517,7 +563,7 @@ def test_package_buttons_refresh_visible_state_and_enforce_package_rules(
     window.audit_executor = fake_audit_executor
     audit_buttons[0].invoke()
     for _ in range(20):
-        root.update()
+        window._drain_audit_events()
         if not window._audit_running:
             break
         time.sleep(0.01)
@@ -552,12 +598,26 @@ def test_package_buttons_refresh_visible_state_and_enforce_package_rules(
     window.package_workflow.load_order(matched_snapshot)
     window._show_package_editor = False
     window._rerender_current_snapshot()
-    root.update()
+    root.update_idletasks()
 
     assert window.package_workflow.auto_adopted_recommendation is True
     assert _buttons(window, "修改方案")
     assert _buttons(window, "审核当前订单")
     assert not _buttons(window, "保存方案")
+    original_draft = window.package_workflow.draft
+    original_recommendation = window.package_workflow.selected_recommendation
+    saved_bytes = case_path.read_bytes()
+    _buttons(window, "修改方案")[0].invoke()
+    source_product = window.package_workflow.source_snapshot.products[0]
+    window.package_workflow.set_quantity(original_draft.packages[0].package_id, source_product.source_product_id, 1)
+    assert window.package_workflow.draft_has_changes
+    monkeypatch.setattr(ui.messagebox, "askyesno", lambda *args, **kwargs: True)
+    _buttons(window, "取消修改")[0].invoke()
+    assert window.package_workflow.draft == original_draft
+    assert window.package_workflow.selected_recommendation is original_recommendation
+    assert not window.package_workflow.recommendation_modified
+    assert _buttons(window, "审核当前订单") and not _buttons(window, "保存方案")
+    assert case_path.read_bytes() == saved_bytes
     window._set_auto_refresh_enabled(True)
     assert window._can_poll_order_identity() is True
     window._show_package_editor = True
@@ -590,7 +650,7 @@ def test_package_buttons_refresh_visible_state_and_enforce_package_rules(
     window.package_workflow.confirm = tracked_audit_confirm
     _buttons(window, "审核当前订单")[0].invoke()
     for _ in range(500):
-        root.update()
+        window._drain_audit_events()
         if not window._audit_running:
             break
         time.sleep(0.01)
@@ -654,7 +714,7 @@ def test_package_buttons_refresh_visible_state_and_enforce_package_rules(
     window.package_workflow.load_order(matched_multi_snapshot)
     window._show_package_editor = False
     window._rerender_current_snapshot()
-    root.update()
+    root.update_idletasks()
 
     assert window.package_workflow.auto_adopted_recommendation is True
     assert len(window.package_workflow.draft.packages) == 2
@@ -676,7 +736,7 @@ def test_package_buttons_refresh_visible_state_and_enforce_package_rules(
     window.package_workflow.confirm = tracked_split_confirm
     _buttons(window, "拆分当前订单")[0].invoke()
     for _ in range(500):
-        root.update()
+        window._drain_audit_events()
         if not window._audit_running:
             break
         time.sleep(0.01)
@@ -717,16 +777,16 @@ def test_package_buttons_refresh_visible_state_and_enforce_package_rules(
     )
     window.reader = lambda: enzyme_snapshot
     window.refresh()
-    root.update()
+    root.update_idletasks()
 
     _buttons(window, "拆分包裹")[0].invoke()
-    root.update()
+    root.update_idletasks()
     first, second = window.package_workflow.source_snapshot.products
     _enter_quantity(root, window, 7)
     assert window.package_workflow.remaining_quantity == 7
 
     _buttons(window, "保存方案")[0].invoke()
-    root.update()
+    root.update_idletasks()
 
     plan = window.package_workflow.confirmed_plan
     assert plan is not None, window._package_feedback
@@ -767,6 +827,9 @@ def _headless_auto_refresh_window(current_snapshot, clock):
     window._order_change_candidate_since = 0.0
     window._show_package_editor = False
     window._initial_refresh_job = None
+    window._parcel_executor = None
+    window._parcel_future = None
+    window._parcel_poll_job = None
     window._active_package_id = None
     window._package_feedback = ""
     window._audit_feedback = ""

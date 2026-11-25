@@ -1,10 +1,13 @@
 from concurrent.futures import ThreadPoolExecutor
+from dataclasses import replace
 
 import pytest
 
 from order_review import sqlite_case_repository as store
 from order_review.case_repository import CaseRepositoryError, Decision, DecisionSource, DuplicateCaseError
+from order_review.order_identity import same_order_signature_key
 from order_review.package_plan import PackageDraft, SourceSnapshot
+from order_review.recommendations import find_exact_recommendations
 from order_review.sqlite_trial import sample_order
 
 MANUAL = Decision(source=DecisionSource.MANUAL)
@@ -25,19 +28,48 @@ def save(repo, n=1, **kwargs):
 def test_versions_reopen_and_retention(repo):
     repo.backup_keep = 2
     first = save(repo)
+    assert repo.read_snapshot().cases == (first,)
     second = save(repo, previous_case_id=first.case_id)
     assert second.order_version == 2
+    assert repo.read_snapshot().cases == (second,)
     save(repo, 2)
     reopened = store.SqliteCaseRepository(repo.directory)
     snapshot = reopened.read_snapshot()
-    assert len(snapshot.cases) == len(snapshot.assignments) == 3
-    assert snapshot.assignments[1].previous_assignment_id == snapshot.assignments[0].assignment_id
-    assert reopened.confirmation_source(second.case_id).previous_case_id == first.case_id
+    assert len(snapshot.cases) == len(snapshot.assignments) == 2
+    assert snapshot.assignments[0].version == 2
+    assert snapshot.assignments[0].previous_assignment_id is None
+    assert reopened.confirmation_source(second.case_id).previous_case_id is None
+    assert reopened.confirmation_source(first.case_id) is None
     backups = reopened._manifest()["backups"]
     assert len(backups) == 2
-    for entry, expected in zip(backups, (2, 1)):
+    for entry in backups:
         with store._connect(reopened._authenticated(entry)) as db:
-            assert db.execute("SELECT count(*) FROM cases").fetchone() == (expected,)
+            assert db.execute("SELECT count(*) FROM cases").fetchone() == (1,)
+
+
+def test_replaced_legacy_case_remains_available_only_to_its_linked_order(repo, tmp_path):
+    original = save(repo)
+    initial = repo.read_snapshot().assignments[0]
+    order = sample_order(1)
+    linked = SourceSnapshot.from_order_snapshot(replace(
+        order, system_order_id="LINKED", order_numbers=("LINKED",),
+        products=[replace(order.products[0], platform_order_number="LINKED")],
+    ))
+    adopted = replace(initial, assignment_id="assignment-linked",
+                      same_order_signature=same_order_signature_key(linked))
+    replica = store.SqliteCaseRepository.import_copy(tmp_path / "legacy", [{
+        "schemaVersion": 1, "cases": [original.to_dict()],
+        "orderAssignments": [initial.to_dict(), adopted.to_dict()],
+    }])
+    updated = save(replica, previous_case_id=original.case_id)
+    snapshot = replica.read_snapshot()
+    assert replica.find_same_order(original.source_snapshot, snapshot=snapshot).case == updated
+    assert replica.find_same_order(linked, snapshot=snapshot).case == original
+    assert [a.assignment_id for a in snapshot.assignments if a.case_id == original.case_id] == [adopted.assignment_id]
+    result = find_exact_recommendations(linked, list(snapshot.cases))
+    assert result.candidates[0].source_case_ids == (updated.case_id,)
+    with pytest.raises(CaseRepositoryError, match="已保存其他方案"):
+        save(replica, previous_case_id=original.case_id)
 
 
 def test_stale_writer_and_duplicate_are_serialized(repo):
@@ -79,10 +111,10 @@ def test_failures_preserve_verified_previous_version(repo, monkeypatch, failure)
             m.setattr(store, "_insert_assignment", fail_after_case)
         elif failure == "post":
             verify = repo._verify_order
-            def bad_read(path, saved, assignment):
+            def bad_read(path, *written):
                 if repo._manifest() != before:
                     raise OSError("模拟发布后读回失败")
-                verify(path, saved, assignment)
+                verify(path, *written)
             m.setattr(repo, "_verify_order", bad_read)
         else:
             publish = repo._publish

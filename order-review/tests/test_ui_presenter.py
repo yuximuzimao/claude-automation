@@ -274,6 +274,5 @@ def test_macos_theme_matches_compact_order_structure_design():
     assert MACOS_THEME["titlebar_bg"] == "#ffffff"
     assert MACOS_THEME["window_bg"] == "#f6f7f9"
     assert MACOS_THEME["refresh_text"] == "刷新"
-    assert MACOS_THEME["close_text"] == "×"
     assert MACOS_THEME["accent"] == "#2563eb"
     assert MACOS_THEME["package"] == "#7451c7"

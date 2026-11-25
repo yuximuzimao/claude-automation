@@ -441,7 +441,7 @@ def test_exact_recommendation_preserves_source_order_grouping(tmp_path):
     assert result.candidates == ()
 
 
-def test_package_number_swaps_do_not_create_a_false_conflict(tmp_path):
+def test_package_number_swaps_keep_only_latest_same_order_version(tmp_path):
     source = make_source()
     repository = JsonCaseRepository(tmp_path / "cases.json")
     first_plan = split_plan(source)
@@ -463,10 +463,12 @@ def test_package_number_swaps_do_not_create_a_false_conflict(tmp_path):
 
     assert result.conflict is False
     assert len(result.candidates) == 1
-    assert result.candidates[0].usage_count == 2
+    # Two confirmations are revisions of the same order, not two independent observations.
+    assert result.candidates[0].usage_count == 1
+    assert len(result.candidates[0].source_case_ids) == 1
 
 
-def test_conflicting_history_returns_all_candidates_without_silent_selection(tmp_path):
+def test_latest_same_order_revision_supersedes_prior_conflicting_plan(tmp_path):
     source = make_source()
     repository = JsonCaseRepository(tmp_path / "cases.json")
     repository.confirm(
@@ -484,6 +486,8 @@ def test_conflicting_history_returns_all_candidates_without_silent_selection(tmp
 
     result = find_exact_recommendations(make_source(), repository.list_cases())
 
-    assert result.conflict is True
-    assert len(result.candidates) == 2
-    assert {len(candidate.packages) for candidate in result.candidates} == {1, 2}
+    assert result.conflict is False
+    assert len(result.candidates) == 1
+    assert len(result.candidates[0].packages) == 1
+    assert result.candidates[0].usage_count == 1
+    assert len(result.candidates[0].source_case_ids) == 1

@@ -207,7 +207,7 @@ def run_single_order_audit(
                 detail = "；".join(check.detail for check in preflight.blockers)
                 stop(AuditExecutionState.PREFLIGHT_CHECKING, detail)
 
-            record(AuditExecutionState.SELECTING_ORDER, "审核前检查通过，正在勾选当前订单")
+            record(AuditExecutionState.SELECTING_ORDER, "审核前检查通过，正在确保只勾选当前订单")
             selection_payload = _require_payload(
                 evaluator(
                     target_id,
@@ -228,7 +228,9 @@ def run_single_order_audit(
                 )
             record(
                 AuditExecutionState.SELECTION_VERIFYING,
-                "只选中了当前目标订单，底部没有出现 2 条或更多",
+                "已重置勾选，只选中了当前目标订单"
+                if selection_payload.get("selectionMode") == "reset"
+                else "只选中了当前目标订单，底部没有出现 2 条或更多",
             )
 
             trigger = _require_payload(
@@ -400,6 +402,42 @@ def click_mouse_at(target_id: str, x: float, y: float) -> None:
     )
 
 
+def selection_model_helpers_js() -> str:
+    """Read the ERP list controller that backs the footer's selection actions."""
+    return r"""
+  function readSelectionModel(){
+    var footers = Array.from(document.querySelectorAll('.trade-footer-bar-vue-wrap')).filter(visible);
+    if (footers.length !== 1) return null;
+    var nodes = [footers[0]].concat(Array.from(footers[0].querySelectorAll('div')));
+    var owners = Array.from(new Set(nodes.filter(visible).map(function(node){
+      return node.__vue__;
+    }).filter(function(vm){
+      return vm && vm.$options && vm.$options.methods &&
+        typeof vm.$options.methods.refreshCheckedData === 'function';
+    })));
+    if (owners.length !== 1) return null;
+    var proxy = owners[0].proxy;
+    var collection = proxy && proxy._tradeCollection;
+    var page = collection && collection.id_list;
+    var selected = proxy && proxy._selected_item_ids;
+    function validId(id){
+      return (typeof id === 'string' && id.length > 0 && id.trim() === id) ||
+        (typeof id === 'number' && Number.isSafeInteger(id));
+    }
+    if (!Array.isArray(page) || !Array.isArray(selected) ||
+        !page.every(validId) || !selected.every(validId)) return null;
+    var pageIds = page.map(String);
+    if (new Set(pageIds).size !== pageIds.length) return null;
+    return {proxy:proxy, pageIds:pageIds, selectedIds:selected.map(String)};
+  }
+  function modelSelectsOnly(expected){
+    var state = readSelectionModel();
+    return state && state.selectedIds.length === 1 && state.selectedIds[0] === expected &&
+      state.pageIds.indexOf(expected) !== -1;
+  }
+"""
+
+
 def build_select_target_order_js(
     target_system_order_id: str,
     *,
@@ -407,7 +445,7 @@ def build_select_target_order_js(
 ) -> str:
     target_json = json.dumps(target_system_order_id, ensure_ascii=False)
     footer_guard_js = (
-        """  if (footerCounts().some(function(value){ return value >= 2; })) {
+        """  if (counts.some(function(value){ return value >= 2; })) {
     return JSON.stringify({ok:false,error:'FOOTER_MULTIPLE_ORDERS'});
   }
 """
@@ -417,6 +455,7 @@ def build_select_target_order_js(
     return rf"""/* ORDER_REVIEW_ACTION:SELECT_TARGET */
 (async function(){{
   var expected = {target_json};
+  var originalUrl = location.href;
   function clean(value){{ return String(value || '').replace(/\s+/g, ' ').trim(); }}
   function visible(el){{
     if (!el || !el.getBoundingClientRect) return false;
@@ -437,7 +476,17 @@ def build_select_target_order_js(
       'input.J_Checkbox[data-name="check_select_item"]'
     ))));
   }}
+  function checkboxVisible(input){{
+    if (visible(input)) return true;
+    var wrapper = input.parentElement;
+    var rect = input.getBoundingClientRect();
+    var style = getComputedStyle(input);
+    return wrapper && wrapper.matches('span.check') && visible(wrapper) &&
+      rect.width > 0 && rect.height > 0 && style.display !== 'none' &&
+      style.visibility !== 'hidden';
+  }}
   function checked(row){{ return boxes(row).some(function(box){{ return box.checked; }}); }}
+  {selection_model_helpers_js()}
   function footerCounts(){{
     var values = [];
     Array.from(document.querySelectorAll('body *')).filter(visible).forEach(function(el){{
@@ -448,34 +497,102 @@ def build_select_target_order_js(
     }});
     return Array.from(new Set(values));
   }}
-  if (location.hash.indexOf('#/trade/toaudit/') !== 0 ||
-      document.title.indexOf('快麦ERP--待审核订单') < 0) {{
-    return JSON.stringify({{ok:false,error:'NOT_TOAUDIT_PAGE'}});
+  function failure(error){{
+    return JSON.stringify({{ok:false,error:error}});
   }}
-  var rows = Array.from(document.querySelectorAll('.module-trade-list-item')).filter(visible);
-  var targets = rows.filter(function(row){{ return systemOrderId(row) === expected; }});
-  var selected = rows.filter(checked);
-  var dialogs = Array.from(new Set(Array.from(document.querySelectorAll(
-    '[role="dialog"],.el-message-box__wrapper'
-  )))).filter(visible);
-  if (targets.length !== 1) return JSON.stringify({{ok:false,error:'TARGET_NOT_UNIQUE'}});
-  var targetBoxes = boxes(targets[0]);
-  if (targetBoxes.length !== 1 || targetBoxes[0].checked || targetBoxes[0].disabled ||
-      targetBoxes[0].getAttribute('aria-disabled') === 'true') {{
-    return JSON.stringify({{ok:false,error:'TARGET_CHECKBOX_NOT_READY'}});
+  function readPage(){{
+    if (location.href !== originalUrl || location.hash.indexOf('#/trade/toaudit/') !== 0 ||
+        document.title.indexOf('快麦ERP--待审核订单') < 0 ||
+        document.visibilityState !== 'visible') return {{error:'NOT_TOAUDIT_PAGE'}};
+    if (Array.from(document.querySelectorAll(
+      '[role="dialog"],.el-dialog__wrapper,.el-message-box__wrapper,.ivu-modal-wrap,.ant-modal-wrap'
+    )).some(visible)) return {{error:'EXISTING_DIALOG'}};
+    if (Array.from(document.querySelectorAll(
+      '.el-loading-mask,.ivu-spin-fix,.ant-spin-spinning,.loading-mask,.trade-loading'
+    )).some(visible)) return {{error:'PAGE_LOADING'}};
+    var rows = Array.from(document.querySelectorAll('.module-trade-list-item')).filter(visible);
+    var targets = rows.filter(function(row){{ return systemOrderId(row) === expected; }});
+    var firstRows = rows.filter(function(row){{
+      return String(row.innerText || '').split(/\n+/).map(clean)
+        .find(function(line){{ return /^\d+$/.test(line); }}) === '1';
+    }});
+    if (targets.length !== 1 || firstRows.length !== 1 || firstRows[0] !== targets[0])
+      return {{error:'TARGET_NOT_UNIQUE'}};
+    var targetBoxes = boxes(targets[0]);
+    if (targetBoxes.length !== 1 || !checkboxVisible(targetBoxes[0]) || targetBoxes[0].disabled ||
+        targetBoxes[0].getAttribute('aria-disabled') === 'true')
+      return {{error:'TARGET_CHECKBOX_NOT_READY'}};
+    var model = readSelectionModel();
+    if (!model || model.pageIds.indexOf(expected) === -1)
+      return {{error:'SELECTION_SCOPE_UNAVAILABLE'}};
+    var headers = Array.from(document.querySelectorAll(
+      '#module-trade-list-header .header-checkall input.J_Select_All[type="checkbox"]'
+    )).filter(checkboxVisible);
+    var header = headers.length === 1 && !headers[0].disabled &&
+      headers[0].getAttribute('aria-disabled') !== 'true' ? headers[0] : null;
+    return {{model:model, header:header, targetBox:targetBoxes[0], selected:rows.filter(checked)}};
   }}
-  if (selected.length !== 0) return JSON.stringify({{ok:false,error:'EXISTING_SELECTION'}});
-  if (dialogs.length !== 0) return JSON.stringify({{ok:false,error:'EXISTING_DIALOG'}});
+  function onlyTarget(state){{
+    return state.model.selectedIds.length === 1 && state.model.selectedIds[0] === expected &&
+      state.targetBox.checked && state.selected.length === 1 &&
+      systemOrderId(state.selected[0]) === expected &&
+      (!state.header || !state.header.checked || state.model.pageIds.length === 1);
+  }}
+  function empty(state){{
+    return state.model.selectedIds.length === 0 && state.selected.length === 0 &&
+      (!state.header || (!state.header.checked && !state.header.indeterminate));
+  }}
+  function allOnPage(state){{
+    return state.header && state.header.checked && !state.header.indeterminate &&
+      state.model.pageIds.every(function(id){{ return state.model.selectedIds.includes(id); }});
+  }}
+  var initial = readPage();
+  if (initial.error) return failure(initial.error);
+  var pageKey = JSON.stringify(initial.model.pageIds);
+  async function waitFor(predicate){{
+    var deadline = Date.now() + 1200;
+    do {{
+      await new Promise(function(resolve){{ setTimeout(resolve, 70); }});
+      var current = readPage();
+      if (current.error === 'PAGE_LOADING') continue;
+      if (current.error || current.model.proxy !== initial.model.proxy ||
+          JSON.stringify(current.model.pageIds) !== pageKey) return null;
+      if (predicate(current)) return current;
+    }} while (Date.now() < deadline);
+    return null;
+  }}
+  var state = initial;
+  var mode = 'reused';
+  var canReuse = onlyTarget(state) && !(
+    {json.dumps(guard_footer_multiple)} &&
+    footerCounts().some(function(value){{ return value >= 2; }})
+  );
+  if (!canReuse) {{
+    mode = 'selected';
+    if (!empty(state)) {{
+      mode = 'reset';
+      if (!state.header) return failure('SELECT_ALL_NOT_READY');
+      if (!state.header.checked || state.header.indeterminate) {{
+        state.header.click();
+        state = await waitFor(allOnPage);
+        if (!state) return failure('SELECT_ALL_NOT_VERIFIED');
+      }}
+      state.header.click();
+      state = await waitFor(function(current){{ return current.header && empty(current); }});
+      if (!state) return failure('CLEAR_SELECTION_NOT_VERIFIED');
+    }}
+    state.targetBox.click();
+    state = await waitFor(onlyTarget);
+    if (!state) return failure('TARGET_SELECTION_CHANGED');
+  }}
+  var counts = footerCounts();
 {footer_guard_js}
-  targetBoxes[0].click();
-  await new Promise(function(resolve){{ setTimeout(resolve, 100); }});
-  rows = Array.from(document.querySelectorAll('.module-trade-list-item')).filter(visible);
-  selected = rows.filter(checked);
   return JSON.stringify({{
     ok:true,
-    selectedRowCount:selected.length,
-    selectedSystemOrderIds:selected.map(systemOrderId),
-    footerSelectedCounts:footerCounts()
+    selectionMode:mode,
+    selectedRowCount:state.model.selectedIds.length,
+    selectedSystemOrderIds:state.model.selectedIds,
+    footerSelectedCounts:counts
   }});
 }})()"""
 
@@ -554,9 +671,10 @@ def _build_prepare_menu_js(
     var rect = el.getBoundingClientRect();
     return JSON.stringify({{ok:true,x:rect.left + rect.width / 2,y:rect.top + rect.height / 2}});
   }}
+  {selection_model_helpers_js()}
   var rows = Array.from(document.querySelectorAll('.module-trade-list-item')).filter(visible);
   var selected = rows.filter(checked);
-  if (selected.length !== 1 || systemOrderId(selected[0]) !== expected) {{
+  if (selected.length !== 1 || systemOrderId(selected[0]) !== expected || !modelSelectsOnly(expected)) {{
     return JSON.stringify({{ok:false,error:'TARGET_SELECTION_CHANGED'}});
   }}
   var footerCounts = [];
@@ -598,9 +716,10 @@ def build_prepare_confirm_js(target_system_order_id: str) -> str:
       'input.J_Checkbox[data-name="check_select_item"]'
     )).some(function(input){{ return input.checked; }});
   }}
+  {selection_model_helpers_js()}
   var rows = Array.from(document.querySelectorAll('.module-trade-list-item')).filter(visible);
   var selected = rows.filter(checked);
-  if (selected.length !== 1 || systemOrderId(selected[0]) !== expected) {{
+  if (selected.length !== 1 || systemOrderId(selected[0]) !== expected || !modelSelectsOnly(expected)) {{
     return JSON.stringify({{ok:false,error:'TARGET_SELECTION_CHANGED'}});
   }}
   var footerCounts = [];

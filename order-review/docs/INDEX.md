@@ -6,7 +6,9 @@
 |---|---|
 | 项目整体流程、三种工具分工、活动资料核对/准备/执行与逐环节脚本 | [项目总SOP](OPERATING-SOP.md) |
 | 普通快递离线命令、阶段证据与本机备份 | [操作入口](rules/activity-batch.md#普通快递离线审单) · [阶段归档](archive/2026-11-24-offline-parcel-review/README.md) |
+| 浮窗普通快递预览与规则包 | [使用和安装](usage.md#普通快递建议) · [快照适配](../src/order_review/parcel_preview.py) · [本机规则入口](../src/order_review/parcel_preview_runtime.py) |
 | 活动批量 owner | [activity-batch](rules/activity-batch.md) |
+| 固定清单批量转异常 | [操作说明](rules/activity-batch.md#固定清单批量转异常) · [脚本](../scripts/batch-order-exception.cjs) |
 | 装箱辅助 owner | [packing-assistance](rules/packing-assistance.md) |
 | 单箱内核与可选1～N箱技术研究 | [算法研究](2026-09-12-packing-algorithm-research.md) |
 | 装箱实验现状与阶段边界 | [CURRENT](CURRENT.md)；[完整计划](2026-09-08-packing-simulator-plan.md) |

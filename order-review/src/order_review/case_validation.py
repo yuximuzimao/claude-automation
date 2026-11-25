@@ -389,7 +389,7 @@ def validate_case_payload(
         previous_id = assignment.get("previousAssignmentId")
         version = assignment.get("version", 1)
         if previous_id is None:
-            if isinstance(version, int) and version > 1:
+            if isinstance(version, int) and version > 1 and assignment.get("replacesPrevious") is not True:
                 issues.append(
                     AuditIssue(
                         AuditSeverity.ERROR,
@@ -475,7 +475,7 @@ def validate_case_payload(
         previous_id = raw_case.get("previousCaseId")
         if previous_id is None:
             current_version = raw_case.get("orderVersion", 1)
-            if isinstance(current_version, int) and current_version > 1:
+            if isinstance(current_version, int) and current_version > 1 and raw_case.get("replacesPrevious") is not True:
                 issues.append(
                     AuditIssue(
                         AuditSeverity.ERROR,

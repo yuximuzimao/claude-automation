@@ -114,7 +114,7 @@ def find_freight_reminder(
     total_signature = total_product_signature(source)
     matching = [
         case
-        for case in cases
+        for case in _latest_cases_per_order(cases)
         if case.is_freight
         and total_product_signature(case.source_snapshot) == total_signature
     ]
@@ -246,7 +246,7 @@ def find_exact_recommendations(
     signature = package_order_structure_signature(source)
     matching = [
         case
-        for case in cases
+        for case in _latest_cases_per_order(cases)
         if not case.is_freight
         and package_order_structure_signature(case.source_snapshot) == signature
     ]
@@ -296,7 +296,7 @@ def find_single_package_total_recommendations(
     total_signature = package_total_product_signature(source)
     matching_single = [
         case
-        for case in cases
+        for case in _latest_cases_per_order(cases)
         if not case.is_freight
         and len(case.package_plan.packages) == 1
         and package_total_product_signature(case.source_snapshot) == total_signature
