@@ -22,3 +22,4 @@
 - [2026-11-14-review-gate-simplification/](2026-11-14-review-gate-simplification/README.md) — 退役过度复杂的 Work/Claim/Candidate/Delivery 与分包依赖审查体系，保留单次独立只读 Review、文件版本指纹和可选过期检查；最终用户决策、农场接受风险与群聊送审超时实测见 final-policy-and-field-trial.md。
 - [2026-11-16-chat-codex-learning-and-system-design.md](2026-11-16-chat-codex-learning-and-system-design.md) — 记录 Chat 与 Codex 的能力差异、教材学习分工，以及需求表达、Prompt / 技术文档编写和系统设计判断之间的关系；不改变现有教材计划。
 - [2026-11-20-jinfu-sf-freight-repricing.md](2026-11-20-jinfu-sf-freight-repricing.md) — 锦福仓 1–8 月及 10 月顺丰运费重算，收录逐月价差、报价与计价规则、原账单取数范围及例外。
+- [CC 直邮首批核验与次批分日发货](2026-11-27-cc-direct-mail-order-review.md) — 11 月 24–25 日两批的最终核验数量、剔除盒数及次批分日发货安排。
