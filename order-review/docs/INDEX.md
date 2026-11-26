@@ -7,6 +7,7 @@
 | 项目整体流程、三种工具分工、活动资料核对/准备/执行与逐环节脚本 | [项目总SOP](OPERATING-SOP.md) |
 | 普通快递离线命令、阶段证据与本机备份 | [操作入口](rules/activity-batch.md#普通快递离线审单) · [阶段归档](archive/2026-11-24-offline-parcel-review/README.md) |
 | 浮窗普通快递预览与规则包 | [使用和安装](usage.md#普通快递建议) · [快照适配](../src/order_review/parcel_preview.py) · [本机规则入口](../src/order_review/parcel_preview_runtime.py) |
+| 新单首选实际采用情况、逐单记录 | [查询口径和命令](usage.md#推荐事件与离线回放) · [只读查询](../src/order_review/preferred_trial.py) |
 | 子单归属与包裹核对优先级 | [分包规则](2026-07-23-package-rule-foundation.md#71-平台子订单完整性是多包拆分优先级) · [数量方案求解](../src/order_review/source_packing.py) |
 | 活动批量 owner | [activity-batch](rules/activity-batch.md) |
 | 固定清单批量转异常 | [操作说明](rules/activity-batch.md#固定清单批量转异常) · [脚本](../scripts/batch-order-exception.cjs) |

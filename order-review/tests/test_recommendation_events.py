@@ -1,6 +1,15 @@
+from datetime import date
+from types import SimpleNamespace
+
+import pytest
+
 from order_review.case_repository import JsonCaseRepository
 from order_review.models import OrderSnapshot, Product
+from order_review.package_plan import PackageDraft
 from order_review.package_workflow import PackagePlanWorkflow
+from order_review.preferred_trial import trial_report
+from order_review.parcel_preview import ParcelPreview
+from order_review.ui import OrderReviewWindow
 from order_review.recommendation_events import (
     RecommendationEventStore,
     audit_recommendation_events,
@@ -18,6 +27,96 @@ class FailingEventStore:
 
     def record_abandoned_unknown(self, *_args, **_kwargs):
         raise OSError("event disk failure")
+
+
+def test_displayed_first_choice_actual_actions_and_unknowns(tmp_path):
+    repo = JsonCaseRepository(tmp_path / "cases.json")
+    store = RecommendationEventStore(tmp_path / "events.jsonl")
+    workflow = PackagePlanWorkflow(repo, store)
+    log = tmp_path / "preferred-plan-trial.jsonl"
+
+    def display(ref, quantity):
+        workflow.load_order(_order(ref, quantity))
+        draft = PackageDraft.single_package(workflow.source_snapshot)
+        for _ in range(2):
+            workflow.observe_preferred("parcel_preview", "parcel_preview", 7, "活动规格", draft)
+        return draft
+
+    draft = display("direct", 4)
+    workflow.adopt_parcel_preview(draft, version=7)
+    workflow.confirmation_copy().confirm()
+    draft = display("unknown", 5)
+    workflow.adopt_parcel_preview(draft, version=7)
+    workflow.cancel()
+    draft = display("modified", 6)
+    workflow.adopt_parcel_preview(draft, version=7)
+    workflow.set_quantity("package-1", workflow.source_snapshot.products[0].source_product_id, 3)
+    workflow.move_remaining_to_final_package()
+    workflow.confirm()
+    draft = display("other", 3)
+    workflow.start_single_package()
+    workflow.confirm()
+    workflow.load_order(_order("single", 1))
+    plan = workflow.direct_single_item_plan
+    workflow.observe_preferred("single_item", "single_item", 7, "单件直审", plan)
+    workflow.record_trial_choice("点击审核", plan)
+    workflow.record_trial_choice("点击审核", plan)
+    report = trial_report(log)
+    rows = {r["platformOrderNumbers"][0]: r for r in report["orders"]}
+    assert report["counts"] == {"direct": 2, "modified": 1, "other": 1, "manual": 0, "unknown": 1}
+    assert rows["modified"]["suggestedPackages"] != rows["modified"]["actualPackages"]
+    assert rows["single"]["action"] == "点击审核"
+    assert len(log.read_text().splitlines()) == 9
+
+    workflow.load_order(_order("direct", 4))
+    workflow.edit_historical_plan()
+    workflow.set_quantity("package-1", workflow.source_snapshot.products[0].source_product_id, 2)
+    workflow.move_remaining_to_final_package()
+    workflow.confirm()
+    revised = next(row for row in trial_report(log)["orders"] if row["platformOrderNumbers"] == ["direct"])
+    assert revised["result"] == "modified" and revised["action"] == "修改已存方案"
+
+
+def test_history_replaced_by_preview_only_last_display_counts(tmp_path):
+    repo = JsonCaseRepository(tmp_path / "cases.json")
+    _seed_history(repo)
+    workflow = PackagePlanWorkflow(repo, RecommendationEventStore(tmp_path / "events.jsonl"))
+    workflow.load_order(_order("new"))
+    candidate = workflow.selected_recommendation
+    history = workflow.draft.confirm(workflow.source_snapshot)
+    view = SimpleNamespace(package_workflow=workflow, current_snapshot=_order("new"),
+                           _show_package_editor=False, _audit_running=False, _parcel_preview=None,
+                           _parcel_future=None, _compact_reliable_plan=lambda: history,
+                           _audit_completed_system_order_id="", _split_completed_system_order_id="")
+    OrderReviewWindow._observe_displayed_preference(view)
+    view._parcel_preview = ParcelPreview("完整方案", "首选", workflow.draft)
+    OrderReviewWindow._observe_displayed_preference(view)
+    workflow.record_trial_choice("点击审核", history)
+    report = trial_report(tmp_path / "preferred-plan-trial.jsonl")
+    assert len(report["orders"]) == 1
+    assert report["orders"][0]["result"] == "other"
+    assert report["orders"][0]["basis"] == "首选"
+
+
+def test_failed_save_and_cancel_never_confirm_preference(tmp_path, monkeypatch):
+    repo = JsonCaseRepository(tmp_path / "cases.json")
+    wf = PackagePlanWorkflow(repo, RecommendationEventStore(tmp_path / "events.jsonl"))
+    path = tmp_path / "preferred-plan-trial.jsonl"
+    wf.load_order(_order("new"))
+    draft = PackageDraft.single_package(wf.source_snapshot)
+    wf.observe_preferred("parcel_preview", "parcel_preview", 7, "首选", draft)
+    wf.adopt_parcel_preview(draft, version=7)
+    def fail(*args, **kwargs):
+        raise OSError("保存失败")
+    monkeypatch.setattr(repo, "confirm", fail)
+    with pytest.raises(OSError):
+        wf.confirmation_copy().confirm()
+    wf.cancel()
+    assert trial_report(path)["counts"]["unknown"] == 1
+    with path.open("a") as log:
+        log.write("bad line\n")
+    assert trial_report(path, date(2099, 1, 1))["orders"] == []
+    assert trial_report(path)["invalidLines"] == [2]
 
 
 def _order(order_number: str, quantity: int = 2) -> OrderSnapshot:

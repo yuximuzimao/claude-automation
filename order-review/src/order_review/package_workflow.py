@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from copy import copy
+from uuid import uuid4
 import logging
 from typing import Callable
 
@@ -34,6 +35,7 @@ from .recommendations import (
     find_recommendations,
 )
 from .recommendation_events import RecommendationEventStore
+from .preferred_trial import order_fields, package_contents
 
 
 LOGGER = logging.getLogger(__name__)
@@ -60,6 +62,10 @@ class PackagePlanWorkflow:
                 self.event_store = None
                 self._record_event_warning("初始化推荐事件", exc)
         self.source_snapshot: SourceSnapshot | None = None
+        self._trial_display = None
+        self._trial_observation: dict | None = None
+        self._trial_decided = False
+        self._trial_last_choice = None
         self.draft: PackageDraft | None = None
         self._initial_draft: PackageDraft | None = None
 
@@ -189,6 +195,10 @@ class PackagePlanWorkflow:
         self._reset_transient_state()
 
     def _reset_transient_state(self) -> None:
+        self._trial_display = None
+        self._trial_observation = None
+        self._trial_decided = False
+        self._trial_last_choice = None
         self.draft = None
         self._initial_draft = None
         self.historical_case = None
@@ -524,6 +534,14 @@ class PackagePlanWorkflow:
         self._abandon_pending_recommendations()
 
     def _finish_confirmation(self) -> None:
+        if self.editing_historical_case is not None and self.confirmed_plan is not None:
+            self._try_event("记录已保存方案修订", lambda: self.event_store.record_trial({
+                **order_fields(self.source_snapshot), "event": "revision", "action": "修改已存方案",
+                "actualPackages": package_contents(self.source_snapshot, self.confirmed_plan),
+            }))
+        else:
+            action = "保存物流" if self.confirmed_case and self.confirmed_case.is_freight else "保存方案"
+            self.record_trial_choice(action, self.confirmed_plan)
         self.draft = None
         self._initial_draft = None
         self._clear_recommendation_selection()
@@ -583,6 +601,62 @@ class PackagePlanWorkflow:
             or self.parcel_preview_version is not None
         ):
             self.recommendation_modified = True
+
+    def observe_preferred(self, kind, key, version, basis, plan, source_case_ids=()) -> None:
+        source = self.source_snapshot
+        if source is None or self.historical_case or self.confirmed_case or self._trial_decided:
+            return
+        display = kind, key, version, basis, plan.packages if plan is not None else None
+        if display == self._trial_display:
+            return
+
+        def record():
+            row = {
+                **order_fields(source), "observationId": str(uuid4()), "kind": kind,
+                "suggestionKey": key, "algorithmVersion": version, "basis": basis,
+                "sourceCaseIds": list(source_case_ids),
+                "suggestedPackages": package_contents(source, plan) if plan is not None else None,
+            }
+            self._trial_observation = row
+            self.event_store.record_trial({**row, "event": "shown"})
+            self._trial_display = display
+
+        self._try_event("记录实际展示的首选", record)
+
+    def record_trial_choice(self, action: str, plan: PackagePlan | None) -> None:
+        row = self._trial_observation
+        if row is None or self._trial_decided:
+            return
+
+        def record():
+            if self.parcel_preview_version is not None:
+                selected = "parcel_preview"
+            elif self.selected_recommendation is not None:
+                selected = self.selected_recommendation.recommendation_id
+            elif self.direct_single_item_plan is not None:
+                selected = "single_item"
+            else:
+                selected = "manual"
+            actual = package_contents(self.source_snapshot, plan) if plan is not None else None
+            choice = row["observationId"], action, selected, actual
+            if self._trial_last_choice == choice:
+                return
+            if row["suggestedPackages"] is None:
+                result = "manual"
+            elif selected != row["suggestionKey"] or plan is None:
+                result = "other"
+            elif actual == row["suggestedPackages"]:
+                result = "direct"
+            else:
+                result = "modified"
+            self.event_store.record_trial({
+                **row, "event": "decision", "result": result, "action": action,
+                "selectedKey": selected, "actualPackages": actual,
+            })
+            self._trial_last_choice = choice
+            self._trial_decided = action in {"保存方案", "保存物流"}
+
+        self._try_event("记录首选实际采用结果", record)
 
     def _record_recommendation_confirmation(
         self,

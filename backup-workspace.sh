@@ -80,6 +80,20 @@ if [[ -f "$EVENT_FILE" ]]; then
   fi
 fi
 
+TRIAL_FILE="$(dirname "$EVENT_FILE")/preferred-plan-trial.jsonl"
+if [[ -f "$TRIAL_FILE" ]]; then
+  trial_copy="$STAGING_DIR/order-review-data/preferred-plan-trial.jsonl"
+  cp -p "$TRIAL_FILE" "$trial_copy"
+  if ! PYTHONPATH="$ORDER_REVIEW_SOURCE_DIR" "$ORDER_REVIEW_PYTHON" -m order_review.preferred_trial --path "$trial_copy" >/dev/null; then
+    cp -p "$TRIAL_FILE" "$trial_copy"
+    if ! PYTHONPATH="$ORDER_REVIEW_SOURCE_DIR" "$ORDER_REVIEW_PYTHON" -m order_review.preferred_trial --path "$trial_copy" >/dev/null; then
+      DEGRADED=1
+      mv "$trial_copy" "$STAGING_DIR/order-review-data/preferred-plan-trial.invalid.jsonl"
+      echo "[backup] warning: preferred-plan trial log failed validation" >&2
+    fi
+  fi
+fi
+
 cd "$BACKUP_SOURCE_DIR"
 
 tar czf "$ARCHIVE_TEMP" \

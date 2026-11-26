@@ -206,27 +206,12 @@ class RecommendationEventStore:
         )
 
     def _append(self, event: RecommendationEvent) -> None:
-        self.path.parent.mkdir(parents=True, exist_ok=True)
-        encoded = (
-            json.dumps(event.to_dict(), ensure_ascii=False, separators=(",", ":"))
-            + "\n"
-        ).encode("utf-8")
-        with exclusive_file_lock(self.lock_path):
-            descriptor = os.open(
-                self.path,
-                os.O_WRONLY | os.O_CREAT | os.O_APPEND,
-                0o600,
-            )
-            try:
-                view = memoryview(encoded)
-                while view:
-                    written = os.write(descriptor, view)
-                    if written == 0:
-                        raise OSError("推荐事件写入返回 0 字节")
-                    view = view[written:]
-                os.fsync(descriptor)
-            finally:
-                os.close(descriptor)
+        append_jsonl(self.path, event.to_dict())
+
+    def record_trial(self, row: dict[str, Any]) -> None:
+        append_jsonl(self.path.with_name("preferred-plan-trial.jsonl"), {
+            **row, "version": 1, "occurredAt": _utc_now(), "sessionId": self.session_id,
+        })
 
     def _load_existing(self) -> None:
         for value in read_recommendation_events(self.path):
@@ -431,6 +416,30 @@ def count_event_types(values: Iterable[dict[str, Any]]) -> dict[str, int]:
         if event_type in counts:
             counts[str(event_type)] += 1
     return counts
+
+
+def append_jsonl(path: Path, row: dict) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    encoded = (
+        json.dumps(row, ensure_ascii=False, separators=(",", ":"))
+        + "\n"
+    ).encode("utf-8")
+    with exclusive_file_lock(path.with_name(path.name + ".lock")):
+        descriptor = os.open(
+            path,
+            os.O_WRONLY | os.O_CREAT | os.O_APPEND,
+            0o600,
+        )
+        try:
+            view = memoryview(encoded)
+            while view:
+                written = os.write(descriptor, view)
+                if written == 0:
+                    raise OSError("推荐事件写入返回 0 字节")
+                view = view[written:]
+            os.fsync(descriptor)
+        finally:
+            os.close(descriptor)
 
 
 def _utc_now() -> str:

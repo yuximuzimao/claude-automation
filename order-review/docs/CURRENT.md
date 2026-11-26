@@ -6,7 +6,7 @@
 
 ## 接手入口与任务边界
 
-- 当前阶段为人工试用。用户在日常审单中核对首选，少量不合适的方案由用户修改并保存。试用一段时间后，再结合新单反馈决定是否推进自动审单。[本阶段归档](archive/2026-11-26-parcel-recommendation-trial/neat-handoff.md)
+- 当前阶段为人工试用。用户在日常审单中核对首选，少量不合适的方案由用户修改并保存。新版浮窗正常重启后开始记录新单上实际展示与采用的方案。试用后结合[逐单查询](usage.md#推荐事件与离线回放)和用户反馈，评估是否推进自动审单。[本阶段归档](archive/2026-11-26-parcel-recommendation-trial/neat-handoff.md)
 - 项目分类、工具分工和推进流程进入[项目总SOP](OPERATING-SOP.md)；活动资料核对进入[活动批量 owner](rules/activity-batch.md)，具体下一项只看[待办](../tasks/todo.md)。
 - 普通快递候选算法已接入正式浮窗代码。研究命令、历史证据和规则归档来源见[离线审单阶段记录](archive/2026-11-24-offline-parcel-review/README.md)；日常入口见[自动预览](usage.md#普通快递建议)。
 

@@ -156,6 +156,17 @@ def test_invalid_events_mark_degraded_with_usable_case_store(tmp_path, repositor
     assert SqliteCaseRepository(exported / "sqlite").read_snapshot() == repository.read_snapshot()
 
 
+def test_preferred_trial_log_is_included_in_workspace_backup(tmp_path, repository):
+    trail = tmp_path / "preferred-plan-trial.jsonl"
+    trail.write_text(json.dumps({
+        "version": 1, "event": "shown", "orderKey": "key", "systemOrderId": "local",
+        "occurredAt": "2026-11-26T12:30:00Z", "platformOrderNumbers": ["sample"],
+        "suggestedPackages": None, "basis": "等待人工核对",
+    }) + "\n")
+    archive = extract(run_archive(tmp_path, repository), tmp_path / "unpacked")
+    assert (archive / trail.name).read_bytes() == trail.read_bytes()
+
+
 def test_unexpected_export_failure_keeps_workspace_and_quarantines_partial_snapshot(tmp_path, repository):
     stub = tmp_path / "failed-exporter"
     stub.write_text(

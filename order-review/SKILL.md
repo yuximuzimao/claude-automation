@@ -31,6 +31,7 @@ description: 审单项目导航：装箱辅助、日常浮窗、活动资料核�
 | 尺寸与单箱求解 | 纸箱/规则 `data/packing-dimensions.json`；单品尺寸 `data/packing-product-dimensions.json`；`dimension_catalog.py`、`carton_packing.py` |
 | 正式案例、恢复与工作区归档 | [数据与维护命令](docs/usage.md#本地案例数据)；`sqlite_case_repository.py`、`sqlite_maintenance.py`、`case_audit.py`、`case_restore.py` |
 | 历史回放 | `case_replay.py`、`packing_case_audit.py` |
+| 试用期查哪些新单直接采用了首选 | [实际采用记录](docs/usage.md#推荐事件与离线回放)；`src/order_review/preferred_trial.py` |
 | SQLite 保存副本验收 | [离线浮窗及复测命令](docs/usage.md#sqlite-离线副本浮窗) |
 | 界面 | 审单浮窗：`src/order_review/ui.py`；装箱实验：`src/order_review/packing_simulator_web.py`、`packing_simulator_service.py`、`packing_simulator_static/` |
 | 历史证据 | `docs/archive/README.md` 按阶段查阅；方向修正证据：`docs/archive/2026-10-11-project-direction-and-step-scripts/neat-handoff.md` |
@@ -79,6 +80,7 @@ description: 审单项目导航：装箱辅助、日常浮窗、活动资料核�
 - `src/order_review/`、`tests/`、`pyproject.toml`
 - `src/order_review/parcel_preview.py`、`src/order_review/parcel_preview_runtime.py`、`tests/test_parcel_preview.py`
 - `src/order_review/source_packing.py` 处理已确认数量约束内的子单分配。
+- `src/order_review/preferred_trial.py` 读取真实展示和用户选择的首选试用记录。
 - `tests/test_order_selection.py` 验证审核与拆单共用的 ERP 勾选关卡。
 - `docs/archive/2026-11-23-package-quantity-input/neat-handoff.md`
 - `docs/archive/2026-11-23-packing-experiment-inputs/neat-handoff.md`

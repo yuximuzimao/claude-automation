@@ -1063,6 +1063,9 @@ class OrderReviewWindow:
 
         if view.package_plan.status:
             self._render_package_workspace(view.package_plan)
+            self._observe_displayed_preference()
+            if self.package_workflow.event_warning:
+                self._render_package_notice(self.package_workflow.event_warning, tone="warning")
 
         if view.backend_details.summary:
             self._render_collapsible_section_label(
@@ -1086,6 +1089,42 @@ class OrderReviewWindow:
 
         if reset_scroll:
             self.canvas.yview_moveto(0)
+
+    def _observe_displayed_preference(self) -> None:
+        wf = self.package_workflow
+        if (self.current_snapshot is None or not self.current_snapshot.is_expanded
+                or wf.source_snapshot is None or not wf.source_snapshot.products or wf.historical_case
+                or wf.confirmed_case or wf.freight_pending or self._show_package_editor
+                or self._audit_running or getattr(self, "save_thread", None) is not None):
+            return
+        system_id = wf.source_snapshot.system_order_id
+        if system_id and system_id in (self._audit_completed_system_order_id, self._split_completed_system_order_id):
+            return
+        if wf.direct_single_item_plan is not None:
+            wf.observe_preferred("single_item", "single_item", PARCEL_PREVIEW_VERSION,
+                                 "单件直审", wf.direct_single_item_plan)
+            return
+        history = self._compact_reliable_plan()
+        if wf.draft is not None and history is None:
+            return
+        preview = self._parcel_preview
+        if preview is not None and preview.draft is not None:
+            wf.observe_preferred("parcel_preview", "parcel_preview", PARCEL_PREVIEW_VERSION,
+                                 preview.detail, preview.draft)
+        elif history is not None:
+            candidate = wf.selected_recommendation
+            wf.observe_preferred(candidate.match_type, candidate.recommendation_id, candidate.algorithm_version,
+                                 wf.load_notice or "已有历史方案", history, candidate.source_case_ids)
+        else:
+            if wf.recommendations.conflict:
+                basis = "历史方案冲突"
+            elif self._parcel_future is not None:
+                basis = "正在计算普通快递建议"
+            elif preview is not None:
+                basis = preview.detail or preview.status
+            else:
+                basis = "尚无确定首选"
+            wf.observe_preferred("no_preference", "", PARCEL_PREVIEW_VERSION, basis, None)
 
     def _toggle_section(self, section: str) -> None:
         if section == "aggregate":
@@ -1883,6 +1922,7 @@ class OrderReviewWindow:
             self._audit_feedback = "当前订单缺少可靠系统订单号，无法开始审核。"
             self._rerender_current_snapshot()
             return
+        self.package_workflow.record_trial_choice("点击审核", plan)
         self._audit_running = True
         self._order_watch_generation += 1
         self._audit_progress = "正在自动检查"
@@ -1946,6 +1986,7 @@ class OrderReviewWindow:
             self._audit_feedback = "当前订单缺少可靠系统订单号，无法开始拆分。"
             self._rerender_current_snapshot()
             return
+        self.package_workflow.record_trial_choice("点击拆分", plan)
         self._audit_running = True
         self._order_watch_generation += 1
         self._audit_progress = "正在自动检查"
