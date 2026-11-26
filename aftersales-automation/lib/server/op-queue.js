@@ -15,7 +15,7 @@ const { hasConfirmedReturn, REMIND_HOURS, RESCAN_INTERVAL_HOURS } = require('../
 const { extractShippedTrackings, createReminder } = require('../helpers');
 const { expireStaleAlerts } = require('../jl/alerts');
 const { getTicketPlatformStage } = require('../after-sales-platform-stage');
-const { assertLatestSimulationForExecution } = require('./simulation-execution-guard');
+const { assertLatestSimulationForExecution, canEarlyRejectWarehouseReturn } = require('./simulation-execution-guard');
 const { jinglingCircuit } = require('../wait');
 const scanHud = require('./scan-hud');
 const wanwuState = require('../../wanwu/state');
@@ -1454,7 +1454,9 @@ function buildOutside48ReprocessProcessed(freshState, latestSimulation = null, o
 }
 
 async function execExecute(op) {
-  const { simId, rejectReason, rejectDetail, rejectImageUrl, fromBatch } = op.params;
+  const { simId, rejectReason, rejectDetail, rejectImageUrl, fromBatch, earlyWarehouseReject } = op.params;
+  // 提前拒绝沿用待入库分支的既有文案，等待重查说明只用于展示推理结果。
+  const warehouseRejectCopy = earlyWarehouseReject ? '仓库暂未收到此件，已反馈快递找件' : null;
   const sim = db.getSimulation(simId);
   if (!sim) throw new Error('simulation 未找到: ' + simId);
   if (sim.executedAt) return { skipped: true, reason: '已执行过' };
@@ -1468,8 +1470,12 @@ async function execExecute(op) {
 
   const queueItem = (db.readQueue().items || []).find(i => i.id === sim.queueItemId);
   if (!queueItem) return { skipped: true, reason: '队列项不存在' };
-  if (queueItem.status === 'waiting' && !canManuallyExecuteWaitingIntercept(queueItem, sim.decision)) {
-    return { skipped: true, reason: '工单处于等待重查状态，只有拦截件允许人工提前拒绝' };
+  if (earlyWarehouseReject) {
+    if (fromBatch || !canEarlyRejectWarehouseReturn(queueItem, sim)) {
+      return { skipped: true, reason: '当前工单不符合单笔待入库提前拒绝条件' };
+    }
+  } else if (queueItem.status === 'waiting' && !canManuallyExecuteWaitingIntercept(queueItem, sim.decision)) {
+    return { skipped: true, reason: '当前等待工单无法直接执行' };
   }
 
   const accountNum = assertAccountNum(queueItem.accountNum);
@@ -1584,8 +1590,8 @@ async function execExecute(op) {
           workOrderNum: sim.workOrderNum,
           type: queueItem.type,
           decision: sim.decision,
-          rejectReason,
-          rejectDetail,
+          rejectReason: warehouseRejectCopy || rejectReason,
+          rejectDetail: warehouseRejectCopy || rejectDetail,
           rejectImageUrl,
         });
 
@@ -1632,7 +1638,7 @@ async function execExecute(op) {
   db.appendCase({
     id: `case-${Date.now()}`, workOrderNum: sim.workOrderNum, accountNote: sim.accountNote,
     type: sim.collectedData && sim.collectedData.ticket && sim.collectedData.ticket.type,
-    groundTruth: { action, reason: sim.decision.reason, source: fromBatch ? 'batch_executed' : 'executed' },
+    groundTruth: { action, reason: warehouseRejectCopy || sim.decision.reason, source: fromBatch ? 'batch_executed' : 'executed' },
     decision: sim.decision,
     collectedData: sim.collectedData, addedAt: new Date().toISOString(),
   });

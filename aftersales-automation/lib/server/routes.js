@@ -29,7 +29,7 @@ const {
   selectExecutableSimulations,
   selectReprocessQueueItems,
 } = require('./live-batch-scope');
-const { assertLatestSimulationForExecution } = require('./simulation-execution-guard');
+const { assertLatestSimulationForExecution, canEarlyRejectWarehouseReturn } = require('./simulation-execution-guard');
 const { confirmSkuPricingAndReinfer } = require('./sku-pricing-confirmation');
 const wanwuState = require('../../wanwu/state');
 
@@ -142,7 +142,14 @@ router.get('/simulations', (req, res) => {
   if (req.query.mode) filter.mode = req.query.mode;
   if (req.query.status) filter.status = req.query.status;
   if (req.query.limit) filter.limit = parseInt(req.query.limit);
-  res.json(db.readSimulations(filter));
+  const simulations = db.readSimulations(filter);
+  if (filter.mode === 'live') {
+    const waiting = new Map(db.readQueue().items.filter(item => item.status === 'waiting').map(item => [item.id, item]));
+    for (const sim of simulations) {
+      if (canEarlyRejectWarehouseReturn(waiting.get(sim.queueItemId), sim)) sim.canEarlyRejectWarehouseReturn = true;
+    }
+  }
+  res.json(simulations);
 });
 
 router.get('/simulations/:id', (req, res) => {
@@ -310,8 +317,13 @@ router.post('/simulations/:id/execute', (req, res) => {
   if (sim.decision.humanTriggeredExecutionAllowed === false) {
     return res.status(400).json({ error: '当前结果不可执行，请先完成必要核验或重新采集' });
   }
-  if (queueItem.status === 'waiting' && !opQueue.canManuallyExecuteWaitingIntercept(queueItem, sim.decision)) {
-    return res.status(400).json({ error: '等待重查工单仅允许拦截件人工提前拒绝' });
+  const earlyWarehouseReject = req.body?.earlyWarehouseReject === true;
+  if (earlyWarehouseReject) {
+    if (!canEarlyRejectWarehouseReturn(queueItem, sim)) {
+      return res.status(409).json({ error: '当前工单不符合待入库提前拒绝条件，请刷新' });
+    }
+  } else if (queueItem.status === 'waiting' && !opQueue.canManuallyExecuteWaitingIntercept(queueItem, sim.decision)) {
+    return res.status(400).json({ error: '当前等待工单不支持此执行请求' });
   }
 
   // 防重复入队：同 simId 已在队列（running 或 queued）则直接返回
@@ -328,6 +340,7 @@ router.post('/simulations/:id/execute', (req, res) => {
   const { rejectReason, rejectDetail, rejectImageUrl } = req.body;
   const op = opQueue.enqueue('execute', `执行 ${sim.workOrderNum} ${actionLabel}`, {
     simId: sim.id, rejectReason, rejectDetail, rejectImageUrl,
+    ...(earlyWarehouseReject ? { earlyWarehouseReject: true } : {}),
   });
   res.status(202).json({ ok: true, opId: op.id });
 });

@@ -1311,11 +1311,12 @@ function renderActions(item, sim, mode) {
       && sim.decision.waitingRescan === true
       && sim.decision.manualExecutionAllowedWhileWaiting === true
       && sim.decision.reasonCode === 'INTERCEPT_WAITING';
+    const earlyWarehouseReject = item.status === 'waiting' && sim.canEarlyRejectWarehouseReturn === true;
     const manualArchiveOnly = sim.decision.action === 'skip' && sim.decision.manualArchiveOnly === true;
     const hasPlatformExecutionAction = sim.decision.action === 'approve' || sim.decision.action === 'reject';
     const canExecute = !executed && !manualArchiveOnly && hasPlatformExecutionAction
       && sim.decision.humanTriggeredExecutionAllowed !== false
-      && (item.status !== 'waiting' || isWaitingIntercept);
+      && (item.status !== 'waiting' || isWaitingIntercept || earlyWarehouseReject);
     const humanReviewHint = manualArchiveOnly
       ? '⚠️ 请人工确认后归档'
       : ((sim.decision.requiresHumanReview || sim.decision.manualOnly)
@@ -1338,7 +1339,7 @@ function renderActions(item, sim, mode) {
     ${!executed && item.status !== 'waiting' ? `<button class="btn-ghost" onclick="markWaiting('${item.id}',this)" title="下次扫描时自动重新采集">标记等待中</button>` : ''}
     ${item.status === 'waiting' ? `<span style="font-size:12px;color:var(--gray-400);padding:0 6px">⏳ ${isWaitingIntercept ? '等待重查，可人工提前拒绝' : '等待下次扫描重查'}</span>` : ''}
     ${!executed && humanReviewHint ? `<span style="font-size:12px;color:var(--orange);padding:0 6px">${humanReviewHint}</span>` : ''}
-    ${canExecute ? `<button class="btn-primary" onclick="executeSim('${sim.id}', this)" ${inQueue ? 'disabled' : ''}>${inQueue ? '排队中…' : (isWaitingIntercept ? '▶ 执行操作（提前拒绝）' : '▶ 执行操作')}</button>` : ''}
+    ${canExecute ? `<button class="btn-primary" onclick="executeSim('${sim.id}', this${earlyWarehouseReject ? ', true' : ''})" ${inQueue ? 'disabled' : ''}>${inQueue ? '排队中…' : ((isWaitingIntercept || earlyWarehouseReject) ? '▶ 执行操作（提前拒绝）' : '▶ 执行操作')}</button>` : ''}
     ${!executed && manualArchiveOnly ? `<button class="btn-primary" disabled style="opacity:0.45;cursor:not-allowed" title="当前无需平台操作，请人工确认后手动归档">▶ 执行操作</button>` : ''}
     ${!executed ? `<button class="btn-ghost" onclick="archiveManual('${item.id}','${sim.id}')">手动归档</button>` : ''}
     <button class="btn-ghost" onclick="openTicket('${item.workOrderNum}',${item.accountNum || 'null'},this)">🔍 查看工单</button>
@@ -1543,7 +1544,7 @@ function showExecResult(btn, success, msg) {
   container.appendChild(el);
 }
 
-async function executeSim(simId, btn) {
+async function executeSim(simId, btn, earlyWarehouseReject = false) {
   if (!confirm('确认执行此操作？将真正同意/拒绝退款，不可撤销。')) return;
   const originalButtonText = btn ? btn.textContent : '';
   if (btn) { btn.disabled = true; btn.textContent = '已加入队列'; }
@@ -1551,7 +1552,7 @@ async function executeSim(simId, btn) {
     const res = await fetch('/api/simulations/' + simId + '/execute', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({}),
+      body: JSON.stringify(earlyWarehouseReject ? { earlyWarehouseReject: true } : {}),
     });
     if (res.status === 202) {
       showToast('已加入执行队列，完成后自动刷新');

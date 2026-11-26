@@ -64,14 +64,40 @@ test('live tab rendering filters by accountNum without changing sorted item orde
   assert.match(appJs, /return \(items \|\| \[\]\)\.filter\(item => liveStoreKey\(item\) === selected\)/);
 });
 
-test('等待重查卡片只为显式拦截件保留人工提前拒绝按钮', () => {
-  assert.match(appJs, /const isWaitingIntercept = item\.status === 'waiting'/);
-  assert.match(appJs, /manualExecutionAllowedWhileWaiting === true/);
-  assert.match(appJs, /reasonCode === 'INTERCEPT_WAITING'/);
-  assert.match(appJs, /const manualArchiveOnly = sim\.decision\.action === 'skip' && sim\.decision\.manualArchiveOnly === true/);
-  assert.match(appJs, /const hasPlatformExecutionAction = sim\.decision\.action === 'approve' \|\| sim\.decision\.action === 'reject'/);
-  assert.match(appJs, /const canExecute = !executed && !manualArchiveOnly && hasPlatformExecutionAction\s+&& sim\.decision\.humanTriggeredExecutionAllowed !== false\s+&& \(item\.status !== 'waiting' \|\| isWaitingIntercept\)/);
-  assert.match(appJs, /执行操作（提前拒绝）/);
+test('等待重查卡片保留默认等待，只为单笔待入库和拦截件显示提前拒绝', () => {
+  const start = appJs.indexOf('function renderActions(');
+  const end = appJs.indexOf('// ── 查看工单', start);
+  const context = { queuedSimIds: new Set() };
+  vm.runInNewContext(appJs.slice(start, end), context);
+  const item = { id: 'q1', status: 'waiting', type: '退货退款', workOrderNum: 'WO1' };
+  const sim = { id: 's1', decision: { action: 'reject', waitingRescan: true } };
+  const render = fields => context.renderActions(item, { ...sim, ...fields }, 'live');
+  assert.doesNotMatch(render({}), /onclick="executeSim/);
+  const warehouse = render({ canEarlyRejectWarehouseReturn: true });
+  assert.match(warehouse, /等待下次扫描重查/);
+  assert.match(warehouse, /onclick="executeSim\('s1', this, true\)"[^>]*>▶ 执行操作（提前拒绝）/);
+  assert.doesNotMatch(render({ executedAt: '2026-11-26', canEarlyRejectWarehouseReturn: true }), /onclick="executeSim/);
+  const intercept = render({ decision: { ...sim.decision, reasonCode: 'INTERCEPT_WAITING', manualExecutionAllowedWhileWaiting: true } });
+  assert.match(intercept, /onclick="executeSim\('s1', this\)"[^>]*>▶ 执行操作（提前拒绝）/);
+});
+
+test('待入库提前拒绝沿用人工确认，取消时不入队', async () => {
+  const requests = [];
+  const context = {
+    confirm: () => false,
+    fetch: async (url, options) => { requests.push([url, JSON.parse(options.body)]); return { status: 202 }; },
+    showToast: () => {},
+  };
+  vm.runInNewContext(appJs.slice(appJs.indexOf('async function executeSim('), appJs.indexOf('async function revokeFeedback(')), context);
+  await context.executeSim('s1', null, true);
+  assert.equal(requests.length, 0);
+  context.confirm = () => true;
+  await context.executeSim('s1', null, true);
+  await context.executeSim('s2', null);
+  assert.deepEqual(requests, [
+    ['/api/simulations/s1/execute', { earlyWarehouseReject: true }],
+    ['/api/simulations/s2/execute', {}],
+  ]);
 });
 
 test('混合签收分支只展示并记录显式可拦截单号', () => {

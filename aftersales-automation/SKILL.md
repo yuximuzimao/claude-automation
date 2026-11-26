@@ -225,6 +225,8 @@ await cdp.navigate(targetId, 'https://...');
 
 ## PATHS
 
+- 查待入库工单的「提前拒绝」按钮，先读[退货待入库](docs/flow-5.1.md#退货待入库)，再按需查[单笔执行条件](lib/server/simulation-execution-guard.js)。
+
 - [注入后登录态超时](docs/ops-queue.md#72-注入后登录态超时)，用于查多店扫描中断和人工处理边界。
 - [仅退款物流补传人工分支回归](test/infer/refund-only-unreported-shipment.test.js)，运行方式见 [测试指南 §9](docs/ops-testing.md#9-鲸灵准备发货无物流erp-已确认发出的人工分支)。
 - 查详情发货运单的来源、赠品采集范围和旧记录字段，见[采集数据合约](docs/collect-schema.md#erpsearches--gifterpsearches-字段erp-search-采集)。

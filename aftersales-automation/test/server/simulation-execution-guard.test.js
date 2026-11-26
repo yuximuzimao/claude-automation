@@ -6,6 +6,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const {
+  canEarlyRejectWarehouseReturn,
   latestSimulationForQueue,
   assertLatestSimulationForExecution,
 } = require('../../lib/server/simulation-execution-guard');
@@ -48,4 +49,36 @@ test('HTTP 入队前与操作队列真正执行前都装配最新 simulation 门
 
   assert.match(routesSource, /assertLatestSimulationForExecution\(sim, db\.readSimulations\(\)\)/);
   assert.match(queueSource, /assertLatestSimulationForExecution\(sim, db\.readSimulations\(\)\)/);
+});
+
+test('待入库提前拒绝只接受当前单的等待分支，兼容已有核验结果', () => {
+  const item = { status: 'waiting', type: '退货退款' };
+  const sim = {
+    mode: 'live',
+    collectedData: {
+      ticket: { returnTracking: 'RT', afterSaleReason: '七天无理由退货（不喜欢/不合适）' },
+      erpAftersale: { tracking: 'RT', rows: [] },
+    },
+    decision: { action: 'reject', waitingRescan: true, rulesApplied: [
+      { doc: 'flow-5.1', section: 'Step3', summary: '未入库+剩余>12h→等待重查' },
+    ] },
+  };
+  const eligible = () => canEarlyRejectWarehouseReturn(item, sim);
+  assert.equal(eligible(), true);
+  const row = { tracking: 'RT', goodsStatus: '空' };
+  sim.collectedData.erpAftersale.rows.push(row);
+  sim.decision.rulesApplied[0].summary = '有记录未入库+剩余>12h→等待重查';
+  assert.equal(eligible(), true);
+  for (const [object, key, value] of [
+    [row, 'goodsStatus', '卖家已收到退货'], [row, 'tracking', 'OTHER'],
+    [sim.collectedData, 'erpAftersale', null], [sim.collectedData.ticket, 'returnTracking', ''],
+    [sim.decision, 'rulesApplied', []], [sim.decision, 'waitingRescan', false],
+    [sim.decision, 'manualExecutionAllowedWhileWaiting', false], [sim.decision, 'humanTriggeredExecutionAllowed', false],
+    [item, 'status', 'done'], [item, 'type', '换货'], [sim, 'executedAt', '2026-11-26'],
+  ]) {
+    const original = object[key];
+    object[key] = value;
+    assert.equal(eligible(), false, key);
+    object[key] = original;
+  }
 });

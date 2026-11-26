@@ -182,7 +182,7 @@ test('账号状态不可信隔离发现额外鲸灵tab时立即失败，不重�
   assert.deepEqual(calls, [['close', 'jl-tab'], ['wait', 300]]);
 });
 
-test('等待重查仅拦截件允许人工提前拒绝', () => {
+test('拦截件提前拒绝入口只接受显式等待拦截的工单', () => {
   delete require.cache[require.resolve('../../lib/server/op-queue')];
   const { canManuallyExecuteWaitingIntercept } = require('../../lib/server/op-queue');
   const queueItem = { status: 'waiting' };
