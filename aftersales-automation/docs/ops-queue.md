@@ -131,7 +131,7 @@ emergencyStop()
 | 店铺异常 | 本次扫描或打开后台产生新的 `expired/error` 状态或异常原因变化时提醒；同一异常持续存在不重复提醒 |
 | 手动工单提醒 | `node cli.js remind` 按本次明确指定的工单创建 |
 
-万物待办和扫描异常的触发见 §7.1；ERP 启动校验和认证熔断告警见 [ops-erp.md §2](ops-erp.md#2-erp-登录状态检测与恢复)。发送实现仍统一由 `lib/helpers.js` 的 `createReminder()` 提供。
+万物待办和扫描异常的触发见 §7.1。定时扫描在首店前遇到 ERP 登录失败，以及 ERP 启动校验、认证熔断的提醒规则，见 [ERP 登录排查](ops-erp.md#2-erp-登录状态检测与恢复)。发送实现统一由 `lib/helpers.js` 的 `createReminder()` 提供。
 
 ### 8.1 单工单浏览器异常
 

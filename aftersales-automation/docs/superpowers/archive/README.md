@@ -27,5 +27,6 @@
 - [2026-11-23 鲸灵注入后空白页与扫描停止](2026-11-jl-injection-blank-page/neat-handoff.md)，记录两次故障、网络线索、本地恢复与回归验证。
 - [2026-11-23 ERP 补发单排除与历史反馈复盘](2026-11-23-erp-reshipment-and-feedback/neat-handoff.md)，记录补发识别依据、本地验证、上线边界及反馈处置。
 - [2026-11-24 工单详情发货运单与仅退款核查](2026-11-24-shipment-tracking/neat-handoff.md)，记录历史工单的显示差异、仅鲸灵有运单的对照测试和服务加载结果。
+- [2026-11-26 定时扫描遇到 ERP 登录失败时漏提醒](2026-11-26-erp-scan-reminder/neat-handoff.md)，记录两轮中断、验证码出现时机的取证边界、离线回归和服务重启验证。
 
 当前生效口径：[自动处理授权与统计口径](../../automation-policy.md)。仍待实施的问题见[待处理问题台账](../../../tasks/todo.md)；退货入库专项待实测见 `../../../../return-inbound/tasks/todo.md`。

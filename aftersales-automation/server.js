@@ -103,14 +103,14 @@ app.post('/api/skip-next-scan', (req, res) => {
 });
 
 // 定时扫描由 execScan 统一处理（2026-06-30），2026-07-01 删除废弃的 execScanAccount
-function runAutoScan() {
+function runAutoScan(scheduledAt) {
   if (skipNextScan) {
     skipNextScan = false;
     console.log('[auto-scan] 本次扫描已跳过（手动标记）');
     return;
   }
   console.log('[auto-scan] 开始定时扫描');
-  opQueue.enqueue('scan', '定时扫描工单', { accounts: [] });
+  opQueue.enqueue('scan', '定时扫描工单', { accounts: [], scheduledAt });
 }
 
 // 精确到点的定时调度（8/12/16/20）
@@ -138,7 +138,7 @@ function scheduleNextScan() {
 
   scanTimer = setTimeout(() => {
     scanTimer = null;
-    if (!opQueue.isPaused()) runAutoScan();
+    if (!opQueue.isPaused()) runAutoScan(next.toISOString());
     scheduleNextScan();
   }, ms);
 }

@@ -80,10 +80,10 @@ shasum data/jl-alerts-cache.json
 ## 6. 提醒事项回归
 
 ```bash
-node --test test/helpers-reminder.test.js test/erp/notification.test.js test/server/scan-reminder-state.test.js test/wanwu/reminder.test.js
+node --test test/helpers-reminder.test.js test/erp/notification.test.js test/server/erp-scan-readiness.test.js test/server/scan-reminder-state.test.js test/wanwu/reminder.test.js
 ```
 
-覆盖五分钟后提醒、ERP 异常转待办、快捷指令失败不再弹系统通知，以及扫描和万物提醒汇总。所有提醒发送使用模拟依赖，不创建真实待办。修改共享模块后仍须执行 `npm test`。
+覆盖五分钟后提醒、ERP 异常转待办、快捷指令失败处理，以及扫描和万物提醒汇总。ERP 用例比较登录提交前后的验证码可见状态，并从队列入口核对首次失败按原定轮次提醒、发送失败保留原错误、用户停止与普通页面故障不会误报。提醒发送使用模拟依赖。修改共享模块后仍须执行 `npm test`。
 
 真机接入、输入位置一致性和实际落地确认统一见 [工作区提醒说明](../../docs/reminders.md)。
 

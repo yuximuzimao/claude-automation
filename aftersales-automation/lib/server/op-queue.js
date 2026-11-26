@@ -142,6 +142,28 @@ function sendScanSummaryReminders(state, sendReminder = createReminder) {
   return results;
 }
 
+async function remindScheduledScanLoginFailure(op, erpTargetId, error) {
+  if (op.label !== '定时扫描工单' || error.name === 'AbortError') return;
+  assertNotAborted(op);
+  const { ErpLoginError, checkLogin } = require('../erp/navigate');
+  let captchaVisible = error.captchaVisible;
+  if (!(error instanceof ErpLoginError)) {
+    // 会话也可能在等待订单页控件时失效。只读确认可见登录界面，避免误报普通页面或连接故障。
+    const state = await checkLogin(erpTargetId, 1500).catch(() => null);
+    assertNotAborted(op);
+    if (!state?.loginFormVisible && !state?.loginModalVisible) return;
+    captchaVisible = state.captchaVisible;
+  }
+  const scheduled = new Date(op.params.scheduledAt || op.createdAt);
+  const round = scheduled.toLocaleString('zh-CN', {
+    timeZone: 'Asia/Shanghai', year: 'numeric', month: '2-digit', day: '2-digit',
+    hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+  });
+  const instruction = captchaVisible ? '请手动填写验证码并登录快麦 ERP' : '请手动登录快麦 ERP';
+  const sent = createReminder(`【售后异常】${round} 定时扫描因 ERP 登录失败中断，所有店铺均未扫描。${instruction}`);
+  log(`[${op.id}] ${round} ERP 登录异常，Mac 提醒${sent ? '已发送' : '发送失败'}`);
+}
+
 function buildDeadlineSummaryReminder(queueItems, now = new Date()) {
   const nowMs = now instanceof Date ? now.getTime() : Number(now);
   const urgent = (queueItems || [])
@@ -896,7 +918,12 @@ async function execScan(op) {
     const { resolveUniqueErpTargetId } = require('../jl/target-aware-collector');
     const { prepareErpOrderPage } = require('../erp/search');
     const erpTargetId = await resolveUniqueErpTargetId({ getTargets: require('../cdp').getTargets }, null);
-    await prepareErpOrderPage(erpTargetId, { forceReload: true });
+    try {
+      await prepareErpOrderPage(erpTargetId, { forceReload: true });
+    } catch (error) {
+      await remindScheduledScanLoginFailure(op, erpTargetId, error);
+      throw error;
+    }
     assertNotAborted(op);
     log('定时扫描前 ERP 已刷新，登录和订单页基础控件检查通过');
   }

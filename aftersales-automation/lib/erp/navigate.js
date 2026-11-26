@@ -247,11 +247,28 @@ const CLOSE_ALL_DIALOGS_JS = `(function(){
 const CHECK_LOGIN_JS = `(function(){
   var isOut = window.location.href.includes('login') || !document.title.includes('快麦ERP--');
   var sessionExpired = !!document.querySelector('.inner-login-wrapper');
-  return JSON.stringify({loggedIn: !isOut && !sessionExpired, title: document.title, url: window.location.href, sessionExpired: sessionExpired});
+  function visible(selector) {
+    return Array.from(document.querySelectorAll(selector)).some(function(el) {
+      var r = el.getBoundingClientRect();
+      return r.width > 0 && r.height > 0 && getComputedStyle(el).visibility === 'visible';
+    });
+  }
+  var loginFormVisible = isOut && visible('input[type="password"]');
+  var captchaVisible = loginFormVisible && visible('#login-validatecode') && visible('#validatecode-img');
+  return JSON.stringify({loggedIn: !isOut && !sessionExpired, title: document.title, url: window.location.href,
+    sessionExpired: sessionExpired, loginFormVisible: loginFormVisible, loginModalVisible: sessionExpired && visible('.inner-login-wrapper'),
+    captchaVisible: captchaVisible});
 })()`;
 
-async function checkLogin(targetId) {
-  const raw = await cdp.eval(targetId, CHECK_LOGIN_JS);
+class ErpLoginError extends Error {
+  constructor(message, captchaVisible = false) {
+    super(message);
+    this.captchaVisible = captchaVisible;
+  }
+}
+
+async function checkLogin(targetId, timeout) {
+  const raw = await cdp.eval(targetId, CHECK_LOGIN_JS, timeout);
   return typeof raw === 'string' ? JSON.parse(raw) : raw;
 }
 
@@ -281,6 +298,7 @@ async function recoverLogin(targetId) {
   let hasModal = false;
   let isLoginPage = false;
   let pwdFieldReady = false;
+  let captchaOnForm = false;
   for (let i = 0; i < 20; i++) {
     await sleep(1000);
     const raw = await cdp.eval(targetId, CHECK_LOGIN_JS);
@@ -290,17 +308,22 @@ async function recoverLogin(targetId) {
     if (hasModal) break;
     if (isLoginPage) {
       const hasPwd = await cdp.eval(targetId, '!!document.querySelector("input[type=password]")');
-      if (hasPwd) { pwdFieldReady = true; break; }
+      if (hasPwd) {
+        pwdFieldReady = true;
+        captchaOnForm = st.captchaVisible;
+        break;
+      }
     }
   }
 
   if (isLoginPage && pwdFieldReady) {
     // ---- 场景 B: 完全退出到登录页 ----
+    console.log(`[erp-login] ${new Date().toISOString()} 填写凭据前：图形验证码${captchaOnForm ? '可见' : '未见'}`);
     // 直接凭据注入，不碰输入框（clickAt 会清空 Chrome 已填内容）
     await sleep(1000);
     const injected = await injectCredentials(targetId);
     if (!injected) {
-      throw new Error('ERP已完全退出登录：凭据注入失败');
+      throw new ErpLoginError('ERP已完全退出登录：凭据注入失败', captchaOnForm);
     }
 
     // 点登录按钮
@@ -323,7 +346,8 @@ async function recoverLogin(targetId) {
 
     await sleep(8000);
     const status = await checkLogin(targetId);
-    if (!status.loggedIn) throw new Error('ERP登录失败，请手动登录后重试');
+    console.log(`[erp-login] ${new Date().toISOString()} 登录结果检查：${status.loggedIn ? '已登录' : '未登录'}，图形验证码${status.captchaVisible ? '可见' : '未见'}`);
+    if (!status.loggedIn) throw new ErpLoginError('ERP登录失败，请手动登录后重试', status.captchaVisible);
     return;
   }
 
@@ -350,7 +374,7 @@ async function recoverLogin(targetId) {
   await sleep(8000);
 
   const status = await checkLogin(targetId);
-  if (!status.loggedIn) throw new Error('登录恢复失败');
+  if (!status.loggedIn) throw new ErpLoginError('登录恢复失败', status.captchaVisible);
 }
 
 // ============================================================
@@ -491,7 +515,7 @@ async function forceReloadErpPage(targetId, pageName) {
 
   await navigateErp(targetId, pageName);
   const finalStatus = await checkLogin(targetId);
-  if (!finalStatus.loggedIn) throw new Error(`ERP 强制刷新后登录状态无效: ${pageName}`);
+  if (!finalStatus.loggedIn) throw new ErpLoginError(`ERP 强制刷新后登录状态无效: ${pageName}`, finalStatus.captchaVisible);
   return { page: pageName, hash: PAGE_MAP[pageName], reloaded: true };
 }
 
@@ -537,6 +561,6 @@ async function erpNav(targetId, pageName) {
 }
 
 module.exports = {
-  navigateErp, forceReloadErpPage, checkLogin, recoverLogin, erpNav, matchesErpRoute, CLOSE_ALL_DIALOGS_JS,
+  navigateErp, forceReloadErpPage, checkLogin, recoverLogin, ErpLoginError, erpNav, matchesErpRoute, CLOSE_ALL_DIALOGS_JS,
   updateErpHealth, loadErpHealth, buildErpDownReminder, alertErpDown,
 };
