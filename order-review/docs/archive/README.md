@@ -4,6 +4,10 @@
 
 当前状态：`../CURRENT.md`；使用入口：`../../README.md`。长期业务约束：`../2026-07-23-package-rule-foundation.md`。
 
+## 2026-11-26 普通快递推荐进入试用
+
+- [阶段归档](2026-11-26-parcel-recommendation-trial/neat-handoff.md)记录按份分包、保留子单、混装验装参考及 32 笔只读回放结果。
+
 ## 2026-11-25 拆后只读取数验收
 
 - [阶段记录](2026-11-25-split-result-read-only-verification/neat-handoff.md)记录两包和五包样本、折叠与未挂载取数、响应字段及逐包对照。

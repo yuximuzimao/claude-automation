@@ -79,6 +79,7 @@ class PackagePlanWorkflow:
         self.recommendation_error = ""
         self.selected_recommendation: RecommendationCandidate | None = None
         self.parcel_preview_version: int | None = None
+        self.preview_previous_recommendation: RecommendationCandidate | None = None
         self.recommendation_modified = False
         self.auto_adopted_recommendation = False
         self.load_notice = ""
@@ -204,6 +205,7 @@ class PackagePlanWorkflow:
         self.recommendation_error = ""
         self.selected_recommendation = None
         self.parcel_preview_version = None
+        self.preview_previous_recommendation = None
         self.recommendation_modified = False
         self.auto_adopted_recommendation = False
         self.load_notice = ""
@@ -263,6 +265,7 @@ class PackagePlanWorkflow:
         self._initial_draft = self.draft
         self.selected_recommendation = candidate
         self.parcel_preview_version = None
+        self.preview_previous_recommendation = None
         self.recommendation_modified = False
         self.auto_adopted_recommendation = automatic
         self.editing_historical_case = None
@@ -270,8 +273,11 @@ class PackagePlanWorkflow:
 
     def adopt_parcel_preview(self, draft: PackageDraft, *, version: int) -> None:
         source = self._require_source()
+        previous = None
+        if self.auto_adopted_recommendation and not self.recommendation_modified:
+            previous = self.selected_recommendation
         if (
-            self.draft is not None or self.historical_case is not None
+            (self.draft is not None and previous is None) or self.historical_case is not None
             or self.confirmed_case is not None or self.freight_pending
             or self.direct_single_item_plan is not None
         ):
@@ -281,6 +287,8 @@ class PackagePlanWorkflow:
         self._clear_recommendation_selection()
         self.draft = self._initial_draft = draft
         self.parcel_preview_version = version
+        self.preview_previous_recommendation = previous
+        self.load_notice = ""
 
     def set_quantity(self, package_id: str, source_product_id: str, quantity: int) -> None:
         source, draft = self._require_draft()
@@ -377,6 +385,11 @@ class PackagePlanWorkflow:
         self.recommendation_modified = False
 
     def cancel(self) -> None:
+        if self.preview_previous_recommendation is not None:
+            self.adopt_recommendation(
+                self.preview_previous_recommendation.recommendation_id, automatic=True,
+            )
+            return
         self._abandon_pending_recommendations()
         self.draft = None
         self._initial_draft = None
@@ -558,6 +571,7 @@ class PackagePlanWorkflow:
     def _clear_recommendation_selection(self) -> None:
         self.selected_recommendation = None
         self.parcel_preview_version = None
+        self.preview_previous_recommendation = None
         self.recommendation_modified = False
         self.auto_adopted_recommendation = False
         self.editing_historical_case = None

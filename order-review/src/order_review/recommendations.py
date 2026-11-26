@@ -9,6 +9,7 @@ from typing import Mapping
 
 from .case_repository import ConfirmedCase, RuleStats
 from .order_identity import (
+    order_structure_signature,
     package_order_structure_signature,
     package_order_structure_signature_key,
     package_total_product_signature,
@@ -25,6 +26,7 @@ from .package_plan import (
     SourceSnapshot,
 )
 from .package_equivalence import PACKAGE_EQUIVALENCE_KEY_PREFIX
+from .source_packing import plan_quality
 
 
 RECOMMENDATION_ALGORITHM_VERSION = 1
@@ -33,6 +35,7 @@ SINGLE_PACKAGE_CAPACITY_ALGORITHM_VERSION = 3
 PACKAGE_EQUIVALENT_SINGLE_PACKAGE_CAPACITY_ALGORITHM_VERSION = 4
 HISTORICAL_PACKAGE_COMPOSITION_ALGORITHM_VERSION = 4
 PACKAGE_EQUIVALENT_COMPOSITION_ALGORITHM_VERSION = 5
+SOURCE_AWARE_RECOMMENDATION_ALGORITHM_VERSION = 6
 FREIGHT_REMINDER_ALGORITHM_VERSION = 1
 MATCH_EXACT_STRUCTURE = "exact_structure"
 MATCH_SINGLE_PACKAGE_TOTAL = "single_package_total"
@@ -49,6 +52,7 @@ class RecommendationItem:
     match_key: tuple[str, ...]
     product_name: str
     quantity: int
+    source_slot: int = 0
 
 
 @dataclass(frozen=True)
@@ -66,6 +70,7 @@ class RecommendationCandidate:
     usage_count: int
     algorithm_version: int = RECOMMENDATION_ALGORITHM_VERSION
     quantity_note: str = ""
+    source_packages: tuple[RecommendationPackage, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -127,40 +132,68 @@ def find_freight_reminder(
     )
 
 
+def _source_slots(
+    source: SourceSnapshot,
+    *,
+    use_package_equivalence: bool,
+    by_reference: bool = False,
+) -> dict[str, int]:
+    """Number equivalent child orders by their contents, or restore their exact references."""
+    numbers = {number.strip() for number in source.platform_order_numbers if number.strip()}
+    fallback = next(iter(numbers)) if len(numbers) == 1 else ""
+    refs = {}
+    groups = defaultdict(Counter)
+    for product in source.products:
+        ref = product.platform_order_number.strip() or fallback or product.source_group.strip()
+        refs[product.source_product_id] = ref
+        key = product.package_match_key if use_package_equivalence else product.match_key
+        groups[ref][key] += product.quantity
+    ordered = sorted(groups) if by_reference else sorted(
+        groups, key=lambda ref: (sorted(groups[ref].items()), ref),
+    )
+    positions = {ref: index for index, ref in enumerate(ordered, 1)}
+    return {key: positions[ref] for key, ref in refs.items()}
+
+
 def _template(
     case: ConfirmedCase,
     *,
     use_package_equivalence: bool = True,
+    slots: Mapping[str, int] | None = None,
+    keep_order: bool = False,
 ) -> tuple[RecommendationPackage, ...]:
     products = case.source_snapshot.product_by_id
     packages: list[RecommendationPackage] = []
     for package in case.package_plan.packages:
-        totals: defaultdict[tuple[str, ...], int] = defaultdict(int)
-        names: dict[tuple[str, ...], str] = {}
+        totals: defaultdict[tuple[int, tuple[str, ...]], int] = defaultdict(int)
+        names: dict[tuple[int, tuple[str, ...]], str] = {}
         for item in package.items:
             product = products.get(item.source_product_id)
             if product is None:
                 raise PackagePlanValidationError("历史案例引用了不存在的原商品")
-            key = (
+            product_key = (
                 product.package_match_key
                 if use_package_equivalence
                 else product.match_key
             )
+            key = (slots[product.source_product_id] if slots is not None else 0, product_key)
             totals[key] += item.quantity
             names[key] = item.product_name or product.display_name
         packages.append(
             RecommendationPackage(
                 items=tuple(
-                    RecommendationItem(key, names[key], quantity)
+                    RecommendationItem(key[1], names[key], quantity, key[0])
                     for key, quantity in sorted(totals.items())
                 )
             )
         )
+    if keep_order:
+        return tuple(packages)
     return tuple(
         sorted(
             packages,
             key=lambda package: tuple(
-                (item.match_key, item.quantity) for item in package.items
+                (item.source_slot, item.match_key, item.quantity) for item in package.items
             ),
         )
     )
@@ -169,7 +202,8 @@ def _template(
 def _template_key(packages: tuple[RecommendationPackage, ...]) -> str:
     value = [
         [
-            {"matchKey": list(item.match_key), "quantity": item.quantity}
+            {"matchKey": list(item.match_key), "quantity": item.quantity,
+             **({"sourceSlot": item.source_slot} if item.source_slot else {})}
             for item in package.items
         ]
         for package in packages
@@ -215,20 +249,40 @@ def _build_result(
     candidates: list[RecommendationCandidate] = []
     for key, grouped_cases in grouped.items():
         packages = _project_template_names(source, templates[key])
-        rule_id = _rule_id(source, packages, match_type)
+        source_case_ids = tuple(case.case_id for case in grouped_cases)
+        source_packages = ()
+        if match_type == MATCH_EXACT_STRUCTURE and len(packages) > 1:
+            source_templates = defaultdict(list)
+            plans_by_key = {}
+            for case in grouped_cases:
+                slots = _source_slots(case.source_snapshot, use_package_equivalence=True)
+                if len(set(slots.values())) > 1:
+                    plan = _template(case, slots=slots)
+                    template_key = _template_key(plan)
+                    source_templates[template_key].append(case.case_id)
+                    plans_by_key[template_key] = plan
+            if source_templates:
+                selected_key = min(source_templates, key=lambda template_key: (
+                    plan_quality([{item.source_slot for item in package.items}
+                                  for package in plans_by_key[template_key]]),
+                    template_key,
+                ))
+                source_packages = plans_by_key[selected_key]
+                source_case_ids = tuple(source_templates[selected_key])
+        rule_id = _rule_id(source, source_packages or packages, match_type)
         # 订单精确匹配由明细签名本身证明，不使用历史“采用次数”增加置信度。
         # rule_stats 参数仅为兼容旧调用和旧文件结构保留。
-        usage_count = len(grouped_cases)
-        algorithm_version = _recommendation_algorithm_version(packages)
+        algorithm_version = _recommendation_algorithm_version(source_packages or packages)
         candidates.append(
             RecommendationCandidate(
                 recommendation_id=rule_id,
                 rule_id=rule_id,
                 match_type=match_type,
                 packages=packages,
-                source_case_ids=tuple(case.case_id for case in grouped_cases),
-                usage_count=usage_count,
+                source_case_ids=source_case_ids,
+                usage_count=len(source_case_ids),
                 algorithm_version=algorithm_version,
+                source_packages=source_packages,
             )
         )
     candidates.sort(key=lambda item: (-item.usage_count, item.recommendation_id))
@@ -785,22 +839,26 @@ def apply_recommendation(
     candidate: RecommendationCandidate,
     *,
     use_package_equivalence: bool = True,
+    by_reference: bool = False,
 ) -> PackageDraft:
-    available: dict[tuple[str, ...], list[list[SourceProduct | int]]] = defaultdict(list)
+    slots = _source_slots(
+        source, use_package_equivalence=use_package_equivalence, by_reference=by_reference,
+    ) if candidate.source_packages else {}
+    available: dict[tuple[int, tuple[str, ...]], list[list[SourceProduct | int]]] = defaultdict(list)
     for product in source.products:
         key = (
             product.package_match_key
             if use_package_equivalence
             else product.match_key
         )
-        available[key].append([product, product.quantity])
+        available[slots.get(product.source_product_id, 0), key].append([product, product.quantity])
 
     packages: list[Package] = []
-    for package_index, template_package in enumerate(candidate.packages, start=1):
+    for package_index, template_package in enumerate(candidate.source_packages or candidate.packages, start=1):
         package_items: list[PackageItem] = []
         for template_item in template_package.items:
             remaining = template_item.quantity
-            for entry in available.get(template_item.match_key, []):
+            for entry in available.get((template_item.source_slot, template_item.match_key), []):
                 product = entry[0]
                 quantity_left = int(entry[1])
                 if not isinstance(product, SourceProduct) or quantity_left <= 0:
@@ -828,7 +886,15 @@ def apply_recommendation(
 
 
 def apply_case_plan(source: SourceSnapshot, case: ConfirmedCase) -> PackageDraft:
-    packages = _template(case, use_package_equivalence=False)
+    if source.snapshot_id == case.source_snapshot.snapshot_id:
+        return PackageDraft(source.snapshot_id, case.package_plan.packages)
+    signature = same_order_signature_key(source)
+    by_reference = signature is not None and signature == same_order_signature_key(case.source_snapshot)
+    same_structure = order_structure_signature(source) == order_structure_signature(case.source_snapshot)
+    slots = _source_slots(
+        case.source_snapshot, use_package_equivalence=False, by_reference=by_reference,
+    ) if by_reference or same_structure else None
+    packages = _template(case, use_package_equivalence=False, slots=slots, keep_order=True)
     candidate = RecommendationCandidate(
         recommendation_id=f"history-{case.case_id}",
         rule_id=f"history-{case.case_id}",
@@ -836,11 +902,13 @@ def apply_case_plan(source: SourceSnapshot, case: ConfirmedCase) -> PackageDraft
         packages=packages,
         source_case_ids=(case.case_id,),
         usage_count=1,
+        source_packages=packages if slots is not None else (),
     )
     return apply_recommendation(
         source,
         candidate,
         use_package_equivalence=False,
+        by_reference=by_reference,
     )
 
 
@@ -872,6 +940,8 @@ def _project_template_names(
 def _recommendation_algorithm_version(
     packages: tuple[RecommendationPackage, ...],
 ) -> int:
+    if any(item.source_slot for package in packages for item in package.items):
+        return SOURCE_AWARE_RECOMMENDATION_ALGORITHM_VERSION
     if any(
         _is_package_equivalence_key(item.match_key)
         for package in packages

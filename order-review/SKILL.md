@@ -19,6 +19,7 @@ description: 审单项目导航：装箱辅助、日常浮窗、活动资料核�
 | 项目分类与下一入口 | 总SOP `docs/OPERATING-SOP.md` |
 | 普通快递离线审单、陌生组合与实发验箱 | [活动批量 owner 的离线审单入口](docs/rules/activity-batch.md#普通快递离线审单)；接续状态见 `docs/CURRENT.md` |
 | 正式浮窗的普通快递预览 | [日常使用与规则包安装](docs/usage.md#普通快递建议)；`src/order_review/parcel_preview.py`、`parcel_preview_runtime.py` |
+| 按子单分包及历史来源复用 | [多包分配规则](docs/2026-07-23-package-rule-foundation.md#71-平台子订单完整性是多包拆分优先级)；`src/order_review/source_packing.py`、`recommendations.py` |
 | 活动资料、历史核对与批量脚本 | `docs/rules/activity-batch.md`；具体任务见 `tasks/todo.md` |
 | 固定清单批量转异常 | `docs/rules/activity-batch.md` 的「固定清单批量转异常」；入口 `scripts/batch-order-exception.cjs` |
 | 装箱辅助与结果解释 | `docs/rules/packing-assistance.md`；算法/页面技术细节按该owner继续分流 |
@@ -73,9 +74,11 @@ description: 审单项目导航：装箱辅助、日常浮窗、活动资料核�
 - `data/packing-campaign-split-notes-09-22.md`（9月22日悦希活动分批原文及用户解释）
 - `docs/archive/2026-11-24-offline-parcel-review/README.md`
 - `docs/archive/2026-11-25-package-recommendation-review/neat-handoff.md`
+- `docs/archive/2026-11-26-parcel-recommendation-trial/neat-handoff.md`
 - `docs/archive/2026-11-25-split-result-read-only-verification/neat-handoff.md`
 - `src/order_review/`、`tests/`、`pyproject.toml`
 - `src/order_review/parcel_preview.py`、`src/order_review/parcel_preview_runtime.py`、`tests/test_parcel_preview.py`
+- `src/order_review/source_packing.py` 处理已确认数量约束内的子单分配。
 - `tests/test_order_selection.py` 验证审核与拆单共用的 ERP 勾选关卡。
 - `docs/archive/2026-11-23-package-quantity-input/neat-handoff.md`
 - `docs/archive/2026-11-23-packing-experiment-inputs/neat-handoff.md`

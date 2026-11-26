@@ -20,6 +20,9 @@ from order_review.recommendations import (
     MATCH_SINGLE_PACKAGE_CAPACITY,
     MATCH_SINGLE_PACKAGE_TOTAL,
     _find_minimum_composition_solutions,
+    apply_case_plan,
+    apply_recommendation,
+    find_recommendations,
 )
 
 
@@ -61,6 +64,43 @@ def make_grouped_order(groups: list[tuple[str, list[tuple[str, int]]]]) -> Order
             for name, quantity in items
         ],
     )
+
+
+def test_saved_and_exact_history_keep_overlapping_product_sources(tmp_path):
+    source = SourceSnapshot.from_order_snapshot(make_grouped_order([
+        ("A", [("coffee", 30)]), ("B", [("coffee", 10)]),
+    ]))
+    first, second = source.products
+    plan = (PackageDraft.split(source)
+            .set_quantity("package-1", first.source_product_id, 30, source=source)
+            .set_quantity("package-2", second.source_product_id, 10, source=source)
+            .confirm(source))
+    repository = JsonCaseRepository(tmp_path / "cases.json")
+    case = repository.confirm(source, plan, Decision(source=DecisionSource.MANUAL))
+
+    def ownership(snapshot, plan):
+        return [[(snapshot.product_by_id[item.source_product_id].platform_order_number, item.quantity)
+                 for item in package.items] for package in plan.packages]
+
+    reread = SourceSnapshot.from_order_snapshot(make_grouped_order([
+        ("B", [("coffee", 10)]), ("A", [("coffee", 30)]),
+    ]))
+    assert ownership(reread, apply_case_plan(reread, case)) == [[("A", 30)], [("B", 10)]]
+
+    new_order = make_grouped_order([("Y", [("coffee", 30)]), ("X", [("coffee", 10)])])
+    new = SourceSnapshot.from_order_snapshot(new_order)
+    result = find_recommendations(new, [case])
+    assert not result.conflict and len(result.candidates) == 1
+    assert sorted(ownership(new, apply_recommendation(new, result.candidates[0]))) == [[("X", 10)], [("Y", 30)]]
+
+    workflow = PackagePlanWorkflow(repository=repository)
+    workflow.load_order(new_order)
+    original = workflow.draft
+    other = PackageDraft.single_package(workflow.source_snapshot)
+    workflow.adopt_parcel_preview(other, version=2026112501)
+    assert workflow.draft == other and not workflow.auto_adopted_recommendation
+    workflow.cancel()
+    assert workflow.auto_adopted_recommendation and workflow.draft == original
 
 
 def save_standard_module_evidence(

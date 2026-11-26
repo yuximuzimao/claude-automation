@@ -1,17 +1,21 @@
 from concurrent.futures import Future
+from collections import Counter
 from dataclasses import replace
 import json
+from pathlib import Path
 from types import SimpleNamespace
+from unittest.mock import Mock
 
 import pytest
 
 from order_review import parcel_preview, parcel_preview_runtime
 from order_review.case_repository import DecisionSource
-from order_review.dimension_catalog import DimensionCatalog
+from order_review.dimension_catalog import DEFAULT_DIMENSION_CATALOG_PATH, DimensionCatalog
 from order_review.models import OrderDetailGroup, OrderSnapshot, Product
 from order_review.package_plan import PackagePlanValidationError, SourceSnapshot
 from order_review.package_workflow import PackagePlanWorkflow
 from order_review.sqlite_case_repository import SqliteCaseRepository
+from order_review.source_packing import plan_quality, plan_sources
 from order_review.ui import OrderReviewWindow
 
 
@@ -103,6 +107,42 @@ def test_allocations_must_match_the_order_and_preserve_product_references(order)
     }
 
 
+def test_source_packing_prefers_separate_tracking_for_the_split_child():
+    groups = {"A": Counter(TEA=24), "B": Counter(TEA=8), "C": Counter(TEA=8)}
+    plan = plan_sources(groups, 18)
+    assert plan == [{"A": {"TEA": 18}}, {"B": {"TEA": 8}, "C": {"TEA": 8}}, {"A": {"TEA": 6}}]
+    assert plan_quality(plan) == (3, 1, 1, 0)
+    assert plan_quality([{"A": {}}, {"A": {}, "B": {}}, {"C": {}}]) == (3, 1, 1, 1)
+
+
+def test_source_packing_finds_one_cut_when_three_children_cannot_stay_whole():
+    groups = {ref: Counter(COFFEE=size) for ref, size in zip("ABC", (16, 17, 17))}
+    plan = plan_sources(groups, 30)
+    assert plan_quality(plan) == (2, 1, 1, 2)
+    assert [sum(Counter(items).total() for items in parcel.values()) for parcel in plan] == [30, 20]
+
+
+def test_source_packing_respects_activity_scope_and_retains_same_code_children(order):
+    code = "6980632720009"
+    first = replace(order.products[0], merchant_code=code, quantity=30, spu_id="rg-7", sku_id="135801478")
+    second = replace(first, quantity=10, platform_order_number="PLATFORM-2")
+    snapshot = replace(order, products=[first, second])
+    source = SourceSnapshot.from_order_snapshot(snapshot)
+    request, _ = parcel_preview._request(snapshot, source)
+    rules = json.loads(Path(DEFAULT_DIMENSION_CATALOG_PATH).read_text())["sourceAwareParcelRules"]
+    catalog = DimensionCatalog.load()
+    goods = Counter({code: 40})
+    result = parcel_preview_runtime._source_aware_plan(request["sources"], goods, rules, catalog)
+    assert result["sourcePackages"] == [{"PLATFORM-1": {code: 30}}, {"PLATFORM-2": {code: 10}}]
+    assert not parcel_preview_runtime._better_source_plan(result, result["sourcePackages"], None, request["sources"])
+    mixed = [{"PLATFORM-1": {code: 20}}, {"PLATFORM-1": {code: 10}, "PLATFORM-2": {code: 10}}]
+    assert parcel_preview_runtime._better_source_plan(result, mixed, None, request["sources"])
+    draft = parcel_preview._draft_from_packages(source, result["sourcePackages"], source_owned=True)
+    assert [package.items[0].source_product_id for package in draft.packages] == [p.source_product_id for p in source.products]
+    request["sources"][0]["lines"][0]["sku"] = "unconfirmed-activity"
+    assert parcel_preview_runtime._source_aware_plan(request["sources"], goods, rules, catalog) is None
+
+
 def test_preview_adoption_saves_on_explicit_confirmation(order, tmp_path, monkeypatch):
     monkeypatch.setattr(parcel_preview, "installed_path", lambda: tmp_path)
     output = {"status": "完整方案", "basis": "实发", "packages": [{"COFFEE": 22}, {"COFFEE": 23}]}
@@ -146,3 +186,83 @@ def test_async_result_from_another_refresh_cannot_change_current_order(order):
     window._poll_parcel_preview(old)
     assert window._parcel_preview is None
     assert window.package_workflow.source_snapshot is current
+
+
+def scoped_purchase(spu, sku, quantities, *, baseline=None, fixed=None):
+    sources = [
+        {"source_ref": str(index), "lines": [{"spu": spu, "sku": sku, "items": items}]}
+        for index, items in enumerate(quantities)
+    ]
+    goods = Counter()
+    for items in quantities:
+        goods.update(items)
+    rules = json.loads(Path(DEFAULT_DIMENSION_CATALOG_PATH).read_text())["purchaseParcelPreferences"]
+    return parcel_preview_runtime._purchase_plan(sources, goods, rules, DimensionCatalog.load(), fixed, baseline)
+
+
+def test_mask_purchase_preferred_to_fewer_historical_parcels_only_for_confirmed_sku():
+    code = "6977235921278"
+    baseline = [{"0": {code: n}} for n in (6, 6, 4, 4)]
+    plan = scoped_purchase("mmms0922", "135629453", [{code: 20}], baseline=baseline)
+    assert plan["sourcePackages"] == [{"0": {code: 4}}] * 5
+    assert scoped_purchase("rx-8", "134983662", [{code: 20}], baseline=baseline) is None
+    assert scoped_purchase("mmms0922", "135629453", [{code: 3}, {code: 1}]) is None
+    assert scoped_purchase("mmms0922", "135629453", [{code: 8, "extra": 1}]) is None
+    same = scoped_purchase("mmms0922", "135629453", [{code: 20}], baseline=plan["sourcePackages"])
+    assert same["status"] == "保留历史方案"
+
+
+@pytest.mark.parametrize("quantity, expected", [(35, [20, 15]), (45, [25, 20])])
+def test_jelly_balances_whole_portions_within_carton_limit(quantity, expected):
+    code = "6980319670009"
+    plan = scoped_purchase("kgosgd-26", "135766160", [{code: quantity}])
+    assert [p[code] for p in plan["packages"]] == expected
+    assert scoped_purchase("kgosgd-26", "135766160", [{code: 60}]) is None
+
+
+def test_confirmed_bundle_requires_one_complete_purchase_from_one_source():
+    goods = {"6979499760044": 3, "6980319670023": 3, "6979151090007": 3}
+    assert scoped_purchase("kgoszhjj", "135766205", [goods])["packages"] == [goods]
+    assert scoped_purchase("kgoszhjj", "135766205", [goods, goods]) is None
+    assert scoped_purchase("kgoszhjj", "135766205", [dict(goods, extra=1)]) is None
+    assert scoped_purchase("kgoszhjj", "135766205", [goods], fixed={"status": "完整方案"}) is None
+
+
+def test_coffee_prefers_two_whole_children_per_parcel_to_three_and_one():
+    groups = {ref: Counter(coffee=10) for ref in "ABCD"}
+    plan = plan_sources(groups, 30, prefer_fewer_sources=True)
+    assert sorted(map(len, plan)) == [2, 2]
+    assert all(list(box.values()) == [{"coffee": 10}] * 2 for box in plan)
+    baseline = [{ref: {"coffee": 10} for ref in "ABC"}, {"D": {"coffee": 10}}]
+    candidate = parcel_preview_runtime._source_outcome(plan, "活动", 30)
+    candidate["preferFewerSources"] = True
+    assert parcel_preview_runtime._better_source_plan(candidate, baseline, None, [])
+
+
+def test_partial_mixed_geometry_names_missing_item_without_an_adoptable_draft(order, monkeypatch, tmp_path):
+    goods = Counter({"6979499760044": 3, "6980632720009": 1, "6979499760082": 1,
+                     "6979499760099": 2, "6980319670016": 4, "kgosacc": 1})
+    outcome = parcel_preview_runtime._mixed_carton_advice(goods, DimensionCatalog.load())
+    assert outcome["missingCodes"] == ["kgosacc"] and "11 件" in outcome["reason"]
+    products = [replace(order.products[0], merchant_code=code, quantity=n,
+                        short_name="艾草锤" if code == "kgosacc" else code) for code, n in goods.items()]
+    snapshot = replace(order, products=products)
+    monkeypatch.setattr(parcel_preview, "installed_path", lambda: tmp_path)
+    monkeypatch.setattr(parcel_preview.subprocess, "run", lambda *a, **kw: SimpleNamespace(stdout=json.dumps(outcome)))
+    preview = parcel_preview.calculate(snapshot, SourceSnapshot.from_order_snapshot(snapshot))
+    assert preview.draft is None and preview.status == "验装参考"
+    assert "缺少包装尺寸：艾草锤" in preview.detail
+
+
+def test_preferred_preview_is_presented_before_executable_history(order):
+    window = Mock()
+    source = SourceSnapshot.from_order_snapshot(order)
+    draft = parcel_preview._draft_from_packages(source, [{"COFFEE": 45}])
+    window.package_workflow = SimpleNamespace(source_snapshot=source, draft=draft,
+        freight_pending=False, direct_single_item_plan=None, selected_recommendation=None)
+    window._compact_reliable_plan.return_value = draft.confirm(source)
+    window._show_package_editor = False
+    window._parcel_preview = parcel_preview.ParcelPreview("完整方案", "活动优先", draft)
+    OrderReviewWindow._render_package_workspace(window, None)
+    calls = [call[0] for call in window.method_calls]
+    assert calls.index("_render_parcel_preview") < calls.index("_render_readonly_package_plan")

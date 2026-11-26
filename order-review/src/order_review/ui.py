@@ -429,7 +429,7 @@ class OrderReviewWindow:
         ),
         monotonic: Callable[[], float] = time.monotonic,
         memory_diagnostics: MemoryDiagnostics | None = None,
-        parcel_advisor: Callable[[OrderSnapshot, SourceSnapshot], ParcelPreview] | None = None,
+        parcel_advisor: Callable[..., ParcelPreview] | None = None,
     ) -> None:
         self.root = root
         self.reader = reader
@@ -960,7 +960,8 @@ class OrderReviewWindow:
         return (
             workflow.source_snapshot is not None
             and bool(workflow.source_snapshot.products)
-            and workflow.draft is None
+            and not self._show_package_editor
+            and (workflow.draft is None or self._compact_reliable_plan() is not None)
             and workflow.historical_case is None
             and workflow.confirmed_case is None
             and workflow.direct_single_item_plan is None
@@ -978,7 +979,11 @@ class OrderReviewWindow:
         source = self.package_workflow.source_snapshot
         if source is None:
             return
-        self._parcel_future = self._parcel_executor.submit(self._parcel_advisor, snapshot, source)
+        baseline = self._compact_reliable_plan()
+        if baseline is None:
+            self._parcel_future = self._parcel_executor.submit(self._parcel_advisor, snapshot, source)
+        else:
+            self._parcel_future = self._parcel_executor.submit(self._parcel_advisor, snapshot, source, baseline=baseline)
         self._parcel_poll_job = self.root.after(50, self._poll_parcel_preview, source)
 
     def _poll_parcel_preview(self, source: SourceSnapshot) -> None:
@@ -1494,6 +1499,8 @@ class OrderReviewWindow:
                 == MATCH_HISTORICAL_PACKAGE_COMPOSITION
                 else "已有历史方案"
             )
+            if self._parcel_preview is not None and self._parcel_preview.draft is not None:
+                status = "有首选建议"
         elif workflow.draft is not None:
             status = "编辑中"
         elif workflow.historical_case is not None and workflow.historical_case.is_freight:
@@ -1524,11 +1531,17 @@ class OrderReviewWindow:
 
         if workflow.draft is not None:
             if compact_reliable_plan is not None and not self._show_package_editor:
+                preview = self._parcel_preview
+                if preview is not None and (preview.draft is not None or preview.status == "验装参考"):
+                    self._render_parcel_preview()
+                    if preview.draft is not None:
+                        self._render_package_notice("其他可选方案 · 历史方案", tone="info")
                 self._render_readonly_package_plan(compact_reliable_plan)
-                self._render_package_notice(
-                    workflow.load_notice or "已找到可靠的历史方案。",
-                    tone="success",
-                )
+                if preview is None or preview.draft is None:
+                    self._render_package_notice(
+                        workflow.load_notice or "已找到可靠的历史方案。",
+                        tone="success",
+                    )
                 if len(compact_reliable_plan.packages) == 1:
                     self._render_single_order_audit(
                         compact_reliable_plan,
@@ -2183,13 +2196,20 @@ class OrderReviewWindow:
             )
             return
         count = len(preview.draft.packages)
-        heading = f"普通快递建议 · {count} 包"
+        heading = f"首选建议 · {count} 包"
         self._render_package_notice(f"{heading} · {preview.detail}", tone="info")
         for index, package in enumerate(preview.draft.packages, start=1):
             items: dict[str, int] = {}
+            by_source: dict[str, int] = {}
             for item in package.items:
                 items[item.product_name] = items.get(item.product_name, 0) + item.quantity
+                ref = source.product_by_id[item.source_product_id].platform_order_number
+                if ref:
+                    by_source[ref] = by_source.get(ref, 0) + item.quantity
             summary = " + ".join(f"{name} ×{quantity}" for name, quantity in items.items())
+            if len(source.platform_order_numbers) > 1 and by_source:
+                source_summary = "、".join(f"{ref} ×{quantity}" for ref, quantity in by_source.items())
+                summary = f"{summary}\n子单 {source_summary}"
             carton = preview.carton_names[index - 1] if preview.carton_names else ""
             label = f"包裹 {index} · {carton}" if carton else f"包裹 {index}"
             self._selectable_text(
@@ -2207,6 +2227,7 @@ class OrderReviewWindow:
             "按普通快递采用" if preview.parcel_unconfirmed else "采用并编辑",
             lambda: self._package_action(lambda: self._adopt_parcel_preview(preview)),
             accented=True,
+            enabled=not self._audit_running,
         ).pack(fill="x", pady=(0, 8))
 
     def _render_recommendations(self) -> None:
@@ -2430,7 +2451,8 @@ class OrderReviewWindow:
             lambda: self._package_action(self._reset_package_plan),
             compact=True,
         ).pack(side="left", fill="x", expand=True, padx=2)
-        if workflow.editing_historical_case is not None or workflow.auto_adopted_recommendation:
+        if (workflow.editing_historical_case is not None or workflow.auto_adopted_recommendation
+                or workflow.preview_previous_recommendation is not None):
             self._action_button(
                 actions,
                 "取消修改",
@@ -2758,7 +2780,7 @@ class OrderReviewWindow:
         self._active_package_id = self.package_workflow.draft.packages[0].package_id
 
     def _adopt_parcel_preview(self, preview: ParcelPreview) -> None:
-        if preview is not self._parcel_preview or preview.draft is None:
+        if self._audit_running or preview is not self._parcel_preview or preview.draft is None or not self._can_preview_parcels():
             raise PackagePlanValidationError("该包裹建议已失效")
         self.package_workflow.adopt_parcel_preview(preview.draft, version=PARCEL_PREVIEW_VERSION)
         self._show_package_editor = True

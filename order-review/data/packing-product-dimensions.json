@@ -49,11 +49,12 @@
       "productSpecId": "coffee-7-bag-package",
       "erpNames": [
         "KGOS甘油二酯咖啡固体饮料(美式咖啡风味) 5g*7袋/盒",
-        "甘油二酯咖啡固体饮料（生椰拿铁味） 8g*7袋/盒"
+        "甘油二酯咖啡固体饮料（生椰拿铁味） 8g*7袋/盒",
+        "KGOS甘油二酯咖啡固体饮料(肉桂可可味) 8g*7袋/盒"
       ],
       "displayName": "咖啡七条装",
       "brandId": "kgos",
-      "merchantCodes": ["6980319670023", "6980319670030"],
+      "merchantCodes": ["6980319670023", "6980319670030", "6980632720009"],
       "dimensionsMm": [90, 37, 154],
       "dimensionSource": "user_provided",
       "orientationPolicy": "all_axis_aligned",
@@ -67,6 +68,18 @@
       "merchantCodes": ["6977987940053"],
       "dimensionsMm": [115, 28, 93],
       "dimensionSource": "design_drawing",
+      "orientationPolicy": "all_axis_aligned",
+      "stackable": true
+    },
+    {
+      "productSpecId": "probiotic-2-regular-package",
+      "erpNames": ["KGOS益生菌固体饮料2.0 2g*15条/盒"],
+      "displayName": "KGOS益生菌2.0",
+      "brandId": "kgos",
+      "merchantCodes": ["6980319670016"],
+      "dimensionsMm": [125, 36, 100],
+      "reportedDimensionsText": "约12.5×3.6×10厘米",
+      "dimensionSource": "estimated",
       "orientationPolicy": "all_axis_aligned",
       "stackable": true
     },

@@ -13,6 +13,7 @@ from .package_plan import (
     Package,
     PackageDraft,
     PackageItem,
+    PackagePlan,
     PackagePlanValidationError,
     SourceSnapshot,
 )
@@ -52,10 +53,10 @@ def _request(snapshot: OrderSnapshot, source: SourceSnapshot) -> tuple[dict, boo
     for product in source.products:
         if not product.merchant_code or product.quantity <= 0:
             raise ValueError("缺少商品编码或有效数量")
-        group = groups.setdefault(product.platform_order_number or product.source_group, {})
+        group = groups.setdefault(_source_ref(product), {})
         key = (product.platform_product_id, product.platform_sku_id)
         group.setdefault(key, Counter())[product.merchant_code] += product.quantity
-    return {
+    request = {
         "sources": [
             {
                 "source_ref": ref,
@@ -66,42 +67,70 @@ def _request(snapshot: OrderSnapshot, source: SourceSnapshot) -> tuple[dict, boo
             }
             for ref, group in groups.items()
         ],
-    }, not shipping
+    }
+    if any(not product.platform_order_number.strip() for product in source.products):
+        request["sourceAware"] = False
+    return request, not shipping
 
 
-def _draft_from_packages(source: SourceSnapshot, raw: object) -> PackageDraft:
-    if not isinstance(raw, list) or not raw or any(
-        not isinstance(package, dict) or not package
-        or any(not isinstance(code, str) or type(qty) is not int or qty <= 0
-               for code, qty in package.items())
-        for package in raw
-    ):
+def _source_ref(product) -> str:
+    return product.platform_order_number.strip() or product.source_group.strip()
+
+
+def plan_by_source(source: SourceSnapshot, plan: PackagePlan) -> list[dict[str, dict[str, int]]]:
+    products = source.product_by_id
+    result = []
+    for package in plan.packages:
+        allocations = defaultdict(Counter)
+        for item in package.items:
+            product = products[item.source_product_id]
+            allocations[_source_ref(product)][product.merchant_code] += item.quantity
+        result.append({ref: dict(items) for ref, items in allocations.items()})
+    return result
+
+
+def _draft_from_packages(source: SourceSnapshot, raw: object, *, source_owned=False) -> PackageDraft:
+    if not isinstance(raw, list) or not raw:
         raise PackagePlanValidationError("建议的包裹明细无效")
+    requested = []
+    for package in raw:
+        if not isinstance(package, dict) or not package:
+            raise PackagePlanValidationError("建议的包裹明细无效")
+        allocated = {}
+        for ref, items in (package.items() if source_owned else (("", package),)):
+            if not isinstance(ref, str) or (source_owned and not ref) or not isinstance(items, dict) or not items:
+                raise PackagePlanValidationError("建议的包裹来源无效")
+            for code, qty in items.items():
+                if not isinstance(code, str) or type(qty) is not int or qty <= 0:
+                    raise PackagePlanValidationError("建议的包裹明细无效")
+                allocated[ref, code] = qty
+        requested.append(allocated)
 
     lines = defaultdict(list)
     totals: Counter = Counter()
     for item in source.products:
-        lines[item.merchant_code].append(item)
-        totals[item.merchant_code] += item.quantity
+        key = (_source_ref(item) if source_owned else "", item.merchant_code)
+        lines[key].append(item)
+        totals[key] += item.quantity
     suggested: Counter = Counter()
-    for package in raw:
+    for package in requested:
         suggested.update(package)
     if totals != suggested:
-        raise PackagePlanValidationError("建议的商品编码或数量与原单不符")
-    for code, items in lines.items():
+        raise PackagePlanValidationError("建议的商品来源、编码或数量与原单不符")
+    for key, items in lines.items():
         identities = {
-            (item.platform_order_number or item.source_group, item.platform_product_id, item.platform_sku_id)
+            (_source_ref(item), item.platform_product_id, item.platform_sku_id)
             for item in items
         }
-        if len(identities) > 1 and sum(code in package for package in raw) > 1:
+        if len(identities) > 1 and sum(key in package for package in requested) > 1:
             raise PackagePlanValidationError("同一编码来自多个订单或规格，需人工确认每包来源")
 
     remaining = {item.source_product_id: item.quantity for item in source.products}
     packages = []
-    for index, package in enumerate(raw, start=1):
+    for index, package in enumerate(requested, start=1):
         allocations = []
-        for code, quantity in package.items():
-            for item in lines[code]:
+        for key, quantity in package.items():
+            for item in lines[key]:
                 available = remaining[item.source_product_id]
                 count = min(quantity, available)
                 if count:
@@ -116,13 +145,15 @@ def _draft_from_packages(source: SourceSnapshot, raw: object) -> PackageDraft:
     return draft
 
 
-def calculate(snapshot: OrderSnapshot, source: SourceSnapshot) -> ParcelPreview:
+def calculate(snapshot: OrderSnapshot, source: SourceSnapshot, *, baseline: PackagePlan | None = None) -> ParcelPreview:
     try:
         request, parcel_unconfirmed = _request(snapshot, source)
     except ValueError as exc:
         return ParcelPreview("待人工判断", str(exc))
     if not installed_path().is_dir():
         return ParcelPreview("建议暂不可用", "本机尚未安装普通快递规则")
+    if baseline is not None:
+        request["historicalPackages"] = plan_by_source(source, baseline)
     try:
         child = subprocess.run(
             [sys.executable, "-B", "-m", "order_review.parcel_preview_runtime", "--predict"],
@@ -136,9 +167,20 @@ def calculate(snapshot: OrderSnapshot, source: SourceSnapshot) -> ParcelPreview:
         outcome = json.loads(child.stdout)
         status = outcome["status"]
         if status != "完整方案":
+            if status == "验装参考":
+                missing = set(outcome.get("missingCodes", ()))
+                names = dict.fromkeys(p.display_name for p in source.products if p.merchant_code in missing)
+                detail = outcome["reason"]
+                if names:
+                    detail += "。缺少包装尺寸：" + "、".join(names)
+                return ParcelPreview(status, detail)
             caption = "建议拆分，待确认每包商品" if outcome.get("split") is True else "待人工判断"
             return ParcelPreview(caption, outcome.get("reason") or "缺少适用的包裹依据")
-        draft = _draft_from_packages(source, outcome["packages"])
+        source_owned = "sourcePackages" in outcome
+        draft = _draft_from_packages(
+            source, outcome["sourcePackages"] if source_owned else outcome["packages"],
+            source_owned=source_owned,
+        )
         proof = outcome.get("装箱依据")
         cartons = ()
         if isinstance(proof, list) and len(proof) == len(draft.packages):

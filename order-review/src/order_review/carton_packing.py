@@ -217,6 +217,7 @@ def search_packing(
     *,
     max_search_nodes: int = DEFAULT_MAX_SEARCH_NODES,
     max_search_seconds: float = DEFAULT_MAX_SEARCH_SECONDS,
+    require_full_support: bool = False,
 ) -> PackingGeometryResult:
     unit_items = tuple(units)
     if not unit_items:
@@ -344,8 +345,10 @@ def search_packing(
                     # Elevated items must touch a stackable support surface, but full
                     # footprint coverage is a preference/diagnostic rather than a hard
                     # geometry gate.
-                    if candidate.position.z > 0 and support_coverage_ratio(candidate, placements) <= 0:
-                        continue
+                    if candidate.position.z > 0:
+                        support = support_coverage_ratio(candidate, placements)
+                        if support <= 0 or (require_full_support and support < 1.0):
+                            continue
                     placements.append(candidate)
                     result = place_next(index + 1)
                     if result is not None:

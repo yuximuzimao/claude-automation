@@ -510,6 +510,46 @@
     {"cartonId": "carton-07", "capacity": 7, "productSpecId": "black-tea-regular-package", "isMaximum": true},
     {"cartonId": "carton-06", "capacity": 18, "productSpecId": "black-tea-regular-package", "isMaximum": true}
   ],
+  "sourceAwareParcelRules": [
+    {
+      "productSpecId": "coffee-7-bag-package",
+      "displayName": "七条装咖啡买8送2活动每包最多30盒",
+      "maximumQuantity": 30,
+      "preferFewerSourcesPerParcel": true,
+      "activityLinks": {
+        "hk-7": ["135766221"],
+        "sy-7": ["135766225"],
+        "rg-7": ["135801478"],
+        "kgoskfzh-2": ["135766228", "135804678", "135804679"]
+      }
+    },
+    {
+      "productSpecId": "black-tea-regular-package",
+      "cartonId": "carton-06",
+      "displayName": "黑茶正装常用纸箱容量"
+    }
+  ],
+  "purchaseParcelPreferences": [
+    {
+      "spu": "mmms0922", "sku": "135629453",
+      "unitItems": {"6977235921278": 4},
+      "strategy": "one_parcel_per_unit",
+      "reason": "本活动优先每份面膜4盒独立发，统一仓库包型并便于客户按份核对"
+    },
+    {
+      "spu": "kgosgd-26", "sku": "135766160",
+      "unitItems": {"6980319670009": 5},
+      "strategy": "balance_whole_units",
+      "quantityRuleId": "fig-jelly-current-carton-1-to-28",
+      "reason": "本规格果冻每份5盒，普通箱内尽量按整份均分，便于分批签收"
+    },
+    {
+      "spu": "kgoszhjj", "sku": "135766205",
+      "unitItems": {"6979499760044": 3, "6980319670023": 3, "6979151090007": 3},
+      "strategy": "single_confirmed_bundle",
+      "reason": "活动已确认一份同包：茉莉黑茶、美式七条装咖啡、酵素4.0各3盒"
+    }
+  ],
   "confirmedParcelQuantityRules": [
     {
       "ruleId": "yuexi-new-face-oil-small-carton-1-to-5",

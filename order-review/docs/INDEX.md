@@ -7,6 +7,7 @@
 | 项目整体流程、三种工具分工、活动资料核对/准备/执行与逐环节脚本 | [项目总SOP](OPERATING-SOP.md) |
 | 普通快递离线命令、阶段证据与本机备份 | [操作入口](rules/activity-batch.md#普通快递离线审单) · [阶段归档](archive/2026-11-24-offline-parcel-review/README.md) |
 | 浮窗普通快递预览与规则包 | [使用和安装](usage.md#普通快递建议) · [快照适配](../src/order_review/parcel_preview.py) · [本机规则入口](../src/order_review/parcel_preview_runtime.py) |
+| 子单归属与包裹核对优先级 | [分包规则](2026-07-23-package-rule-foundation.md#71-平台子订单完整性是多包拆分优先级) · [数量方案求解](../src/order_review/source_packing.py) |
 | 活动批量 owner | [activity-batch](rules/activity-batch.md) |
 | 固定清单批量转异常 | [操作说明](rules/activity-batch.md#固定清单批量转异常) · [脚本](../scripts/batch-order-exception.cjs) |
 | 装箱辅助 owner | [packing-assistance](rules/packing-assistance.md) |
@@ -27,6 +28,7 @@
 | ERP 商品身份资料 | `../../product-mapping/data/products/erp-identities.json`（由商品匹配项目维护，装箱目录读取完整名、简称和编码） |
 | 2026-11-23包裹数量键入修复 | [阶段归档](archive/2026-11-23-package-quantity-input/neat-handoff.md) |
 | 历史阶段 | [档案索引](archive/README.md) |
+| 2026-11-26 普通快递推荐与 32 笔回放 | [阶段归档](archive/2026-11-26-parcel-recommendation-trial/neat-handoff.md) |
 | 2026-11-25 浮窗历史推荐与子订单分配对照 | [阶段记录](archive/2026-11-25-package-recommendation-review/neat-handoff.md) |
 | 2026-11-23 装箱实验交互 | [阶段档案](archive/2026-11-23-packing-experiment-inputs/neat-handoff.md) |
 | 2026-10-30逐包复制组合公式、回归与浮窗重启 | [阶段归档](archive/2026-10-30-package-formula-copy/neat-handoff.md) |
