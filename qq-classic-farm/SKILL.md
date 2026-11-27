@@ -35,7 +35,7 @@
 7. **其它新种子才重扫。** 仓鼠末尾购买后的库存刷新已经获得用户授权，按 `docs/operation-sop.md`“仓鼠末尾收尾”执行，包括新种子重开后的顺序核对；完整调用及已验收范围见docs/inventory-sop.md，使用farm_inventory捕获、AI读图及apply回写；陌生未建档种子仍需补资料。用户购买/获得了萝卜以外的其它种子并明确要求更新库存时，再完整打开仓库「种子」页清点，更新数量与顺序，直接读取值标为 `verified`。
 8. **计算提醒时间。** 先确定本批正式作物预计成熟时刻。若规划底表有可靠的阶段数据，则提醒设在“最后一个非零生长阶段开始”时刻：`成熟时刻 − 最后非零阶段基础秒数 × 对应土地耗时倍率`。若没有可用阶段数据，才回退为成熟前 1 小时。 自动排期若按用户当前规则改为提前一阶段双肥，介入时间选择见automation-trial、动作顺序见operation-sop§2，提醒随选定介入时间，不在提示词重复定义。
 9. **同批混种。** 统一收菜的一批作物若提醒时刻不同，取最早需要介入的提醒时刻，避免错过任何作物的最后阶段。
-10. **创建并核验提醒。** 按工作区根 `docs/reminders.md` 调用现有「创建提醒」快捷指令，再读回标题和时间。提醒发送失败要明确报告。
+10. **手工收种创建并核验提醒。** 本机定时收种按[定时流程](docs/automation-trial.md#排期选择规则)单次续排。手工收种按工作区根 `docs/reminders.md` 调用现有「创建提醒」快捷指令，再读回标题和时间。提醒发送失败要明确报告。
 
 打开小程序脚本完成后运行 `farm_home_check.py --live --prepare`：激活现有农场、等待5秒并确认标准无遮挡首页；仅 `ready_for_input=true` 才运行内部连续脚本，失败时交Agent核实。关闭后确认窗口状态。田内固定动作不插入额外 Agent 视觉确认。库存数量是最近一次仓库清点加已记录操作增减后的已知值，不是实时仓库真值。
 
@@ -56,6 +56,7 @@
 | --- | --- |
 | `docs/inventory-sop.md` | 仓库捕获、AI读图、库存回写与待核标记处理 |
 | `data/.inventory-apply.lock` | 库存文件读改写的本地提交锁；不承担桌面互斥 |
+| `scripts/farm_seed_details.py` | QQ 待核格详情采集、四种品质辨占地及核图后建档，步骤见[库存 SOP](docs/inventory-sop.md#待核格与新种子) |
 | `scripts/farm_inventory.py` / `tests/test_inventory.py` | QQ完整库存捕获、离线识别仓库顺序和校验回写入口及无输入测试 |
 | `scripts/farm_sell_crops.py` / `scripts/farm_ocr.swift` / `tests/test_sell_crops.py` | QQ 两页批量出售、Vision OCR 和无输入回归，见执行工具 §6 |
 | `assets/ui/warehouse/` / `assets/ui/warehouse/seed-icons/` | 仓库标题、种子页签、种子图标模板及截图来源 |

@@ -147,3 +147,15 @@ def test_apply_refuses_another_commit_lock(files):
         fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
         with pytest.raises(ValueError,match='INVENTORY_APPLY_BUSY'):inv.apply_inventory(m,o)
     assert cp.read_bytes()==original and pending.exists()
+
+
+@pytest.mark.parametrize("rgb, expected", [
+    ((200,154,48), "gold"), ((165,146,230), "purple"), ((160,184,239), "blue"),
+    ((203,190,164), "white"), ((190,175,120), None),
+])
+def test_card_footprint_uses_quality_stripe(rgb, expected):
+    from farm_seed_details import card_grade
+    image = Image.new("RGB", inv.WAREHOUSE_SIZE, (200,154,48))
+    image.paste(rgb, (70,403,102,407))
+    assert card_grade(image, (85,358)) == expected
+    assert card_grade(image, (85,695)) is None

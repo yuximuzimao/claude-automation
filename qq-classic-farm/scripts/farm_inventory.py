@@ -171,7 +171,7 @@ def same_icon_row(previous, current):
     return True
 
 
-def recognize_inventory(manifest_path):
+def recognize_inventory(manifest_path, *, icons=None):
     manifest = json.loads(manifest_path.read_text())
     if (manifest.get('platform') != 'qq'
             or not all(manifest.get(k) is True for k in ('top_confirmed', 'bottom_confirmed', 'warehouse_closed'))):
@@ -208,7 +208,8 @@ def recognize_inventory(manifest_path):
     if any(len(row) != len(SEED_COLUMNS) for _, row in stitched[:-1]):
         raise ValueError('CAPTURE_PARTIAL_ROW_BEFORE_LAST_PAGE')
 
-    icons = load_warehouse_icons()
+    if icons is None:
+        icons = load_warehouse_icons()
     entries = [
         {'page': page, 'slot': slot, 'page_items': len(row), 'view_index': view_index,
          'icon_rect': rect, **identify_seed(icon, icons)}
@@ -247,7 +248,7 @@ def scroll(target,direction):
         raise ValueError('WAREHOUSE_SCROLL_FAILED: '+(p.stdout or p.stderr))
     sleep(.8)
 
-def capture_inventory(folder,already_open=False,*,prepare=True):
+def capture_inventory(folder,already_open=False,*,prepare=True,on_view=None):
     folder.mkdir(parents=True,exist_ok=False)
     layout=json.loads((ROOT/'data/ui-layout.json').read_text())
     fixed=json.loads((ROOT/'data/ui-anchors.json').read_text())['fixed_points']
@@ -267,6 +268,8 @@ def capture_inventory(folder,already_open=False,*,prepare=True):
     else:raise ValueError('WAREHOUSE_TOP_NOT_REACHED')
     views=[]
     for index in range(20):
+        if on_view is not None:
+            image,target=on_view(image,target,layout)
         path=folder/f'view-{index:02d}.png';image.save(path)
         views.append({'index':index,'path':str(path.resolve()),'sha256':digest(path)})
         scroll(target,'bottom');next_image,target=checked_image(layout)

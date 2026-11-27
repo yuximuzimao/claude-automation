@@ -190,7 +190,7 @@
 
 ## 6. 仓库读取
 
-现役盘点入口为farm_inventory.py，完整调用、AI读图及apply回写见[inventory-sop](inventory-sop.md)；以下维护仓库界面语义，不另写一套操作。真正未建档或看不清的种子仍停止补证。
+现役盘点入口为farm_inventory.py，完整调用、AI读图及apply回写见[inventory-sop](inventory-sop.md)；以下维护仓库界面语义，不另写一套操作。已定位待核格按该 SOP 采集详情并建档。
 
 路径：仓库 → 种子。
 

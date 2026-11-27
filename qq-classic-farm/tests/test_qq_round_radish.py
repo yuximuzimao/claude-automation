@@ -272,7 +272,7 @@ def test_ordinary_sequence_waits_and_stops_without_retry(monkeypatch):
     assert clicks==[(24,0),(0,100),(23,0)]
 
 
-@pytest.mark.parametrize('scenario', ['shifted', 'not_exhausted', 'unknown_first'])
+@pytest.mark.parametrize('scenario', ['shifted', 'not_exhausted', 'unknown_first', 'gold_planned_as_ordinary'])
 def test_qq_planting_uses_fresh_warehouse_before_each_seed(tmp_path, monkeypatch, capsys, scenario):
     import farm_plant_once as planting
 
@@ -302,6 +302,8 @@ def test_qq_planting_uses_fresh_warehouse_before_each_seed(tmp_path, monkeypatch
                         lambda picker, slot, size: events.append(('select', slot, size)) or (1, 1))
     initial = [{'name': first, 'page': 2, 'slot': 1, 'page_items': 2},
                {'name': second, 'page': 2, 'slot': 2, 'page_items': 2}]
+    if scenario == 'gold_planned_as_ordinary':
+        initial[0].update(plots=4, card_grade='gold')
     after = [{'name': second, 'page': 2, 'slot': 1, 'page_items': 1}]
 
     def scan(folder):
@@ -316,6 +318,10 @@ def test_qq_planting_uses_fresh_warehouse_before_each_seed(tmp_path, monkeypatch
     monkeypatch.setattr(planting, 'read_qq_warehouse_order', scan)
     assert planting.main() == (0 if scenario == 'shifted' else 2)
     report = json.loads(capsys.readouterr().out)
+    if scenario == 'gold_planned_as_ordinary':
+        assert report['reason'] == f'QQ_SEED_FOOTPRINT_MISMATCH: {first}'
+        assert events == ['stage-01']
+        return
     if scenario == 'unknown_first':
         assert report['reason'] == 'QQ_WAREHOUSE_ORDER_NEEDS_REVIEW: 2:1'
         assert events == ['stage-01']

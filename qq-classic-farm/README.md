@@ -10,7 +10,7 @@
 - **微信：** `data/wechat-live-status.txt` 保持 `sealed`。保留代码和资料，不进行真机操作，直到用户明确恢复。
 - **旧 Runner：** 已退役并清理，不恢复通用执行器或自恢复续跑；定时与有限续排授权见CURRENT。
 - **规划资料：** 保留种子数据库、土地等级与种植规则、收益和经验计算。
-- **提醒：** 每次实际种植完成后，更新已知种子库存并创建收菜提醒。
+- **提醒：** 正式种植后按实种扣库。手工收种按 SKILL 创建提醒，本机定时收种按[定时流程](docs/automation-trial.md)单次续排。
 
 ## 当前入口
 
@@ -42,6 +42,7 @@ QQ / 微信坐标必须区分 `scene`、`fixed_ui` 和未分类的场景内 UI�
 田内脚本从已打开、无遮挡、土地无偏移的标准农场首页出发。
 
 - `scripts/farm_inventory.py`：QQ仓库捕获与库存校验回写，AI负责逐张读图，见[库存SOP](docs/inventory-sop.md)。
+- `scripts/farm_seed_details.py`：盘点或种植遇到陌生格时采集详情，核图后建档，见[待核格流程](docs/inventory-sop.md#待核格与新种子)。
 - `scripts/farm_sell_crops.py`：QQ 果实批量出售和本地 OCR，调用见[执行工具](docs/execution-tools.md#6-卖作物与升地读数)。
 - `scripts/farm_window.py`：打开或关闭小程序。QQ 打开复用现有 Swift 入口。
 - `scripts/farm_fertilize_once.py`：检查一键务农和施肥勾选状态，再点普通肥一次；QQ 可选 `--kind organic` 识别有机肥。
@@ -84,4 +85,4 @@ swiftc scripts/farm_ocr.swift -o _sandbox/farm_ocr
 
 ## 种植后的库存与提醒
 
-统一遵循 [SKILL 种植后的强制收尾](SKILL.md#种植后的强制收尾)。正常按实际完成操作记账，异常或未知库存变化才清点；正式作物提醒时间由阶段数据计算，并通过现有 Mac 快捷指令创建和读回核验。
+统一遵循 [SKILL 种植后的强制收尾](SKILL.md#种植后的强制收尾)。正常按实际完成操作记账，异常或未知库存变化才清点；手工收菜提醒通过 Mac 快捷指令创建并读回，定时介入时间按[排期规则](docs/automation-trial.md#排期选择规则)计算。

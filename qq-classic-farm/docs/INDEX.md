@@ -23,6 +23,7 @@
 - ../tests/check_home_screenshots.py / ../tests/home-screenshot-corpus.json：本地已存截图回放与校验清单。
 
 - automation-trial.md：收种单次续排与接种后补日常。
+- ../scripts/farm_seed_details.py：QQ 四色占地、待核格详情采集与建档。
 - inventory-sop.md：QQ仓库捕获、AI读图、库存校验回写的完整操作。
 - ../data/.inventory-apply.lock：库存文件提交锁。
 - ../scripts/farm_inventory.py / ../tests/test_inventory.py：库存捕获、离线仓库顺序识别、回写入口与测试。

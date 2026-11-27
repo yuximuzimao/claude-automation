@@ -84,10 +84,15 @@ def plan_seed_entries(planting):
 
 
 def read_qq_warehouse_order(folder):
-    from farm_inventory import capture_inventory, recognize_inventory
+    from farm_inventory import capture_inventory
+    from farm_seed_details import inspect_unresolved, read_order
 
     captured = capture_inventory(folder, prepare=False)
-    return recognize_inventory(Path(captured["manifest"]))
+    manifest = Path(captured["manifest"])
+    order = read_order(manifest)
+    if order["status"] == "warehouse_order_needs_review":
+        order["seed_details"] = inspect_unresolved(manifest, order)["report"]
+    return order
 
 
 def resolve_qq_seed_position(order, remaining_seeds, exhausted_seed=None):
@@ -344,9 +349,18 @@ def main():
                               "warehouse_manifest": str(folder / "manifest.json"), "actions_sent": False}
                     seed_selections.append(record)
                     order = read_qq_warehouse_order(folder)
+                    if order.get("seed_details"):
+                        record["seed_details"] = order["seed_details"]
                     exhausted = names[index - 1] if index and not steps[index - 1][3] else None
                     page, slot, page_items = resolve_qq_seed_position(order, names[index:], exhausted)
-                    record.update(page=page, slot=slot, page_items=page_items)
+                    card = next(e for e in order["entries"] if e["name"] == names[index])
+                    expected_plots = 4 if steps[index][3] else 1
+                    if card.get("plots_source") == "needs_review":
+                        raise ValueError(f"QQ_SEED_FOOTPRINT_UNCONFIRMED: {names[index]}")
+                    if card.get("plots") is not None and card["plots"] != expected_plots:
+                        raise ValueError(f"QQ_SEED_FOOTPRINT_MISMATCH: {names[index]}")
+                    record.update(page=page, slot=slot, page_items=page_items,
+                                  card_grade=card.get("card_grade"), plots=card.get("plots"))
                     return page, slot, page_items
 
                 def on_planted(index):
