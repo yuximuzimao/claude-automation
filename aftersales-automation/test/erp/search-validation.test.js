@@ -11,7 +11,7 @@ const {
   readErpOrderRow,
   verifyReshipmentSearchSnapshot,
 } = require('../../lib/erp/search');
-const { makeOpenDialogJS, makeClickDetailJS } = require('../../lib/erp/read-logistics');
+const { makeClickDetailJS, readErpLogistics } = require('../../lib/erp/read-logistics');
 
 test('平台交易号支持单号、中文分号和英文分号', () => {
   assert.deepEqual(parsePlatformOrderIds('756292468'), ['756292468']);
@@ -90,9 +90,10 @@ test('只识别订单类型区域内可见的ERP补发标记', () => {
   assert.equal(readBadge({ title: '补发订单' }, '请补发'), false);
 });
 
-test('物流只展开并点击仍与采集证据一致的可见原单', () => {
+test('物流按系统单号找到原单，列表重排、隐藏链接和补发行不会串单', () => {
   const actions = [];
   const rect = () => ({ width: 100, height: 20 });
+  let links = [];
   function row(sid, platformId, reshipment = false) {
     return {
       innerText: '卖家已发货\nORIGINAL\n物流\n复制',
@@ -109,8 +110,11 @@ test('物流只展开并点击仍与采集证据一致的可见原单', () => {
         if (selector === '.J_Trigger_Show_Orders') {
           return [{ click: () => actions.push(`expand ${sid}`), getBoundingClientRect: rect }];
         }
+        if (selector === '.trade-cell.trade-shortId') {
+          return [{ innerText: '42', getBoundingClientRect: rect }];
+        }
         if (selector === 'a[data-name=show_detail_dialog]') {
-          return [{ click: () => actions.push(`open ${sid}`), getAttribute: () => sid, getBoundingClientRect: rect }];
+          return links;
         }
         return [];
       },
@@ -120,16 +124,111 @@ test('物流只展开并点击仍与采集证据一致的可见原单', () => {
   const reshipment = row('101', '756292468-1', true);
   const expected = readErpOrderRow(original);
   let pageRows = [reshipment, original];
-  const read = js => JSON.parse(vm.runInNewContext(js, { document: { querySelectorAll: () => pageRows } }));
-
-  assert.equal(read(makeOpenDialogJS(0, expected)).expanded, false);
+  const read = expand => vm.runInNewContext(makeClickDetailJS(expected, expand), {
+    document: { querySelectorAll: () => pageRows },
+  });
+  function link(text, dataSid, visible = true) {
+    return {
+      innerText: text, getAttribute: () => dataSid,
+      getBoundingClientRect: visible ? rect : () => ({ width: 0, height: 0 }),
+      click: () => actions.push(`open ${text}`),
+    };
+  }
+  links = [link('100', '100', false)];
+  assert.equal(read(true).waiting, true);
+  assert.equal(read(false).waiting, true);
   pageRows = [original, reshipment];
-  assert.equal(read(makeClickDetailJS(0, expected)).clicked, true);
+  links.push(link('101', null), link('100', null));
+  assert.equal(read(false).clicked, true);
+  // 同样的入口初始已可见时，应直接点，不展开。
+  assert.equal(read(true).clicked, true);
+  links = [link('详情', '100')];
+  assert.equal(read(true).clicked, true);
+  links = [link('42', '100')];
+  assert.equal(read(true).clicked, true);
+  for (const conflicting of [link('100', '101'), link('101', '100')]) {
+    links = [link('100', null), conflicting];
+    assert.match(read(true).error, /文字与系统单号属性不一致/);
+  }
   original.innerText = '卖家已发货\nNEW-TRACKING\n物流\n复制';
-  assert.match(read(makeClickDetailJS(0, expected)).error, /原单信息已变化/);
+  assert.match(read(false).error, /原单信息已变化/);
   pageRows = [row('100', '756292468', true)];
-  assert.match(read(makeClickDetailJS(0, expected)).error, /原单信息已变化/);
-  assert.deepEqual(actions, ['expand 100', 'open 100']);
+  assert.match(read(false).error, /原单信息已变化/);
+  assert.deepEqual(actions, ['expand 100', 'open 100', 'open 100', 'open 详情', 'open 42']);
+});
+
+test('弹窗须给出目标运单和轨迹或明确空态；单号不符或只有标题时收起弹窗并返回错误', async t => {
+  const { setImmediate: settle } = require('node:timers/promises');
+  const rect = () => ({ width: 100, height: 20 });
+  const expected = { sid: '100', platformOrderIds: ['A'], status: '卖家已发货', trackings: ['TRACK'] };
+  const label = { innerText: '运单号:', getBoundingClientRect: rect, nextElementSibling: {} };
+  const title = { innerText: '物流信息', getBoundingClientRect: rect };
+  const box = { getBoundingClientRect: rect, querySelectorAll: () => [title] };
+  let opened = false;
+  let duplicateDialog = false;
+  let allowClose = true;
+  let stopAfterOpen;
+  const dialog = { innerText: '', getBoundingClientRect: rect, querySelectorAll(selector) {
+    if (selector === '.list-title') return [label];
+    if (selector === '.box') return [box];
+    return allowClose ? [{ getBoundingClientRect: rect, click: () => { opened = false; } }] : [];
+  } };
+  t.mock.method(require('../../lib/cdp'), 'eval', async (_targetId, script) => {
+    if (script.includes('loginFormVisible')) return { loggedIn: true };
+    if (script === makeClickDetailJS(expected, true)) {
+      opened = true;
+      stopAfterOpen?.abort();
+      return { clicked: true };
+    }
+    const dialogs = duplicateDialog ? [dialog, dialog] : [dialog];
+    return vm.runInNewContext(script, { document: { querySelectorAll: () => opened ? dialogs : [] } });
+  });
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'] });
+  async function finish(pending) {
+    for (let i = 0; i < 8; i++) {
+      await settle();
+      t.mock.timers.tick(3000);
+    }
+    return pending;
+  }
+  for (const [tracking, content, error] of [
+    ['TRACK', '暂无物流信息', null],
+    ['TRACK', '2026-11-27 18:57:28\n应客户要求,快件正在退回中', null],
+    ['WRONG', '暂无物流信息', /运单号与原单行不一致/],
+    ['TRACK', '', /等待物流轨迹或明确的暂无物流信息/],
+  ]) {
+    label.nextElementSibling.innerText = tracking;
+    box.innerText = '物流信息\n快递模板: 顺丰电商快标运单号: ' + tracking + '\n' + content;
+    const result = await finish(readErpLogistics('erp-test', 0, expected));
+    if (error) {
+      assert.match(result.error, error);
+      assert.equal(result.trackingMismatch === true, tracking === 'WRONG');
+    }
+    else {
+      assert.equal(result.data.tracking, 'TRACK');
+      assert.equal(result.data.logisticsText, box.innerText);
+    }
+    assert.equal(opened, false);
+  }
+  label.nextElementSibling.innerText = 'WRONG';
+  box.innerText = '暂无物流信息';
+  allowClose = false;
+  const failedClose = await finish(readErpLogistics('erp-test', 0, expected));
+  assert.match(failedClose.error, /运单号与原单行不一致.*缺少可见关闭按钮/);
+  assert.equal(failedClose.trackingMismatch, true);
+
+  opened = false;
+  duplicateDialog = true;
+  allowClose = true;
+  const ambiguous = await finish(readErpLogistics('erp-test', 0, expected));
+  assert.match(ambiguous.error, /多个可见物流详情弹窗/);
+  assert.equal(opened, true);
+
+  opened = false;
+  duplicateDialog = false;
+  stopAfterOpen = new AbortController();
+  await finish(assert.rejects(readErpLogistics('erp-test', 0, expected, stopAfterOpen.signal), { name: 'AbortError' }));
+  assert.equal(opened, false);
 });
 
 test('任何一行不包含本次搜索子订单号时整次搜索失败', () => {

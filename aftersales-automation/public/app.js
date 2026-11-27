@@ -2309,7 +2309,9 @@ async function loadActionList() {
     return;
   }
 
-  el.innerHTML = renderActionPanel('🚨 待拦截快递', '发出的包裹仍在途，需联系快递拦截', uniqueIntercepts, 'intercept', uniqueDismissedIntercepts) +
+  const interceptSubtitle = uniqueIntercepts.some(item => item.courierStatus === 'logistics_unverified')
+    ? '请联系快递核实物流或拦截包裹' : '发出的包裹仍在途，需联系快递拦截';
+  el.innerHTML = renderActionPanel('🚨 待拦截快递', interceptSubtitle, uniqueIntercepts, 'intercept', uniqueDismissedIntercepts) +
                  renderActionPanel('📦 退货待入库', '客户已寄回，等待仓库拆包入库确认', uniqueReturnsWaiting, 'return', uniqueDismissedReturns);
 }
 
@@ -2369,13 +2371,12 @@ function renderActionPanel(title, subtitle, items, panelType, dismissedItems = [
     const rows = list.map(item => {
       const cd = formatCountdown(item.deadlineAt);
       const urgencyHtml = cd ? `<span class="tag tag-urgency ${cd.className}" style="font-size:10px;padding:1px 6px">⏰ ${cd.text}</span>` : '';
-      const statusLabel = item.courierStatus === 'not_picked_up'
-        ? '未揽收'
-        : item.courierStatus === 'transit'
-          ? '在途'
-          : item.courierStatus === 'yizhan'
-            ? '驿站待取'
-            : '';
+      const statusLabel = {
+        not_picked_up: '未揽收',
+        transit: '在途',
+        yizhan: '驿站待取',
+        logistics_unverified: '物流待核实',
+      }[item.courierStatus] || '';
       const processedLabel = item.processed ? '<span class="tag tag-type">已自动处理</span>' : '';
       return `<div class="action-tracking-row">
         <input type="checkbox" class="action-cb" data-tracking="${h(item.tracking)}" data-won="${h(item.workOrderNum)}">

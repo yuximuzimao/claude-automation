@@ -80,6 +80,7 @@ function ok(data) {
 
 test('采集全程显式绑定详情tab和ERP tab，不选择任意鲸灵tab', async () => {
   const calls = [];
+  const orderRows = [{ sid: '101', trackings: ['TRACK-1'], platformOrderIds: ['sub-1'], status: '卖家已发货' }];
   const dependencies = {
     readTicket: async (targetId, workOrderNum) => {
       calls.push(['readTicket', targetId, workOrderNum]);
@@ -95,9 +96,11 @@ test('采集全程显式绑定详情tab和ERP tab，不选择任意鲸灵tab', a
     },
     erpSearch: async (targetId, subOrderId) => {
       calls.push(['erpSearch', targetId, subOrderId]);
-      return ok({ subOrderId, rows: [] });
+      return ok({ subOrderId, rows: { rows: orderRows } });
     },
-    readAllErpLogistics: async targetId => {
+    readAllErpLogistics: async (targetId, rows, options) => {
+      assert.equal(rows, orderRows);
+      assert.equal(options.requireAllRows, false);
       calls.push(['readAllErpLogistics', targetId]);
       return ok({ results: [] });
     },
@@ -363,6 +366,24 @@ test('排除补发后仅用原单物流，已授权的未发货和安全物流�
     assert.equal(decision.action, 'approve');
     assert.equal(shouldAutoExecute(decision, collected, queueItem), true);
   }
+});
+
+test('普通待发货行与详情运单不符时保留逐行错误，已有门禁不能按全无单号放行', async () => {
+  const row = { sid: '100', status: '待审核', platformOrderIds: ['sub-1'], trackings: [] };
+  const failure = { rowIndex: 0, trackingMismatch: true, error: '物流详情运单号与原单行不一致' };
+  const collected = await collectTicketTargetAware({
+    detailTargetId: 'detail-tab', erpTargetId: 'erp-tab', workOrderNum: WORK_ORDER, type: '仅退款',
+  }, {
+    readTicket: async () => ok({ subOrders: [{ id: 'sub-1' }], gifts: [], afterSaleReason: '多拍/拍错/不想要' }),
+    erpSearch: async () => ok({ subOrderId: 'sub-1', rows: { rows: [row] } }),
+    readAllErpLogistics: async () => ok({ results: [failure] }),
+    getLogistics: async () => ok({ packages: [] }),
+  });
+  assert.deepEqual(collected.erpLogistics.results, [failure]);
+  assert.ok(collected.collectErrors.includes('erp-logistics(sub-1): ' + failure.error));
+  const item = { type: '仅退款' };
+  const decision = inferDecision({ collectedData: collected }, item);
+  assert.equal(shouldAutoExecute(decision, collected, item), false);
 });
 
 test('排除补发后找不到原单或原单物流无法核验时保持人工处理', async () => {

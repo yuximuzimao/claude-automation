@@ -93,49 +93,11 @@ Phase 2: 点登录按钮 → 等协议弹窗（.rc-kmui-com-dlg）→ 点同意�
 
 ## 3. ERP 订单详情弹窗（查物流）
 
-```javascript
-// ⚠️ 严禁点 a[data-name=logistics_info]——会开快递公司过滤面板，完全无用
-// ✅ 正确：点 show_detail_dialog 打开订单详情弹窗
-var row = rows[N];  // N = 目标行序号（0-based）
+使用 `node cli.js erp-logistics <行号>` 检查当前可见订单行，或用 `node cli.js erp-logistics-all` 检查全部行。工单采集直接传入当次 ERP 搜索得到的行，以系统单号定位并复核平台交易号、订单状态和运单。
 
-// 确认已展开（未展开则先点）
-var isExpanded = !!row.querySelector(".module-trade-list-item-row2");
-if (!isExpanded) {
-  row.querySelector(".J_Trigger_Show_Orders").click();  // 等 2 秒
-}
-
-// 打开详情弹窗
-var link = row.querySelector("a[data-name=show_detail_dialog][data-sid]");
-link.click();  // 等 2 秒
-
-// 验证弹窗已打开：等待 .el-dialog__wrapper.trade-detail-dialog 可见且含 h3.sub-title
-// Array.from(document.querySelectorAll('.el-dialog__wrapper.trade-detail-dialog'))
-//   .filter(d => d.getBoundingClientRect().width > 0)[0].querySelector('h3.sub-title')
-
-// 读运单号：找 .list-title 中文字为"运单号:"的元素，读其 nextElementSibling
-// 读物流文本：找含 h3.sub-title 且 innerText 包含"物流信息"的 .box 容器
-var dialog = Array.from(document.querySelectorAll('.el-dialog__wrapper.trade-detail-dialog'))
-  .filter(function(d){ return d.getBoundingClientRect().width > 0; }).slice(-1)[0];
-var trackingEl = Array.from(dialog.querySelectorAll('.list-title'))
-  .find(function(el){ return el.innerText.trim() === '运单号:'; });
-var tracking = trackingEl && trackingEl.nextElementSibling
-  ? trackingEl.nextElementSibling.innerText.trim() : '';
-var logBox = Array.from(dialog.querySelectorAll('.box'))
-  .find(function(b){ var h3 = b.querySelector('h3.sub-title'); return h3 && h3.innerText.includes('物流信息'); });
-var logisticsText = logBox ? logBox.innerText : '';
-
-// 关闭弹窗：点 .el-dialog__closeBtn（每次关一层，循环直到全部消失）
-// 验证：.el-dialog__wrapper.trade-detail-dialog 可见数量归零
-```
-
-**多包裹优化（同一次搜索处理所有行）：**
-```
-搜主子订单号 → 展开所有行 → 行1: show_detail_dialog → 读物流 → 关闭 → 行2: ... → 全部处理完
-再搜赠品子订单号（如有）→ 同上
-⚠️ 禁止搜一次只看一行就切出去再搜
-```
-
-工单采集中，订单列表存在明确标记的补发单时，只按已核实的原单系统单号读取详情。验单、物流归属和失败处置见[采集合约](collect-schema.md#erpsearches--gifterpsearches-字段erp-search-采集)。
+1. 在目标行内找可见的 `a[data-name=show_detail_dialog]`。优先点击文字等于系统单号的链接，链接带有系统单号属性时核对其归属。只在缺少可见入口且行未展开时点一次展开，等待对应链接出现。列表中的「物流」打开的是快递公司筛选。
+2. 在本次打开的订单详情中读取「物流信息」。有轨迹节点或明确显示「暂无物流信息」时，再核对弹窗内运单号与原单是否一致。入口缺失、物流未加载或单号不符分别报告读取错误。
+3. 用可见的关闭按钮关闭详情，确认弹窗消失后再读下一行。后台标签的关闭动画停滞时激活该标签并复核。出现多个可见详情、无法确定归属时保留现场并报告错误。普通订单逐行返回结果，排除补发单时所有原单行都须通过核验，见[ERP 采集合约](collect-schema.md#erpsearches--gifterpsearches-字段erp-search-采集)。
 
 ## 4. 图片上传（拒绝退款凭证）
 

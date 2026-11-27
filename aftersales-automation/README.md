@@ -19,7 +19,7 @@ open http://localhost:3457  # 打开由 launchd 管理的 Web 面板
 # /aftersales-restart
 ```
 
-Web 面板功能：工单队列管理、推理结果确认、快递行动、退货入库、统计复盘（含历史记录）、店铺管理，以及顶部万物待办状态。快递行动由分支输出的结构化 `decision.courierActions` 驱动，按运单号去重；明确退回、已签收和未知状态不进入待拦截列表；同一运单关联多张工单时会完整显示各工单号。点击工单号可跳到当前“待确认”“等待重查”或“已自动执行”卡片，物流单号本身不触发跳转。
+Web 面板功能：工单队列管理、推理结果确认、快递行动、退货入库、统计复盘（含历史记录）、店铺管理，以及顶部万物待办状态。快递行动按运单号去重，点击关联工单号可跳到对应卡片。哪些包裹显示为「待拦截快递」或「退货待入库」，见[快递行动引用规则](docs/automation-policy.md#快递行动引用规则)。
 店铺管理中的「新增店铺」和「重新登录」都会在登录完成后显示「确认保存/取消」；首次新增保存会从认证数据初始化手机号，后续重新登录只保留已有手机号。确认保存成功后账号标为正常；批量刷新状态功能已删除。
 
 ## 万物巡检
@@ -66,7 +66,7 @@ legacy `collect.js` / `scan-all.js` / 旧 pipeline 文件仍保留，但不作�
 - **A1 列表入口**（`scripts/jl-steps/11-prepare-after-sale-list.js`）：固定导航售后列表，不依赖首页菜单或首页弹窗；排序值正确但列表乱序时，只等待 2 秒并刷新当前列表一次，重新就绪后复核，不重复点击排序
 - **A1/A2 固定清单编排**（`scripts/jl-steps/14-process-single-account-fixed-batch.js`）：当前生产入口为 `POST /api/accounts/:num/a1-fixed-batch` → `op-queue` → `processSingleAccountFixedBatch`。入口固定单账号 + 48h 清单；前端“处理工单”按钮只在账号 session ok 时显示，点击后二次确认。Step14 严格串行逐单处理，写回原 queue/simulation；当前只有命中 `shouldAutoExecute` 且通过 `executionJournal` 安全门的已授权同意分支会真实 approve，其余按分支进入待确认/等待重查。自动等待重查项若在下一次完整可信的同账号 48h 清单中消失，则按 `INDEX §3.1` 直接删除 queue 项，不再转待确认。
 - **平台阶段观察**（`lib/after-sales-platform-stage.js`）：所有 48 小时工单保存售后列表原始阶段。当前只有“换货＋商家-待商家二次发货”覆盖为“无需处理、人工确认后归档”；不会执行平台按钮或写备注。同工单同阶段确认后只刷新观察时间，阶段变化才重新进入待确认。
-- **已授权自动分支**：授权粒度与统计复盘中的最小 `caseId` 一致，不按单号或粗场景放开。当前开放三个分支：七天无理由（不喜欢/不合适）的退货退款严格精确退回；多拍/拍错/不想要的仅退款主品赠品全部无单号未发货；同原因仅退款中全部运单明确未揽收或已退回。三者执行前都按 [当前自动处理政策](docs/automation-policy.md) 重新证明事实。
+- **已授权自动分支**按统计页中的最小 `caseId` 开放。每项授权对应的售后原因、工单类型和执行前核验条件见[当前自动处理政策](docs/automation-policy.md#当前已授权分支)。
 - **人工确认执行边界**：普通换货及商责分支始终设置 `requiresHumanReview + autoExecutionBlocked`，不会进入扫描中的无人自动执行。退回规格、数量、良次品严格一致并给出明确 approve/reject 动作时，人工核对后仍可点击单笔“执行操作”或主动发起批量执行；退货退款中“主品完整 + 赠品全部发货包裹已明确进入退回链路”同样只开放人工确认后的“同意退款”，不继承普通精确退回的无人自动权限。普通换货由 `execute-decision.js` 精确分派到“同意换货/拒绝换货”，找不到对应类型按钮即停止，不会借用退款按钮。线下换货使用独立人工分支，见 [换货分类流程](docs/flow-5.4.md#线下换货)。
 - **自动执行恢复账本**（`lib/server/auto-execution-journal.js`、`lib/server/auto-execution-recovery.js`）：`executionJournal` 已作为自动执行安全门使用，记录 `auto_executing/auto_executed/failed/manually_resolved` 和 phase，防重复执行并 fail-closed。`auto-execution-recovery` 只是本地状态收口能力，尚无外部 CLI/API/UI recovery 入口；当前实际处理中断工单通常走两条路：重新采集推理覆盖旧状态，或用户手动处理后在页面归档。归档只表示系统不再处理该工单，不代表系统知道平台真实执行结果。
 - **工具**（`lib/helpers.js`）：已发货快递单号提取和提醒事项发送；提醒接入见 [工作区提醒说明](../docs/reminders.md)

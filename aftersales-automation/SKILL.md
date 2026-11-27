@@ -62,7 +62,7 @@ entry: cli.js
 | `lib/server/auto-execution-recovery.js` | **自动执行中断后的本地状态收口能力**：不是“停止系统后重新启用”。当前没有 routes.js / cli.js / public UI 外部入口；实际处理中断工单通常重新采集推理覆盖旧状态，或用户手动处理后归档。归档只让系统不再处理该工单，不代表系统知道平台真实执行结果 | 未来实现 CLI/API 恢复入口时；不得调用 approve/reject/浏览器操作 |
 | `docs/automation-policy.md` | 当前自动分支授权、执行前独立证明、统计来源与变更规则 | 查/改自动处理或统计口径时 |
 | `lib/server/after-sales-branch-history.js` | 固定售后分支注册表、最近 30 天去重分类和备注脱敏汇总；不同原因、不同最小结果分别累计 | 查分支清单或历史计数时 |
-| `lib/server/after-sales-auto-gate.js` | 当前唯一自动门禁：只允许用户明确授权的最小 `caseId` 自动同意；现开放七天无理由严格精确退回，以及多拍拍错仅退款的全无单未发货、安全物流两项，执行前分别重做事实证明 | 查/改自动执行条件时 |
+| `lib/server/after-sales-auto-gate.js` | 自动执行前核验本次采集是否满足[对应分支的授权条件](docs/automation-policy.md#当前已授权分支) | 查/改自动执行条件时 |
 | `lib/return-item-proof.js` | 按规格编码严格证明精确退回/多退/少退/次品/未匹配/证据不完整 | 查退货商品核对边界时 |
 | `lib/jl/approve.js` | 同意退款（处理三层弹窗） | 改审批流程时 |
 | `lib/jl/reject.js` | 拒绝退款（含物流截图上传） | 改拒绝流程时 |
@@ -229,5 +229,5 @@ await cdp.navigate(targetId, 'https://...');
 
 - [注入后登录态超时](docs/ops-queue.md#72-注入后登录态超时)，用于查多店扫描中断和人工处理边界。
 - [仅退款物流补传人工分支回归](test/infer/refund-only-unreported-shipment.test.js)，运行方式见 [测试指南 §9](docs/ops-testing.md#9-鲸灵准备发货无物流erp-已确认发出的人工分支)。
-- 查详情发货运单的来源、赠品采集范围和旧记录字段，见[采集数据合约](docs/collect-schema.md#erpsearches--gifterpsearches-字段erp-search-采集)。
+- 查详情发货运单的来源和赠品采集范围，见[采集数据合约](docs/collect-schema.md#erpsearches--gifterpsearches-字段erp-search-采集)。排查「可见系统单号点不开」「暂无物流信息」或详情运单不符，见[ERP 订单详情弹窗](docs/ops-erp.md#3-erp-订单详情弹窗查物流)。
 - 定时扫描卡在 ERP 登录或漏提醒时，先看 [ERP 登录排查](docs/ops-erp.md#2-erp-登录状态检测与恢复)。回溯该故障、补发单排除、历史反馈或详情运单验证时，从[历史归档索引](docs/superpowers/archive/README.md)进入。

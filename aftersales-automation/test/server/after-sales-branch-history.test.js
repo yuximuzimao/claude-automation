@@ -216,7 +216,7 @@ test('缺少落库工单类型时，从决策步骤还原平台工单类型', ()
   assert.notEqual(result.branchId, 'global.order_type_missing.manual');
 });
 
-test('多拍拍错的安全物流分支已授权，其他售后原因仍保持候选', () => {
+test('多拍拍错和拒收分别授权安全物流分支，相似原因仍是候选', () => {
   const makeSafeTrackingSimulation = afterSaleReason => ({
     collectedData: { ticket: { afterSaleReason } },
     decision: {
@@ -235,13 +235,19 @@ test('多拍拍错的安全物流分支已授权，其他售后原因仍保持�
     makeSafeTrackingSimulation('多拍/拍错/不想要'),
     { type: '仅退款' },
   );
-  const candidate = classifySimulation(
+  const refused = classifySimulation(
     makeSafeTrackingSimulation('拒收'),
+    { type: '仅退款' },
+  );
+  const candidate = classifySimulation(
+    makeSafeTrackingSimulation('客户要求拒收'),
     { type: '仅退款' },
   );
 
   assert.equal(enabled.branchId, 'refund_only.safe_tracking.approve');
   assert.equal(enabled.automationStatus, 'enabled');
+  assert.equal(refused.caseId, 'refund_only.safe_tracking.approve.2bfc73d7c7');
+  assert.equal(refused.automationStatus, 'enabled');
   assert.equal(candidate.branchId, 'refund_only.safe_tracking.approve');
   assert.equal(candidate.automationStatus, 'candidate');
 });

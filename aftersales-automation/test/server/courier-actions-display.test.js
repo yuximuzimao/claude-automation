@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
-const { inferDecision } = require('../../lib/infer');
+const { inferDecision, withLegacyRefundTrackingActions } = require('../../lib/infer');
 
 function loadActionPage({ queueItems = [], simulations = [], dismissed = {} } = {}) {
   const source = fs.readFileSync(path.join(__dirname, '../../public/app.js'), 'utf8');
@@ -109,6 +109,46 @@ test('自动退款的未揽收运单仍显示，有退回物流的候选被统�
   assert.match(html, /已自动处理/);
   assert.doesNotMatch(html, /RETURNED-002/);
   assert.equal(elements.get('action-count').textContent, 1);
+});
+
+test('仅退款有单号但物流不明：新旧工单都显示待核实的发货件，保留人工结论', async () => {
+  const item = { id: 'q-unknown', workOrderNum: 'WO-UNKNOWN', status: 'simulated', type: '仅退款' };
+  const main = { rows: { rows: [{ status: '待打印快递单', tracking: 'UNKNOWN-1' }] } };
+  const gift = { rows: { rows: [{ status: '卖家已发货', trackings: ['UNKNOWN-1', 'NOT-PICKED-2', 'RETURNED-3'] }] } };
+  const sim = {
+    mode: 'live', queueItemId: item.id,
+    collectedData: {
+      ticket: { afterSaleReason: '多拍/拍错/不想要', gifts: [{ id: 'gift' }], returnTracking: 'CUSTOMER-RETURN' },
+      erpSearch: main, giftErpSearches: [gift], erpLogistics: { results: [
+        { tracking: 'NOT-PICKED-2', logisticsText: '等待揽收' },
+        { tracking: 'RETURNED-3', logisticsText: '快件已安排退回' },
+      ] },
+    },
+  };
+  const decision = inferDecision(sim, item);
+  assert.equal(decision.action, 'escalate');
+  assert.deepEqual(decision.courierActions.map(action => [action.tracking, action.status]), [
+    ['UNKNOWN-1', 'logistics_unverified'], ['NOT-PICKED-2', 'not_picked_up'], ['RETURNED-3', 'returned'],
+  ]);
+  for (const actions of [decision.courierActions, [], undefined]) {
+    const record = { ...sim, decision: { ...decision, courierActions: actions } };
+    const displayed = withLegacyRefundTrackingActions(record);
+    assert.deepEqual(displayed.decision, decision);
+    assert.equal(record.decision.courierActions, actions);
+    const { context, elements } = loadActionPage({ queueItems: [item], simulations: [displayed] });
+    await context.loadActionList();
+    await context.loadActionBadge();
+    const html = elements.get('action-content').innerHTML;
+    assert.match(html, /UNKNOWN-1/);
+    assert.match(html, /物流待核实/);
+    assert.match(html, /NOT-PICKED-2/);
+    assert.match(html, /jumpToActionWorkOrder\('q-unknown'\)/);
+    assert.doesNotMatch(html, /RETURNED-3|CUSTOMER-RETURN/);
+    assert.equal(elements.get('action-count').textContent, 2);
+    assert.equal(elements.get('action-tab-count').textContent, 2);
+  }
+  const otherBranch = { ...sim, decision: { ...decision, steps: [], courierActions: [] } };
+  assert.equal(withLegacyRefundTrackingActions(otherBranch), otherBranch);
 });
 
 test('行动里的待入库工单跳转到等待重查卡片，不触发平台操作', async () => {

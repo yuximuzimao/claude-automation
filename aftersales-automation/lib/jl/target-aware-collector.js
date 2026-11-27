@@ -176,9 +176,11 @@ async function collectErpOrder(context, subOrderId, errorLabel, collected, depen
   }
 
   assertNotAborted(context);
-  const logisticsResult = originalRows
-    ? await dependencies.readAllErpLogistics(context.erpTargetId, originalRows)
-    : await dependencies.readAllErpLogistics(context.erpTargetId);
+  const logisticsResult = await dependencies.readAllErpLogistics(
+    context.erpTargetId, search.rows?.rows || [], {
+      requireAllRows: Boolean(originalRows), abortSignal: context.abortSignal,
+    }
+  );
   assertNotAborted(context);
   if (originalRows && (!logisticsResult?.success || logisticsResult.data?.results?.length !== originalRows.length)) {
     const message = logisticsResult?.error || '原单物流详情未读全';
@@ -186,7 +188,12 @@ async function collectErpOrder(context, subOrderId, errorLabel, collected, depen
     return { ...search, rows: { ...search.rows, originalLogisticsError: message } };
   }
   const logistics = resultData(logisticsResult, `erp-logistics(${subOrderId})`, collected);
-  if (logistics && Array.isArray(logistics.results)) erpEvidence.logisticsResults.push(...logistics.results);
+  if (Array.isArray(logistics?.results)) {
+    for (const row of logistics.results) {
+      if (row.trackingMismatch) collected.collectErrors.push(`erp-logistics(${subOrderId}): ${row.error}`);
+      erpEvidence.logisticsResults.push(row);
+    }
+  }
   return search;
 }
 

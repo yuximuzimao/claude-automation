@@ -8,6 +8,7 @@ const ENABLED_AUTOMATION_CASES = new Set([
   'refund_return.received.exact.approve\u0000七天无理由退货（不喜欢/不合适）',
   'refund_only.unshipped.approve\u0000多拍/拍错/不想要',
   'refund_only.safe_tracking.approve\u0000多拍/拍错/不想要',
+  'refund_only.safe_tracking.approve\u0000拒收',
 ]);
 
 const BRANCHES = Object.freeze({

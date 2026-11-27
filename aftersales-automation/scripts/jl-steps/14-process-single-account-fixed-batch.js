@@ -279,14 +279,14 @@ function createRefreshList({ reload, assertReady, readSortCheck, readCurrentPage
   };
 }
 
-function createAutoExecutionGate({ readCircuit, executionJournal, readSimulations }) {
+function createAutoExecutionGate({ readCircuit, executionJournal, readSimulations, hasArchivedRefundApproval }) {
   if (typeof readCircuit !== 'function') throw new Error('自动执行安全门缺少 readCircuit');
   if (!executionJournal || typeof executionJournal.getUnfinishedIntent !== 'function') {
     throw new Error('自动执行安全门缺少 executionJournal');
   }
   if (typeof readSimulations !== 'function') throw new Error('自动执行安全门缺少 readSimulations');
 
-  return async ({ ticket }) => {
+  return async ({ ticket, collectedData }) => {
     const workOrderNum = ticket && ticket.workOrderNum;
     if (!workOrderNum) throw new Error('自动执行安全门缺少工单号');
     const circuit = readCircuit();
@@ -305,7 +305,8 @@ function createAutoExecutionGate({ readCircuit, executionJournal, readSimulation
       simulation.decision &&
       simulation.decision.action !== 'skip'
     );
-    return duplicate
+    const refusedRefund = ticket.type === '仅退款' && collectedData?.ticket?.afterSaleReason === '拒收';
+    return duplicate || (refusedRefund && hasArchivedRefundApproval(workOrderNum))
       ? { allowed: false, reason: '已有真实执行记录，禁止重复执行' }
       : { allowed: true };
   };
@@ -1139,6 +1140,7 @@ function loadDefaultDependencies() {
       readCircuit,
       executionJournal,
       readSimulations: () => db.readSimulations(),
+      hasArchivedRefundApproval: db.hasArchivedRefundApproval,
     }),
     executeDecision: async ({ detailTargetId, ticket, decision }) => {
       return executeTicketDecision({

@@ -223,11 +223,52 @@ test('多拍拍错仅退款的所有运单均未揽收或已退回时允许自�
   assert.equal(shouldAutoExecute(refundOnlySafeTrackingDecision(), data, { type: '仅退款' }), true);
 });
 
-test('安全物流分支只授权多拍拍错，其他售后原因保持人工', () => {
+test('拒收仅退款的全部运单明确未揽收或已退回时才允许自动同意', () => {
   const data = refundOnlySafeTrackingData('拒收');
+  data.erpSearch = data.erpSearches[0];
+  const item = { type: '仅退款' };
+  const decision = inferDecision({ collectedData: data }, item);
+  assert.equal(shouldAutoExecute(decision, data, item), true);
+  assert.equal(shouldAutoExecute(decision, data, { ...item, hint: '同意' }), false);
+  assert.equal(shouldAutoExecute(decision, data, { type: '退货退款' }), false);
+  assert.equal(shouldAutoExecute(decision, refundOnlySafeTrackingData('客户要求拒收'), item), false);
 
-  assert.equal(proveRefundOnlySafeTracking(data), true);
-  assert.equal(shouldAutoExecute(refundOnlySafeTrackingDecision(), data, { type: '仅退款' }), false);
+  for (const text of ['暂无物流信息', '快件正在运输中', '已签收', '收件人要求退回，等待发件人确认！']) {
+    data.erpLogistics.results[0].logisticsText = text;
+    data.logistics.packages[0].text = '物流单号：RETURNED-1\n' + text;
+    assert.equal(shouldAutoExecute(decision, data, item), false, text);
+  }
+});
+
+test('拒收运单分别验证受理、改址提示和相互矛盾的揽收记录', () => {
+  const redirect = '发件人拦截，快件将原路退回或更改派送地址！';
+  const accepted = '应寄方客户要求，快件退回申请已提交，正在处理中。我们已受理该申请。';
+  const item = { type: '仅退款' };
+  for (const [erp, jl, expected] of [
+    [accepted, '', true],
+    ['快件退回申请已提交，正在处理中', '', false],
+    ['退回申请已提交，正在处理中\n改址申请已提交。我们已受理该申请', redirect, false],
+    [redirect, redirect, false],
+    [redirect, '退回件', false],
+    [redirect, '等待揽收', false],
+    [redirect, accepted, true],
+    [redirect + '\n快件已安排退回', redirect, true],
+    ['快件已投递门口', '等待揽收', false],
+    ['等待揽收', '快件已投递门口', false],
+    ['等待揽收', '快件已发出', false],
+    ['等待揽收', '已到驿站', false],
+    ['快件已投递门口', '', false],
+    ['发件人不同意退回，快件继续派送中', '', false],
+    ['等待揽收', '', true],
+  ]) {
+    const data = refundOnlySafeTrackingData('拒收');
+    data.erpSearch = data.erpSearches[0];
+    data.erpLogistics.results[1].logisticsText = erp;
+    data.logistics.packages[1].text = '物流单号：NOT-PICKED-1\n' + jl;
+    const decision = inferDecision({ collectedData: data }, item);
+    assert.equal(shouldAutoExecute(decision, data, item), expected, erp + ' / ' + jl);
+    assert.equal(shouldAutoExecute(refundOnlySafeTrackingDecision(), data, item), expected);
+  }
 });
 
 test('快递无物流记录归入商责后不得沿用安全物流自动门禁', () => {

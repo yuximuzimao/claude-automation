@@ -29,5 +29,6 @@
 - [2026-11-24 工单详情发货运单与仅退款核查](2026-11-24-shipment-tracking/neat-handoff.md)，记录历史工单的显示差异、仅鲸灵有运单的对照测试和服务加载结果。
 - [2026-11-26 定时扫描遇到 ERP 登录失败时漏提醒](2026-11-26-erp-scan-reminder/neat-handoff.md)，记录两轮中断、验证码出现时机的取证边界、离线回归和服务重启验证。
 - [2026-11-27 退货待入库工单的单笔提前拒绝](2026-11-27-warehouse-early-reject/neat-handoff.md)，记录等待卡片、单笔执行校验和重启后的面板验证。
+- [2026-11-27 拒收仅退款、快递行动与 ERP 物流核验](2026-11-27-refusal-refund-and-erp-logistics/neat-handoff.md)，记录拒收首笔自动退款、253 单复盘和 ERP 详情入口的实测。
 
 当前生效口径：[自动处理授权与统计口径](../../automation-policy.md)。仍待实施的问题见[待处理问题台账](../../../tasks/todo.md)；退货入库专项待实测见 `../../../../return-inbound/tasks/todo.md`。

@@ -1192,6 +1192,32 @@ test('非扫描来源的终态 skip 仍直接 done，不误进已自动执行', 
   assert.equal(Boolean(sim.autoExecutedAt), false);
 });
 
+test('拒收单重新入队时，从归档识别已执行的同意退款', async t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'refused-archive-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const archive = path.join(dir, 'cases.jsonl');
+  const { hasArchivedRefundApproval } = require('../../lib/server/data');
+  const gate = createAutoExecutionGate({
+    readCircuit: () => null,
+    executionJournal: createAutoExecutionJournal({ filePath: path.join(dir, 'journal.json') }),
+    readSimulations: () => [],
+    hasArchivedRefundApproval: num => hasArchivedRefundApproval(num, archive),
+  });
+  const context = { ticket: { workOrderNum: ORDER_1, type: '仅退款' }, collectedData: { ticket: { afterSaleReason: '拒收' } } };
+  const record = (workOrderNum, action, source) => JSON.stringify({ workOrderNum, groundTruth: { action, source } });
+  const nonApproval = [
+    record(ORDER_1, 'approve', 'manual_handled'),
+    record(ORDER_1, 'reject', 'executed'),
+    record(ORDER_2, 'approve', 'executed'),
+  ].join('\n');
+  fs.writeFileSync(archive, nonApproval);
+  assert.equal((await gate(context)).allowed, true);
+  for (const source of ['executed', 'batch_executed', 'auto_executed']) {
+    fs.writeFileSync(archive, record(ORDER_1, 'approve', source) + '\n' + nonApproval);
+    assert.equal((await gate(context)).allowed, false, source);
+  }
+});
+
 test('自动执行安全门发现reserve残留intent时阻断approve并转人工', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'auto-gate-residual-'));
   const journal = createAutoExecutionJournal({ filePath: path.join(dir, 'journal.json') });

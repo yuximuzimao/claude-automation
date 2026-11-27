@@ -15,6 +15,7 @@ const sse = require('./sse');
 const opQueue = require('./op-queue');
 const cdp = require('../cdp');
 const jlAlerts = require('../jl/alerts');
+const { withLegacyRefundTrackingActions } = require('../infer');
 const { resolveManualArchiveOutcome } = require('../after-sales-platform-stage');
 const { summarizeHistory } = require('./after-sales-branch-history');
 const { getAccountOpenGuard, normalizeAccountStatus } = require('./account-session-status');
@@ -149,13 +150,13 @@ router.get('/simulations', (req, res) => {
       if (canEarlyRejectWarehouseReturn(waiting.get(sim.queueItemId), sim)) sim.canEarlyRejectWarehouseReturn = true;
     }
   }
-  res.json(simulations);
+  res.json(simulations.map(withLegacyRefundTrackingActions));
 });
 
 router.get('/simulations/:id', (req, res) => {
   const sim = db.getSimulation(req.params.id);
   if (!sim) return res.status(404).json({ error: '未找到' });
-  res.json(sim);
+  res.json(withLegacyRefundTrackingActions(sim));
 });
 
 router.post('/sku-pricing/confirm', (req, res) => {

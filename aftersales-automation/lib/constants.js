@@ -4,16 +4,20 @@
 const RETURN_KEYWORDS = ['退回商家', '安排退回', '拒收', '退件', '退回', '到达商家仓库'];
 
 const PENDING_RETURN_CONFIRMATION_RE = /收件人要求退回[，,]\s*等待发件人确认[！!]?/g;
+const RETURN_OR_REDIRECT = '原路退回或更改派送地址';
+// 将顺丰同一条通知内相邻的申请和受理说明合并，避免拿另一条改址申请的受理作证。
+const ACCEPTED_RETURN_REQUEST_RE = /退回申请已提交[，。,.！!\s]*(?:正在处理中[，。,.！!\s]*)?(?:我们|我司|快递公司|承运商)?已受理(?:该|此|本次)?申请/g;
 
 function hasConfirmedReturn(text) {
   const original = String(text || '');
-  if (!original.includes('收件人要求退回')) {
-    return RETURN_KEYWORDS.some(keyword => original.includes(keyword));
-  }
-  const withoutPendingRequest = original
+  const evidence = original
     .replace(PENDING_RETURN_CONFIRMATION_RE, '')
-    .replace(/退回件/g, '');
-  return RETURN_KEYWORDS.some(keyword => withoutPendingRequest.includes(keyword));
+    .replaceAll(RETURN_OR_REDIRECT, '')
+    .replace(/不同意退回/g, '')
+    .replace(ACCEPTED_RETURN_REQUEST_RE, '已受理退回申请')
+    .replace(/退回申请(?:已提交|待受理|尚未受理|未受理)/g, '')
+    .replace(/^[ \t]*退回件[ \t]*$/gm, '');
+  return RETURN_KEYWORDS.some(keyword => evidence.includes(keyword));
 }
 
 // 买家签收关键词（非退回）
@@ -109,4 +113,4 @@ function isMerchantFaultReason(afterSaleReason) {
   return MERCHANT_FAULT_REASONS.some(kw => afterSaleReason.includes(kw));
 }
 
-module.exports = { RETURN_KEYWORDS, hasConfirmedReturn, SIGNED_KEYWORDS, YIZHAN_KEYWORDS, EXEMPT_ACCESSORY_KEYWORDS, NON_MERCHANT_REASONS, MERCHANT_FAULT_REASONS, SCAN_HOURS, REMIND_HOURS, RESCAN_INTERVAL_HOURS, SAFETY_MARGIN_HOURS, getHoursUntilNextScan, BATCH_EXECUTABLE_STATUSES, BATCH_SAFE_REJECT_CODES, isBatchExecutable, isMerchantFaultReason };
+module.exports = { RETURN_KEYWORDS, RETURN_OR_REDIRECT, hasConfirmedReturn, SIGNED_KEYWORDS, YIZHAN_KEYWORDS, EXEMPT_ACCESSORY_KEYWORDS, NON_MERCHANT_REASONS, MERCHANT_FAULT_REASONS, SCAN_HOURS, REMIND_HOURS, RESCAN_INTERVAL_HOURS, SAFETY_MARGIN_HOURS, getHoursUntilNextScan, BATCH_EXECUTABLE_STATUSES, BATCH_SAFE_REJECT_CODES, isBatchExecutable, isMerchantFaultReason };

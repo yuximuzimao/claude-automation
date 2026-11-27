@@ -6,240 +6,188 @@
  * ENTRY: cli.js: erp-logistics / erp-logistics-all 命令
  */
 const cdp = require('../cdp');
-const { sleep, waitFor } = require('../wait');
+const { sleep, waitFor, waitAbortable, assertNotAborted } = require('../wait');
 const { ok, fail } = require('../result');
 const { checkLogin, recoverLogin } = require('./navigate');
 const { readErpOrderRow, VISIBLE_ORDER_ROWS_JS } = require('./search');
 
-function makeFindRowJS(rowIndex, expectedRow) {
-  const rows = VISIBLE_ORDER_ROWS_JS;
-  if (!expectedRow) return `${rows}[${rowIndex}]`;
-  const { sid, platformOrderIds, status, trackings } = expectedRow;
-  return `(function(){
-    var expected = ${JSON.stringify({ sid, platformOrderIds, status, trackings })};
-    var matches = ${rows}.filter(row => row.getAttribute('sid') === expected.sid);
-    if (matches.length !== 1) return null;
-    var actual = (${readErpOrderRow.toString()})(matches[0]);
-    if (actual.isReshipment || actual.status !== expected.status
-      || JSON.stringify(actual.platformOrderIds) !== JSON.stringify(expected.platformOrderIds)
-      || JSON.stringify(actual.trackings) !== JSON.stringify(expected.trackings)) return null;
-    return matches[0];
-  })()`;
-}
+const READ_VISIBLE_ROWS_JS = `${VISIBLE_ORDER_ROWS_JS}.map(${readErpOrderRow.toString()})`;
 
-// 展开订单行并打开 show_detail_dialog 读物流
-function makeOpenDialogJS(rowIndex, expectedRow) {
+function makeClickDetailJS(expectedRow, expandIfMissing = false) {
+  const { sid, platformOrderIds, status, trackings, isReshipment = false } = expectedRow;
   return `(function(){
-    var row = ${makeFindRowJS(rowIndex, expectedRow)};
-    if (!row) return JSON.stringify({error:'订单行不存在，或原单信息已变化'});
-    // 展开（如果未展开）
-    var isExpanded = !!row.querySelector('.module-trade-list-item-row2');
-    if (!isExpanded) {
-      var trigger = Array.from(row.querySelectorAll('.J_Trigger_Show_Orders')).find(function(el){
-        var rect = el.getBoundingClientRect();
-        return rect.width > 0 && rect.height > 0;
-      });
+    const expected = ${JSON.stringify({ sid, platformOrderIds, status, trackings, isReshipment })};
+    const matches = ${VISIBLE_ORDER_ROWS_JS}.filter(row => row.getAttribute('sid') === expected.sid);
+    if (!expected.sid || matches.length !== 1) return { error: '无法按唯一系统单号定位订单行' };
+    const row = matches[0];
+    const actual = (${readErpOrderRow.toString()})(row);
+    if (actual.isReshipment !== expected.isReshipment || actual.status !== expected.status
+      || JSON.stringify(actual.platformOrderIds) !== JSON.stringify(expected.platformOrderIds)
+      || JSON.stringify(actual.trackings) !== JSON.stringify(expected.trackings)) {
+      return { error: '原单信息已变化' };
+    }
+    const visible = el => {
+      const rect = el.getBoundingClientRect();
+      return rect.width > 0 && rect.height > 0;
+    };
+    const links = Array.from(row.querySelectorAll('a[data-name=show_detail_dialog]')).filter(visible);
+    const byText = links.filter(el => el.innerText.trim() === expected.sid);
+    const bySid = links.filter(el => el.getAttribute('data-sid') === expected.sid);
+    // 短单号也能指向详情，只认该行短单号列实际显示的别名。
+    const shortIds = Array.from(row.querySelectorAll('.trade-cell.trade-shortId'))
+      .filter(visible).map(el => el.innerText.trim());
+    const otherNumber = bySid.some(el => {
+      const text = el.innerText.trim();
+      return /^\\d+$/.test(text) && text !== expected.sid && !shortIds.includes(text);
+    });
+    if (otherNumber || byText.some(el => el.getAttribute('data-sid') && el.getAttribute('data-sid') !== expected.sid)) {
+      return { error: '订单详情入口的文字与系统单号属性不一致' };
+    }
+    const link = byText[0] || bySid[0];
+    if (link) {
+      link.click();
+      return { clicked: true };
+    }
+    if (${expandIfMissing} && !Array.from(row.querySelectorAll('.module-trade-list-item-row2')).some(visible)) {
+      const trigger = Array.from(row.querySelectorAll('.J_Trigger_Show_Orders')).find(visible);
       if (trigger) trigger.click();
     }
-    return JSON.stringify({expanded: isExpanded, rowText: row.innerText.substring(0, 100)});
+    return { waiting: true };
   })()`;
 }
 
-function makeClickDetailJS(rowIndex, expectedRow) {
-  return `(function(){
-    var row = ${makeFindRowJS(rowIndex, expectedRow)};
-    if (!row) return JSON.stringify({error:'订单行不存在，或原单信息已变化'});
-    var expectedSid = ${JSON.stringify(expectedRow?.sid || "")};
-    var selector = 'a[data-name=show_detail_dialog]' + (expectedSid ? '' : '[data-sid]');
-    var link = Array.from(row.querySelectorAll(selector)).find(function(el){
-      var rect = el.getBoundingClientRect();
-      var sid = el.getAttribute('data-sid') || el.innerText.trim();
-      return rect.width > 0 && rect.height > 0
-        && (!expectedSid || sid === expectedSid);
-    });
-    if (!link) return JSON.stringify({error:'show_detail_dialog 链接未找到'});
-    link.click();
-    return JSON.stringify({clicked: true, sid: link.getAttribute('data-sid')});
-  })()`;
-}
+const VISIBLE_DETAIL_DIALOGS_JS = `Array.from(document.querySelectorAll('.el-dialog__wrapper.trade-detail-dialog'))
+  .filter(el => el.getBoundingClientRect().width > 0 && el.getBoundingClientRect().height > 0)`;
+const DIALOG_COUNT_JS = `${VISIBLE_DETAIL_DIALOGS_JS}.length`;
 
 const READ_LOGISTICS_JS = `(function(){
-  // 找最后一个可见的 trade-detail-dialog
-  var wrappers = Array.from(document.querySelectorAll('.el-dialog__wrapper.trade-detail-dialog')).filter(function(d){
-    return d.getBoundingClientRect().width > 0;
-  });
-  if (!wrappers.length) return JSON.stringify({error:'订单详情弹窗未打开'});
-  var dialog = wrappers[wrappers.length - 1];
-
-  // 运单号：从 .list-title「运单号:」的相邻 span 读取
-  var trackingEl = Array.from(dialog.querySelectorAll('.list-title')).find(function(el){
-    return el.innerText.trim() === '运单号:';
-  });
-  var tracking = (trackingEl && trackingEl.nextElementSibling) ? trackingEl.nextElementSibling.innerText.trim() : '';
-
-  // 物流追踪文本：找含「物流信息」h3 的 .box 容器
-  var logBox = Array.from(dialog.querySelectorAll('.box')).find(function(b){
-    var h3 = b.querySelector('h3.sub-title');
-    return h3 && h3.innerText.includes('物流信息');
-  });
-  var logisticsText = logBox ? logBox.innerText.substring(0, 3000) : '';
-
-  return JSON.stringify({
-    tracking: tracking,
-    logisticsText: logisticsText
-  });
+  const dialogs = ${VISIBLE_DETAIL_DIALOGS_JS};
+  if (dialogs.length > 1) return { error: '多个可见物流详情弹窗，无法确定原单' };
+  if (!dialogs.length) return null;
+  const dialog = dialogs[0];
+  const visible = el => el.getBoundingClientRect().width > 0 && el.getBoundingClientRect().height > 0;
+  const label = Array.from(dialog.querySelectorAll('.list-title'))
+    .find(el => visible(el) && /^运单号[：:]$/.test(el.innerText.trim()));
+  const box = Array.from(dialog.querySelectorAll('.box')).find(el => visible(el)
+    && Array.from(el.querySelectorAll('h3.sub-title')).some(h => visible(h) && h.innerText.includes('物流信息')));
+  if (!label || !box || dialog.innerText.includes('加载中')) return null;
+  const text = box.innerText;
+  const empty = /^\\s*暂无物流信息\\s*$/m.test(text);
+  const hasEvent = /^\\s*\\d{4}[-/]\\d{1,2}[-/]\\d{1,2}[^\\n]*\\n\\s*\\S/m.test(text);
+  if (!empty && !hasEvent) return null;
+  return { tracking: (label.nextElementSibling?.innerText || '').trim(), logisticsText: text.substring(0, 3000) };
 })()`;
 
 const CLOSE_DETAIL_JS = `(function(){
-  // 关闭最顶层的 trade-detail-dialog（Element UI，关闭按钮 class=el-dialog__closeBtn）
-  var wrappers = Array.from(document.querySelectorAll('.el-dialog__wrapper.trade-detail-dialog')).filter(function(e){
-    return e.getBoundingClientRect().width > 0;
-  });
-  if (!wrappers.length) return 'none';
-  var last = wrappers[wrappers.length - 1];
-  var btn = last.querySelector('.el-dialog__closeBtn');
-  if (btn) { btn.click(); return 'closed'; }
-  return 'btn not found';
+  const dialogs = ${VISIBLE_DETAIL_DIALOGS_JS};
+  if (!dialogs.length) return { absent: true };
+  if (dialogs.length !== 1) return { error: '多个可见物流详情弹窗，无法确定归属，已保留现场' };
+  const btn = Array.from(dialogs[0].querySelectorAll('button.el-dialog__closeBtn, button.el-dialog__headerbtn[aria-label="Close"]'))
+    .find(el => el.getBoundingClientRect().width > 0 && el.getBoundingClientRect().height > 0);
+  if (!btn) return { error: '原单物流详情弹窗缺少可见关闭按钮' };
+  btn.click();
+  return { clicked: true };
 })()`;
 
-// 检测还剩多少层 trade-detail-dialog
-const DIALOG_COUNT_JS = `Array.from(document.querySelectorAll('.el-dialog__wrapper.trade-detail-dialog')).filter(function(e){
-  return e.getBoundingClientRect().width > 0;
-}).length`;
-
-async function readErpLogistics(targetId, rowIndex, expectedRow) {
-  let opened = false;
-  async function closeDialogs() {
-    for (let i = 0; i < 16; i++) {
-      const count = await cdp.eval(targetId, DIALOG_COUNT_JS);
-      if (!count) return;
-      await cdp.eval(targetId, CLOSE_DETAIL_JS);
-      await sleep(500);
-    }
-    if (expectedRow && await cdp.eval(targetId, DIALOG_COUNT_JS)) {
-      throw new Error('原单物流详情弹窗未关闭');
-    }
+async function closeOrderDetail(targetId) {
+  const result = await cdp.eval(targetId, CLOSE_DETAIL_JS);
+  if (result?.absent) return;
+  if (!result?.clicked) throw new Error(result?.error || '关闭原单详情未得到确认');
+  // 后台标签页可能暂停 Element UI 离场动画。只唤醒仍在关闭的本标签，不重复点击。
+  await sleep(500);
+  if (await cdp.eval(targetId, `document.hidden && ${DIALOG_COUNT_JS} > 0`)) {
+    await cdp.activateTarget(targetId);
   }
+  await waitFor(async () => (await cdp.eval(targetId, DIALOG_COUNT_JS)) === 0,
+    { timeoutMs: 8000, intervalMs: 400, label: '等待原单物流详情弹窗关闭' });
+}
+
+async function readErpLogistics(targetId, rowIndex, expectedRow, abortSignal) {
+  let mayHaveOpened = false;
+  let trackingMismatch = false;
   try {
-    // 登录检查 + 自动恢复
+    assertNotAborted(abortSignal);
     const loginStatus = await checkLogin(targetId);
-    if (!loginStatus.loggedIn) {
-      await recoverLogin(targetId);
-    }
-    // 展开行
-    const expand = await cdp.eval(targetId, makeOpenDialogJS(rowIndex, expectedRow));
-    if (expand.error) throw new Error(expand.error);
-    if (!expand.expanded) await sleep(2000); // 等待展开动画
+    assertNotAborted(abortSignal);
+    if (!loginStatus.loggedIn) await recoverLogin(targetId);
+    const row = expectedRow || (await cdp.eval(targetId, READ_VISIBLE_ROWS_JS))[rowIndex];
+    if (!row?.sid) throw new Error('订单行不存在或缺少系统单号');
+    if (await cdp.eval(targetId, DIALOG_COUNT_JS)) throw new Error('页面已有物流详情弹窗，无法核实原单');
 
-    // 打开订单详情弹窗
-    if (expectedRow && await cdp.eval(targetId, DIALOG_COUNT_JS)) {
-      throw new Error('页面已有物流详情弹窗，无法核实原单');
-    }
-    // 点击响应丢失时，浏览器可能已经打开了详情。
-    opened = Boolean(expectedRow);
-    const click = await cdp.eval(targetId, makeClickDetailJS(rowIndex, expectedRow));
-    if (click.error) throw new Error(click.error);
-    opened = true;
+    let expandIfMissing = true;
+    await waitFor(async () => {
+      assertNotAborted(abortSignal);
+      mayHaveOpened = true; // 点击响应丢失时也要确认弹窗收起。
+      const result = await cdp.eval(targetId, makeClickDetailJS(row, expandIfMissing));
+      expandIfMissing = false;
+      if (result?.waiting || result?.error) mayHaveOpened = false;
+      if (result?.waiting) return false;
+      if (!result?.clicked) throw new Error(result?.error || '点击订单详情入口未得到确认');
+      return true;
+    }, { timeoutMs: 6000, intervalMs: 400, label: `未找到系统单号 ${row.sid} 的可见详情入口` });
 
-    // 先等 1.5s，确保弹窗 DOM 开始渲染再进入轮询（防止 waitFor 在骨架出现前就检测）
-    await sleep(1500);
-
-    // 等待物流框（含「物流信息」h3 的 .box）实际有内容（最多 15s）
-    // 关键：h3.sub-title 存在只代表骨架渲染；必须等物流框文本超过标题本身（>20字）才说明异步内容已填充
-    await waitFor(
-      async () => {
-        const r = await cdp.eval(targetId, `(function(){
-          var w = Array.from(document.querySelectorAll('.el-dialog__wrapper.trade-detail-dialog')).filter(function(d){ return d.getBoundingClientRect().width > 0; });
-          if (!w.length) return false;
-          var last = w[w.length-1];
-          var text = last.innerText || '';
-          // 还在加载中（纯骨架）
-          if (text.includes('加载中') || (text.includes('暂无数据') && text.length < 300)) return false;
-          // 找物流信息框
-          var logBox = Array.from(last.querySelectorAll('.box')).find(function(b){
-            var h3 = b.querySelector('h3.sub-title');
-            return h3 && h3.innerText.includes('物流信息');
-          });
-          if (!logBox) return false; // 物流框还未渲染
-          // 物流框文本必须超过 h3 标题本身（说明异步内容已填充，无论有无实际物流）
-          return (logBox.innerText || '').length > 20;
-        })()`);
-        return r === true;
-      },
-      { timeoutMs: 15000, intervalMs: 800, label: '等待订单详情弹窗内容加载' }
-    );
-
-    // 至少驻留 3s（确保内容稳定，避免 DOM 还在更新就被读走）
-    await sleep(3000);
-
-    // 读物流
-    const log = await cdp.eval(targetId, READ_LOGISTICS_JS);
-    if (log.error) throw new Error(log.error);
-
-    // 关闭弹窗后再交付已复核的物流证据。
-    opened = false;
-    await closeDialogs();
-    if (expectedRow && (expectedRow.trackings.length
-      ? !expectedRow.trackings.includes(log.tracking)
-      : Boolean(log.tracking))) {
+    const waitForLog = () => waitFor(async () => {
+      assertNotAborted(abortSignal);
+      const log = await cdp.eval(targetId, READ_LOGISTICS_JS);
+      if (log?.error) throw new Error(log.error);
+      return log;
+    }, { timeoutMs: 15000, intervalMs: 800, label: '等待物流轨迹或明确的暂无物流信息' });
+    await waitAbortable(1500, abortSignal);
+    await waitForLog();
+    await waitAbortable(3000, abortSignal);
+    const log = await waitForLog();
+    if (row.trackings.length ? !row.trackings.includes(log.tracking) : Boolean(log.tracking)) {
+      trackingMismatch = true;
       throw new Error('物流详情运单号与原单行不一致');
     }
-
-    return ok({ rowIndex, tracking: log.tracking, logisticsText: log.logisticsText });
-  } catch (e) {
-    if (expectedRow && opened) {
-      try { await closeDialogs(); } catch (closeError) {
-        return fail(new Error(`${e.message}；${closeError.message}`));
+    mayHaveOpened = false;
+    await closeOrderDetail(targetId);
+    return ok({ rowIndex, ...log });
+  } catch (error) {
+    if (mayHaveOpened) {
+      try { await closeOrderDetail(targetId); } catch (closeError) {
+        error.message += `；${closeError.message}`;
       }
     }
-    return fail(e);
+    if (error.name === 'AbortError') throw error;
+    return trackingMismatch ? { ...fail(error), trackingMismatch: true } : fail(error);
   }
 }
 
-// 读取所有行的物流信息（遍历每行展开→详情→读物流→关闭）
-async function readAllErpLogistics(targetId, originalRows) {
+async function readAllErpLogistics(targetId, expectedRows, { requireAllRows = Boolean(expectedRows), abortSignal } = {}) {
   try {
-    // 登录检查
+    assertNotAborted(abortSignal);
     const loginStatus = await checkLogin(targetId);
+    assertNotAborted(abortSignal);
     if (!loginStatus.loggedIn) await recoverLogin(targetId);
-
-    if (originalRows) {
-      const ids = originalRows.map(row => row.sid);
-      if (ids.some(id => !id) || new Set(ids).size !== ids.length) {
+    const rows = expectedRows || await cdp.eval(targetId, READ_VISIBLE_ROWS_JS);
+    if (requireAllRows) {
+      const ids = rows.map(row => row.sid);
+      if (ids.some(id => !id) || new Set(ids).size !== ids.length || rows.some(row => row.isReshipment)) {
         return fail(new Error('无法按唯一系统单号定位原单行'));
       }
-      const results = [];
-      for (const [index, row] of originalRows.entries()) {
-        const result = await readErpLogistics(targetId, index, row);
-        if (!result.success) return result;
-        results.push(result.data);
-      }
-      return ok({ results });
     }
+    if (!rows.length) return ok({ results: [], note: '无ERP行' });
 
-    // 获取总行数
-    const rowCount = await cdp.eval(targetId, `${VISIBLE_ORDER_ROWS_JS}.length`);
-    if (!rowCount || rowCount === 0) return ok({ results: [], note: '无ERP行' });
-
+    const entries = Array.from(rows.entries());
+    if (!requireAllRows) entries.reverse();
     const results = [];
-    // 从后往前读取：打开/关闭某一行详情后，ERP 列表 DOM 可能收缩，
-    // 高位索引会消失；逆序读取可保证剩余低位索引继续有效。
-    for (let i = rowCount - 1; i >= 0; i--) {
-      try {
-        const r = await readErpLogistics(targetId, i);
-        if (r.success) {
-          results.push(r.data);
-        } else {
-          results.push({ rowIndex: i, error: r.error });
-        }
-      } catch (e) {
-        results.push({ rowIndex: i, error: e.message });
+    for (const [index, row] of entries) {
+      const result = await readErpLogistics(targetId, index, row, abortSignal);
+      assertNotAborted(abortSignal);
+      if (!result.success && requireAllRows) return result;
+      if (result.success) results.push(result.data);
+      else {
+        const failure = { rowIndex: index, error: result.error };
+        if (result.trackingMismatch) failure.trackingMismatch = true;
+        results.push(failure);
       }
     }
     return ok({ results });
-  } catch (e) {
-    return fail(e);
+  } catch (error) {
+    if (error.name === 'AbortError') throw error;
+    return fail(error);
   }
 }
 
-module.exports = { readErpLogistics, readAllErpLogistics, makeOpenDialogJS, makeClickDetailJS };
+module.exports = { readErpLogistics, readAllErpLogistics, makeClickDetailJS };

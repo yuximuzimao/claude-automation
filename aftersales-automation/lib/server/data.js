@@ -267,6 +267,23 @@ function appendCase(c) {
   fs.appendFileSync(CASES_PATH, JSON.stringify(c) + '\n');
 }
 
+// 重新入队后 readCases 会为历史页面隐藏该单；执行前必须直接查原始归档。
+function hasArchivedRefundApproval(workOrderNum, filePath = CASES_PATH) {
+  let contents;
+  try {
+    contents = fs.readFileSync(filePath, 'utf8');
+  } catch (error) {
+    if (error.code === 'ENOENT') return false;
+    throw error;
+  }
+  return contents.split('\n').some(line => {
+    if (!line.includes(workOrderNum)) return false;
+    const record = JSON.parse(line);
+    return record.workOrderNum === workOrderNum && record.groundTruth?.action === 'approve'
+      && ['executed', 'batch_executed', 'auto_executed'].includes(record.groundTruth.source);
+  });
+}
+
 // ── Stats ─────────────────────────────────────────────────────────
 
 function computeStatsFromData({ simulations = [], feedbacks = [], queueItems = [], archivedCases = [] } = {}) {
@@ -432,7 +449,7 @@ module.exports = {
   readQueue, writeQueue, buildQueueItem, addQueueItem, updateQueueItem, deleteQueueItem,
   readSimulations, getSimulation, appendSimulation, updateSimulation,
   readFeedback, appendFeedback, revokeFeedback, markFeedbackInsighted, unmarkFeedbackInsighted,
-  readCases, appendCase,
+  readCases, appendCase, hasArchivedRefundApproval,
   readDismissed, addDismissed, isDismissed, removeDismissed,
   computeStats, computeStatsFromData,
   readIntercepts, addIntercept, hasIntercept, removeIntercept,

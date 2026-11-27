@@ -11,7 +11,7 @@
  * 变更任一读取字段必须同步更新该文档。
  */
 
-const { hasConfirmedReturn, SIGNED_KEYWORDS, YIZHAN_KEYWORDS, EXEMPT_ACCESSORY_KEYWORDS, NON_MERCHANT_REASONS, MERCHANT_FAULT_REASONS, REMIND_HOURS, SAFETY_MARGIN_HOURS } = require('./constants');
+const { hasConfirmedReturn, RETURN_OR_REDIRECT, SIGNED_KEYWORDS, YIZHAN_KEYWORDS, EXEMPT_ACCESSORY_KEYWORDS, NON_MERCHANT_REASONS, MERCHANT_FAULT_REASONS, REMIND_HOURS, SAFETY_MARGIN_HOURS } = require('./constants');
 const { proveReturnItems } = require('./return-item-proof');
 const { DEFINITELY_UNSHIPPED_STATUSES, getGiftShipmentState } = require('./gift-shipment-status');
 const { mergeExternalLogisticsIntoErp } = require('./external-logistics-baidu');
@@ -159,6 +159,9 @@ function summarizeGiftOutboundState(giftOutbound) {
 
 const NOT_PICKED_UP_KEYWORDS = ['未揽收', '等待揽收', '尚未揽收'];
 const ACTUAL_SHIPMENT_RE = /揽收|在途|派件|签收|入站|到达|离开|运输/;
+// 「菜鸟」也可能只是物流公司名称。这里用明确的发件、送达或待取节点核对未揽收。
+const REFUSAL_DELIVERY_KEYWORDS = [...SIGNED_KEYWORDS, ...YIZHAN_KEYWORDS.filter(word => word !== '菜鸟'),
+  '已发出', '已发往', '已收件', '已投递', '已领取', '已派送至本人'];
 
 function evaluateRefundOnlyTrackings(cd, rows) {
   const trackings = [...new Set(rows.flatMap(getRowTrackings))];
@@ -181,10 +184,13 @@ function evaluateRefundOnlyTrackings(cd, rows) {
       NOT_PICKED_UP_KEYWORDS.forEach(keyword => {
         withoutNotPickedUp = withoutNotPickedUp.split(keyword).join('');
       });
-      return ACTUAL_SHIPMENT_RE.test(withoutNotPickedUp);
+      return ACTUAL_SHIPMENT_RE.test(withoutNotPickedUp)
+        || (cd.ticket?.afterSaleReason === '拒收' && REFUSAL_DELIVERY_KEYWORDS.some(word => text.includes(word)));
     });
     if (hasActualShipment) return { tracking, outcome: 'shipped' };
-    if (hasNotPickedUp) return { tracking, outcome: 'not_picked_up' };
+    if (hasNotPickedUp && !texts.some(text => text.includes(RETURN_OR_REDIRECT) || text.includes('不同意退回'))) {
+      return { tracking, outcome: 'not_picked_up' };
+    }
     return { tracking, outcome: 'unknown' };
   });
 
@@ -282,6 +288,29 @@ function allCollectedTrackings(cd) {
     ...getErpRows(cd, 'erpSearch').flatMap(getRowTrackings),
     ...getErpRows(cd, 'giftErpSearch').flatMap(getRowTrackings),
   ])];
+}
+
+const UNKNOWN_REFUND_TRACKING_STEP = '上报 → 有快递单号但物流结果不明';
+
+function refundTrackingReviewActions(cd, outcomes) {
+  return outcomes.map(({ tracking, outcome }) => {
+    const status = outcome === 'returned' || outcome === 'not_picked_up'
+      ? outcome : classifyCourierTracking(cd, tracking);
+    return { type: 'intercept', tracking, status: status === 'unknown' ? 'logistics_unverified' : status, source: 'branch' };
+  });
+}
+
+// 旧记录只在读取展示时补行动，按当时实际走到的末步识别分支。
+function withLegacyRefundTrackingActions(sim) {
+  const decision = sim.decision;
+  const lastStep = decision?.steps?.at(-1);
+  if (decision?.action !== 'escalate' || lastStep?.type !== 'branch'
+    || lastStep.text !== UNKNOWN_REFUND_TRACKING_STEP || decision.courierActions?.length
+    || !sim.collectedData) return sim;
+  const cd = sim.collectedData;
+  const rows = [...getErpRows(cd, 'erpSearch'), ...getErpRows(cd, 'giftErpSearch')];
+  const { outcomes } = evaluateRefundOnlyTrackings(cd, rows);
+  return { ...sim, decision: { ...decision, courierActions: refundTrackingReviewActions(cd, outcomes) } };
 }
 
 function buildCourierActions(cd, ticket, decision, queueItem) {
@@ -773,8 +802,10 @@ function inferRefundOnly({ cd, ticket, queueItem, s, fin }) {
     const hasUnknownTracking = trackingEvaluation.outcomes.some(item => item.outcome === 'unknown');
     const hasShippedTracking = trackingEvaluation.outcomes.some(item => item.outcome === 'shipped');
     if (hasUnknownTracking && !hasShippedTracking) {
-      s({ type: 'branch', text: '上报 → 有快递单号但物流结果不明' });
-      return fin(escalate('有快递单号但未读取到明确物流结果，需人工核查'));
+      s({ type: 'branch', text: UNKNOWN_REFUND_TRACKING_STEP });
+      return fin(escalate('有快递单号但未读取到明确物流结果，需人工核查', {
+        courierActions: refundTrackingReviewActions(cd, trackingEvaluation.outcomes),
+      }));
     }
 
     const allTrackingSafe = trackingEvaluation.outcomes.every(item =>
@@ -2188,7 +2219,7 @@ function inferDecision(sim, queueItem) {
   function s(step) { steps.push(step); return step; }
   function fin(decision) {
     const finalized = { ...decision, steps };
-    finalized.courierActions = buildCourierActions(
+    finalized.courierActions = decision.courierActions ?? buildCourierActions(
       sim.collectedData || {},
       sim.collectedData?.ticket || {},
       finalized,
@@ -2429,4 +2460,4 @@ function inferDecision(sim, queueItem) {
   return fin(escalate(`工单类型未识别: ${type || '未知'}`));
 }
 
-module.exports = { evaluateRefundOnlyTrackings, inferDecision };
+module.exports = { evaluateRefundOnlyTrackings, inferDecision, withLegacyRefundTrackingActions };

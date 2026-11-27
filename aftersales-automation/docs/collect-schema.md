@@ -206,7 +206,9 @@ ERP 按子订单号搜索时逐行核验“平台交易号”。交易号可用�
 }
 ```
 
-旧快照 `{ logisticsText: string }` 继续兼容。当前除仅退款已发货判断外，退货退款在确认赠品未随本次退货入库/不足时，也会按赠品 ERP 发货行的运单号读取这里的物流文本，用于区分已签收、驿站待取、仍在运输和已进入退回链路；这些状态由推理层从原始文本派生，不新增 schema 字段。
+普通订单逐行读取失败时返回 `{ rowIndex, error }`。详情运单与原单行不一致时，该行还带 `trackingMismatch: true`，并在 `collectErrors` 中注明子订单号和原因。页面明确显示「暂无物流信息」时，作为正常物流文本保存。
+
+旧快照 `{ logisticsText: string }` 继续兼容。退货退款在确认赠品未随本次退货入库或数量不足时，也按赠品 ERP 发货行的运单号读取物流文本，区分已签收、驿站待取、仍在运输和已进入退回链路。
 
 ---
 
@@ -293,17 +295,14 @@ ERP 按子订单号搜索时逐行核验“平台交易号”。交易号可用�
   {
     type: 'intercept' | 'return_wait',
     tracking: string,
-    status: 'not_picked_up' | 'transit' | 'yizhan' | 'returned' | 'signed' | 'unknown' | 'waiting_receipt',
+    status: 'not_picked_up' | 'transit' | 'yizhan' | 'returned' | 'signed' | 'unknown' | 'logistics_unverified' | 'waiting_receipt',
     source: 'branch' | 'customer_return' | 'legacy-fallback'
   }
 ]
 ```
 
-- `intercept`：发出包裹的拦截候选；快递行动页面统一过滤明确已退回、已签收和未知状态。
-- `return_wait`：客户退货单等待仓库确认入库，覆盖无入库记录或 ERP 有记录但未确认收货的等待/时效分支。
-- 已自动处理工单仍可携带 `intercept`；页面标记“已自动处理”，但不把自动处理状态当作拦截成功。
-- 旧 simulation 缺少该字段或错误保存为空数组时，读取展示层按已登记的分支规则补齐，不修改原始运行数据。
-- 客户取消或工单消失不生成 `cancel_intercept` 行动；取消状态仍按平台状态分支观察和收口。
+- `intercept` 引用发货运单，`return_wait` 引用客户退货运单。`logistics_unverified` 是「物流待核实」的展示状态。行动的适用分支、过滤和去重见[快递行动引用规则](automation-policy.md#快递行动引用规则)。
+- 对已在队列、缺失行动字段或保存了空数组的记录，展示时按已知分支补齐。原始推理记录保留。
 
 ## `decision.manualInstructions` 字段（人工操作提示）
 
