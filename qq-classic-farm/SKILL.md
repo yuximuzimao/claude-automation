@@ -80,7 +80,7 @@
 | `scripts/farm_window.py` | 小程序开关 |
 | `scripts/farm_fertilize_once.py` / `assets/ui/fertilizer/qq-organic.png` | 普通肥与 QQ 有机肥图片定位 |
 | `scripts/farm_level_up.py` / `assets/ui/level-up/` / `tests/test_level_up.py` | QQ 经验动作后的升级提示局部识别及离线验证 |
-| `scripts/farm_harvest_once.py` | 实种记录离线校验、四格固定点与手形一键收获 |
+| `scripts/farm_harvest_once.py`、`scripts/farm_sweet_potato_reward.py` | 实种记录校验、四格与一键收获、QQ 蜜薯奖励关闭；恢复入口见 `docs/execution-tools.md` §2 |
 | `tests/test_harvest_record.py` | 实种记录前置拒绝、成熟条件及固定点收获的无输入测试 |
 | `scripts/farm_plant_once.py` | 普通种植与四格混种 |
 | `scripts/farm_radish_restock.py` / `assets/ui/shop/qq-white-radish.png` | QQ 白萝卜月度补货及商店首格识图模板；流程见 `docs/gameplay-rules.md`「白萝卜补货」 |

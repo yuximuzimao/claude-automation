@@ -111,13 +111,16 @@ def main():
     planting = []
     radish = None
     harvest_level_up_dismissals = None
+    sweet_potato_reward_dismissed = False
     level_up_dismissals = 0
     level_up_steps = ("farm_fertilize_once.py", "farm_harvest_once.py", "farm_radish_xp.py")
 
     def stop(name, **failure):
         print(json.dumps({"status": "stopped", "failed_stage": name, "completed_stages": completed,
                           "radish": radish, "harvest_level_up_dismissals": harvest_level_up_dismissals,
-                          "level_up_dismissals": level_up_dismissals, **failure}, ensure_ascii=False))
+                          "level_up_dismissals": level_up_dismissals,
+                          "sweet_potato_reward_dismissed": sweet_potato_reward_dismissed,
+                          **failure}, ensure_ascii=False))
         return 2
 
     # The opening check can pass before a delayed game update covers the field.
@@ -167,6 +170,7 @@ def main():
                         raise ValueError("UNEXPECTED_FERTILIZER_STATUS")
                 elif name == "farm_harvest_once.py":
                     harvest_level_up_dismissals = dismissals
+                    sweet_potato_reward_dismissed = reply.get("sweet_potato_reward_dismissed") is True
                 elif name == "farm_radish_xp.py":
                     if reply["status"] != "radish_rounds_sent":
                         raise ValueError("UNEXPECTED_RADISH_STATUS")
@@ -184,6 +188,7 @@ def main():
                       "seed_selections": planting,
                       "radish": radish,
                       "level_up_dismissals": level_up_dismissals,
+                      "sweet_potato_reward_dismissed": sweet_potato_reward_dismissed,
                       "harvest_level_up_dismissals": harvest_level_up_dismissals}, ensure_ascii=False))
     return 0
 

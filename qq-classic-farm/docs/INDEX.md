@@ -35,6 +35,7 @@
 - ../scripts/farm_fertilize_once.py：带一键务农和勾选确认的普通肥/QQ 有机肥；右侧肥桶模板 ../assets/ui/fertilizer/qq-organic.png。
 - ../scripts/farm_level_up.py / ../assets/ui/level-up/ / ../tests/test_level_up.py：QQ 升级提示识别、局部模板和离线回归。
 - ../scripts/farm_harvest_once.py：实种记录校验、四格固定点和手形「一键收获」。
+- ../scripts/farm_sweet_potato_reward.py / ../assets/ui/harvest/：QQ 蜜薯活动收获弹层识别与关闭。
 - ../tests/test_harvest_record.py：记录拒绝、施肥失败停止及固定点点击的无输入测试。
 - ../scripts/farm_plant_once.py：普通种植与四格混种，默认读取唯一计划 ../data/operation-plan.json。
 - ../scripts/farm_radish_restock.py 与 ../assets/ui/shop/qq-white-radish.png：QQ 白萝卜补货与首格识别模板。

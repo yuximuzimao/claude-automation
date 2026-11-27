@@ -14,6 +14,7 @@ from farm_fertilize_once import FertilizerStop, capture_region, click_batch
 from farm_geometry import WindowFrame
 from farm_level_up import dismiss_level_up
 from farm_plant_once import read_plan
+from farm_sweet_potato_reward import dismiss_sweet_potato_reward
 from farm_vision import match_anchor
 
 
@@ -69,7 +70,8 @@ def validate_planted_plan(path, platform, layout, anchors, *, full_field=False):
         raise ValueError("PLANTED_FIELD_QUANTITY_MISMATCH_REWRITE")
     plots = [item["plot"] for item in special]
     points = special_points(plots, anchors["anchors"]["onekey_harvest"]["platforms"][platform])
-    return plots, points
+    sweet_potato = platform == "qq" and any(item["seed_name"] == "红薯种子" for item in ordinary)
+    return plots, points, sweet_potato
 
 
 def hand_point(capture, frame, rect, spec, scales):
@@ -113,6 +115,8 @@ def main() -> int:
                         help="QQ radish only: wait for harvest after the fertilizer toolbar was dismissed.")
     parser.add_argument("--mature-confirmed", action="store_true", help="Natural maturity reached, or last-stage fertilizer completed successfully.")
     parser.add_argument("--check-plan", action="store_true", help="Offline planted-record validation; no window or input.")
+    parser.add_argument("--dismiss-sweet-potato-reward", action="store_true",
+                        help="QQ recovery only: close the pending honey sweet-potato reward without harvesting again.")
     parser.add_argument("--execute", action="store_true", help="Post clicks. Default is a no-click preflight.")
     parser.add_argument("--registry", type=Path, default=ROOT / "_sandbox/farm_window_registry")
     parser.add_argument("--click-helper", type=Path, default=ROOT / "_sandbox/farm_click_batch")
@@ -120,6 +124,7 @@ def main() -> int:
     special_clicks = 0
     ordinary_click_sent = False
     level_up_dismissals = 0
+    sweet_potato_reward_dismissed = False
 
     try:
         platform = args.platform
@@ -136,13 +141,17 @@ def main() -> int:
             raise ValueError("CHOOSE_PLANTED_RECORD_OR_EXPLICIT_ORDINARY_ONLY")
         if args.wait_for_radish and not (platform == "qq" and args.ordinary_only and args.execute):
             raise ValueError("RADISH_WAIT_REQUIRES_QQ_ORDINARY_EXECUTE")
-        plots, stars = (validate_planted_plan(args.planted_plan, platform, layout, anchors, full_field=args.check_plan)
-                        if args.planted_plan else ([], []))
+        plots, stars, sweet_potato = (
+            validate_planted_plan(args.planted_plan, platform, layout, anchors, full_field=args.check_plan)
+            if args.planted_plan else ([], [], False)
+        )
+        if args.dismiss_sweet_potato_reward and not (args.execute and sweet_potato):
+            raise ValueError("DISMISS_REQUIRES_EXECUTE_AND_QQ_SWEET_POTATO_RECORD")
         if args.check_plan:
             print(json.dumps({"status": "planted_record_ok_no_click", "special_plots": plots,
                               "special_points": stars}))
             return 0
-        if stars and not args.mature_confirmed:
+        if stars and not (args.mature_confirmed or args.dismiss_sweet_potato_reward):
             raise ValueError("MATURITY_PRECONDITION_REQUIRED")
 
         frame, target = farm_target(args.registry, platform, layout)
@@ -156,9 +165,29 @@ def main() -> int:
         def action(point, delay=0):
             return {"x": point[0], "y": point[1], "delay_ms": delay}
 
+        def click_overlay(point, delay):
+            click_batch(args.click_helper, "--execute", target, [action(point, delay)])
+
         def check_level_up():
-            return dismiss_level_up(capture, lambda point, delay: click_batch(
-                args.click_helper, '--execute', target, [action(point, delay)]))
+            return dismiss_level_up(capture, click_overlay)
+
+        if args.dismiss_sweet_potato_reward:
+            if not dismiss_sweet_potato_reward(capture, click_overlay):
+                raise ValueError("QQ_SWEET_POTATO_REWARD_NOT_FOUND")
+            print(json.dumps({"status": "sweet_potato_reward_dismissed"}))
+            return 0
+
+        ordinary_level_up_seen = False
+
+        def check_sweet_potato_harvest():
+            nonlocal sweet_potato_reward_dismissed, ordinary_level_up_seen, level_up_dismissals
+            if not sweet_potato_reward_dismissed:
+                sweet_potato_reward_dismissed = dismiss_sweet_potato_reward(capture, click_overlay)
+            # A level-up can appear before or after the reward.
+            if not ordinary_level_up_seen and check_level_up():
+                ordinary_level_up_seen = True
+                level_up_dismissals += 1
+            return ordinary_level_up_seen and sweet_potato_reward_dismissed
 
         if args.wait_for_radish:
             point = anchors["fixed_points"]["scenes"]["fertilizer-switch"]["recognition"]["qq"]["radish_three_button"]["dismiss_point"]
@@ -180,11 +209,14 @@ def main() -> int:
             click_batch(args.click_helper, "--execute", target, [action(hand)])
             ordinary_click_sent = True
             sleep(HARVEST_SETTLE_SECONDS)
-            if platform == "qq":
+            if sweet_potato:
+                wait_for_level_up(check_sweet_potato_harvest)
+            elif platform == "qq":
                 level_up_dismissals += wait_for_level_up(check_level_up)
             result.update(status="harvest_click_sent_unverified", button_score=round(score, 3),
                           special_clicks_sent=special_clicks, settle_seconds=HARVEST_SETTLE_SECONDS,
-                          level_up_dismissals=level_up_dismissals)
+                          level_up_dismissals=level_up_dismissals,
+                          sweet_potato_reward_dismissed=sweet_potato_reward_dismissed)
         else:
             click_batch(args.click_helper, "--preflight", target, [action(point) for point in (*stars, hand)])
         print(json.dumps(result))
@@ -192,7 +224,9 @@ def main() -> int:
     except (FertilizerStop, OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError) as exc:
         print(json.dumps({"status": "rejected_rewrite_required" if args.check_plan else "stopped",
                           "reason": str(exc), "special_clicks_sent": special_clicks,
-                          "ordinary_click_sent": ordinary_click_sent},
+                          "ordinary_click_sent": ordinary_click_sent,
+                          "level_up_dismissals": level_up_dismissals,
+                          "sweet_potato_reward_dismissed": sweet_potato_reward_dismissed},
                          ensure_ascii=False))
         return 2
 
