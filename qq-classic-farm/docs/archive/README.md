@@ -2,6 +2,7 @@
 
 历史文件只用于追溯，不作为当前操作入口。当前阶段与现场状态以 ../CURRENT.md 为准；未完成事项以 ../../tasks/todo.md 为准。
 
+- [2026-11-27 QQ 新种子核实与红薯接种](neat/2026-11-27-qq-new-seeds-and-sweet-potato.md)
 - [2026-11-23 QQ 升级弹层、双四格收获与排期恢复](neat/2026-11-23-qq-level-up-and-dual-harvest.md)
 
 - [2026-11-22 QQ 收种接续与两页真实出售验收](neat/2026-11-22-qq-sale-and-radish.md)：未建档种子核清、收种续排、两页成交回仓、余额 OCR 与审查修复。
