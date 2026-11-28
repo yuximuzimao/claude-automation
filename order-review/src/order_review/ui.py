@@ -469,11 +469,12 @@ class OrderReviewWindow:
         self._audit_running = False
         self._audit_progress = ""
         self._audit_completed_system_order_id = ""
-        self._split_completed_system_order_id = ""
+        self._split_submitted_order_ids: set[str] = set()
         self._audit_thread: threading.Thread | None = None
         self._audit_events: queue.Queue[tuple[str, object]] = queue.Queue()
         self._audit_poll_job: str | None = None
         self._show_package_editor = False
+        self._package_entry_scroll = 0.0
         self._parcel_advisor = parcel_advisor
         self._parcel_executor = (
             ThreadPoolExecutor(max_workers=1, thread_name_prefix="order-review-parcel")
@@ -1098,7 +1099,7 @@ class OrderReviewWindow:
                 or self._audit_running or getattr(self, "save_thread", None) is not None):
             return
         system_id = wf.source_snapshot.system_order_id
-        if system_id and system_id in (self._audit_completed_system_order_id, self._split_completed_system_order_id):
+        if system_id and (system_id == self._audit_completed_system_order_id or system_id in self._split_submitted_order_ids):
             return
         if wf.direct_single_item_plan is not None:
             wf.observe_preferred("single_item", "single_item", PARCEL_PREVIEW_VERSION,
@@ -1552,7 +1553,7 @@ class OrderReviewWindow:
             status = "已确认"
         elif workflow.freight_reminder is not None:
             status = "建议复核物流"
-        self._render_package_heading(status)
+        heading = self._render_package_heading(status)
 
         if workflow.freight_pending:
             self._render_freight_confirmation()
@@ -1598,6 +1599,9 @@ class OrderReviewWindow:
                         enabled=not self._audit_running,
                     ).pack(fill="x", pady=(0, 8))
                 return
+            self._action_button(
+                heading, self._cancel_package_label(), self._cancel_package_plan, compact=True,
+            ).pack(side="right", padx=6)
             self._render_package_draft()
             return
 
@@ -1845,8 +1849,8 @@ class OrderReviewWindow:
         if self._audit_running:
             status_text = self._audit_progress or "正在准备拆分"
             status_color = MACOS_THEME["warning"]
-        elif self._split_completed_system_order_id == source.system_order_id:
-            status_text = "本单已点击拆分确认"
+        elif source.system_order_id in self._split_submitted_order_ids:
+            status_text = "本单已执行拆分确认步骤"
             status_color = MACOS_THEME["warning"]
         tk.Label(
             header,
@@ -1874,11 +1878,11 @@ class OrderReviewWindow:
             report.local_plan_valid
             and bool(source.system_order_id)
             and not self._audit_running
-            and self._split_completed_system_order_id != source.system_order_id
+            and source.system_order_id not in self._split_submitted_order_ids
         )
         self._action_button(
             card,
-            "拆分当前订单",
+            "拆分并审核当前订单",
             lambda: self._start_mixed_order_split(plan),
             danger=True,
             enabled=can_split,
@@ -1886,8 +1890,7 @@ class OrderReviewWindow:
         tk.Label(
             card,
             text=(
-                "点击后只完成数量填写和拆分确认。拆分结果核验与后续审核"
-                "暂未启用；确认后请人工在 ERP 核对。"
+                "逐包核对一致后，等待 2 秒，仅审核这次拆分出的订单。核验失败会停止并显示原因。"
             ),
             bg=MACOS_THEME["warning_soft"],
             fg=MACOS_THEME["muted_text"],
@@ -1899,7 +1902,7 @@ class OrderReviewWindow:
             tone = "info"
             if "成功" in self._audit_feedback:
                 tone = "success"
-            elif "停止" in self._audit_feedback or "不确定" in self._audit_feedback:
+            elif any(word in self._audit_feedback for word in ("停止", "失败", "待人工核对")):
                 tone = "warning"
             self._render_package_notice(self._audit_feedback, tone=tone)
 
@@ -1985,6 +1988,8 @@ class OrderReviewWindow:
         if not source.system_order_id:
             self._audit_feedback = "当前订单缺少可靠系统订单号，无法开始拆分。"
             self._rerender_current_snapshot()
+            return
+        if source.system_order_id in self._split_submitted_order_ids:
             return
         self.package_workflow.record_trial_choice("点击拆分", plan)
         self._audit_running = True
@@ -2088,10 +2093,8 @@ class OrderReviewWindow:
                 self._audit_thread = None
                 self._audit_progress = ""
                 self._audit_feedback = report.render_text()
-                if report.split_confirmation_clicked:
-                    self._split_completed_system_order_id = (
-                        report.target_system_order_id
-                    )
+                if report.split_confirmation_attempted or report.split_confirmation_clicked:
+                    self._split_submitted_order_ids.add(report.target_system_order_id)
                 self._set_auto_refresh_enabled(False)
                 self._reset_order_change_candidate()
                 rerender = True
@@ -2137,7 +2140,7 @@ class OrderReviewWindow:
         self._action_button(
             actions,
             "取消",
-            lambda: self._package_action(self._cancel_package_plan),
+            lambda: self._package_action(self._restore_plan_before_edit),
             compact=True,
         ).pack(side="left")
         self._action_button(
@@ -2158,7 +2161,7 @@ class OrderReviewWindow:
             tone="success",
         )
 
-    def _render_package_heading(self, status: str) -> None:
+    def _render_package_heading(self, status: str) -> tk.Frame:
         label_row = tk.Frame(self.content_frame, bg=MACOS_THEME["window_bg"])
         label_row.pack(fill="x", padx=3, pady=(4, 7))
         tk.Label(
@@ -2178,6 +2181,7 @@ class OrderReviewWindow:
             padx=7,
             pady=2,
         ).pack(side="right")
+        return label_row
 
     def _render_package_plan_placeholder(self, plan: PackagePlanView) -> None:
         self._render_package_heading(plan.status)
@@ -2492,14 +2496,6 @@ class OrderReviewWindow:
             lambda: self._package_action(self._reset_package_plan),
             compact=True,
         ).pack(side="left", fill="x", expand=True, padx=2)
-        if (workflow.editing_historical_case is not None or workflow.auto_adopted_recommendation
-                or workflow.preview_previous_recommendation is not None):
-            self._action_button(
-                actions,
-                "取消修改",
-                self._cancel_package_plan,
-                compact=True,
-            ).pack(side="left", fill="x", expand=True, padx=2)
         self._action_button(
             actions,
             "保存方案",
@@ -2860,14 +2856,22 @@ class OrderReviewWindow:
         if self._active_package_id not in package_ids:
             self._active_package_id = package_ids[0]
 
+    def _cancel_package_label(self) -> str:
+        workflow = self.package_workflow
+        if workflow.editing_historical_case is not None or workflow.auto_adopted_recommendation:
+            return "取消修改"
+        return "取消操作"
+
     def _cancel_package_plan(self) -> None:
         if (
             self.package_workflow.draft_has_changes or self._has_unconfirmed_quantity_input()
         ) and not messagebox.askyesno(
-            "取消修改", "放弃未保存的修改，返回原方案？", parent=self.root
+            self._cancel_package_label(), "放弃未保存的修改，返回上一页？", parent=self.root
         ):
             return
         self._package_action(self._restore_plan_before_edit)
+        if not self._show_package_editor:
+            self._restore_scroll_offset(self._package_entry_scroll)
 
     def _restore_plan_before_edit(self) -> None:
         workflow = self.package_workflow
@@ -2952,10 +2956,13 @@ class OrderReviewWindow:
             self._rerender_current_snapshot()
             return
         self._package_feedback = ""
+        was_editing = self._show_package_editor
         try:
             action()
         except Exception as exc:
             self._package_feedback = str(exc)
+        if not was_editing and self._show_package_editor:
+            self._package_entry_scroll = self._capture_scroll_offset()
         self._rerender_current_snapshot()
 
     def _rerender_current_snapshot(self) -> None:

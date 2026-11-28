@@ -87,7 +87,7 @@ def test_history_replaced_by_preview_only_last_display_counts(tmp_path):
     view = SimpleNamespace(package_workflow=workflow, current_snapshot=_order("new"),
                            _show_package_editor=False, _audit_running=False, _parcel_preview=None,
                            _parcel_future=None, _compact_reliable_plan=lambda: history,
-                           _audit_completed_system_order_id="", _split_completed_system_order_id="")
+                           _audit_completed_system_order_id="", _split_submitted_order_ids=set())
     OrderReviewWindow._observe_displayed_preference(view)
     view._parcel_preview = ParcelPreview("完整方案", "首选", workflow.draft)
     OrderReviewWindow._observe_displayed_preference(view)

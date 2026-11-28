@@ -11,6 +11,10 @@ from order_review.split_runner import SplitOrderReport
 from order_review.case_repository import JsonCaseRepository
 from order_review.erp_reader import SequenceOneIdentityProbe
 from order_review.models import OrderSnapshot, Product
+from order_review.package_plan import PackageDraft
+from order_review.recommendations import (
+    MATCH_EXACT_STRUCTURE, RecommendationCandidate, RecommendationItem, RecommendationPackage, RecommendationResult,
+)
 import order_review.ui as ui
 
 
@@ -228,11 +232,63 @@ def test_split_quantity_keeps_edit_until_enter_or_step(rendered_window):
     assert window.package_workflow.remaining_quantity == 0
 
 
+def _check_return_from_recommendations(window, monkeypatch):
+    workflow = window.package_workflow
+    product = workflow.source_snapshot.products[0]
+    def candidate(name, quantities):
+        packages = tuple(RecommendationPackage((RecommendationItem(
+            product.package_match_key, product.display_name, quantity,
+        ),)) for quantity in quantities)
+        return RecommendationCandidate(name, name, MATCH_EXACT_STRUCTURE, packages, (name,), 1)
+
+    candidates = (candidate("first", (50, 70)), candidate("second", (60, 60)))
+    recommendations = RecommendationResult(candidates, conflict=True)
+    with monkeypatch.context() as patch:
+        patch.setattr("order_review.package_workflow.find_recommendations", lambda *_: recommendations)
+        window.refresh()
+        source = workflow.source_snapshot
+        pending = dict(workflow._pending_recommendations)
+        assert len(pending) == 2
+        patch.setattr(window, "reader", lambda: pytest.fail("取消操作不能重读 ERP"))
+        patch.setattr(ui.messagebox, "askyesno", lambda *_a, **_kw: pytest.fail("仅查看不应弹确认框"))
+        for index in (1, 0):
+            buttons = _buttons(window, "采用此方案")
+            assert len(buttons) == 2
+            buttons[index].invoke()
+            assert workflow.selected_recommendation is candidates[index]
+            _buttons(window, "取消操作")[0].invoke()
+            assert workflow.draft is None and workflow.selected_recommendation is None
+            assert workflow.source_snapshot is source
+            assert workflow.recommendations is recommendations
+            assert workflow._pending_recommendations == pending
+        assert len(_buttons(window, "采用此方案")) == 2
+        assert not workflow.repository.list_cases()
+
+    window.refresh()
+    source = workflow.source_snapshot
+    preview = ui.ParcelPreview("首选", "普通快递", PackageDraft.single_package(source))
+    window._parcel_preview = preview
+    window._rerender_current_snapshot()
+    _buttons(window, "采用并编辑")[0].invoke()
+    variable, quantity = window._quantity_inputs[0]
+    variable.set(str(quantity - 1))
+    with monkeypatch.context() as patch:
+        answers = iter((False, True))
+        patch.setattr(ui.messagebox, "askyesno", lambda *_a, **_kw: next(answers))
+        _buttons(window, "取消操作")[0].invoke()
+        assert window._quantity_inputs[0][0] is variable
+        _buttons(window, "取消操作")[0].invoke()
+    assert workflow.draft is None and window._parcel_preview is preview
+    assert _buttons(window, "采用并编辑")
+    window.refresh()
+
+
 def test_package_buttons_refresh_visible_state_and_enforce_package_rules(
     rendered_window,
     monkeypatch,
 ):
     root, window = rendered_window
+    _check_return_from_recommendations(window, monkeypatch)
     assert isinstance(window.close_button, tk.Button)
     assert window.close_button.cget("text") == "关闭浮窗"
     window._audit_running = True
@@ -354,7 +410,7 @@ def test_package_buttons_refresh_visible_state_and_enforce_package_rules(
         and "数量核对：120 / 120 件" in item.get("1.0", "end-1c")
         for item in _walk(window.content_frame)
     )
-    assert len(_buttons(window, "拆分当前订单")) == 1
+    assert len(_buttons(window, "拆分并审核当前订单")) == 1
     copy_buttons = _buttons(window, "复制组合公式")
     assert len(copy_buttons) == 2
     for button, quantity in zip(copy_buttons, (37, 83)):
@@ -405,12 +461,12 @@ def test_package_buttons_refresh_visible_state_and_enforce_package_rules(
             confirmation_reference_id=kwargs["confirmation_reference_id"],
             state=AuditExecutionState.STOPPED,
             steps=(),
-            split_confirmation_clicked=True,
+            split_confirmation_attempted=True,
         )
 
     window.split_executor = fake_split_executor
     window._set_auto_refresh_enabled(True)
-    split_button = _buttons(window, "拆分当前订单")[0]
+    split_button = _buttons(window, "拆分并审核当前订单")[0]
     assert split_button.cget("state") == "normal"
     split_button.invoke()
     for _ in range(20):
@@ -422,12 +478,12 @@ def test_package_buttons_refresh_visible_state_and_enforce_package_rules(
     assert len(split_calls) == 1
     assert split_calls[0]["target_system_order_id"] == "SYSTEM-ORDER-1"
     assert len(split_calls[0]["plan"].packages) == 2
-    assert window._split_completed_system_order_id == "SYSTEM-ORDER-1"
+    assert "SYSTEM-ORDER-1" in window._split_submitted_order_ids
     assert window._auto_refresh_enabled is False
     assert window.auto_refresh_button.cget("text") == "自动刷新"
-    assert "后续审核暂未启用" in window._audit_feedback
+    assert "请在 ERP 核对，勿重复拆分" in window._audit_feedback
     assert (
-        _buttons(window, "拆分当前订单")[0].cget("state")
+        _buttons(window, "拆分并审核当前订单")[0].cget("state")
         == "disabled"
     )
     assert not _buttons(window, "审核当前订单")
@@ -719,7 +775,7 @@ def test_package_buttons_refresh_visible_state_and_enforce_package_rules(
     assert window.package_workflow.auto_adopted_recommendation is True
     assert len(window.package_workflow.draft.packages) == 2
     assert _buttons(window, "修改方案")
-    assert _buttons(window, "拆分当前订单")
+    assert _buttons(window, "拆分并审核当前订单")
     assert not _buttons(window, "保存方案")
     window._set_auto_refresh_enabled(True)
     assert window._can_poll_order_identity() is True
@@ -734,7 +790,7 @@ def test_package_buttons_refresh_visible_state_and_enforce_package_rules(
         return original_confirm(**kwargs)
 
     window.package_workflow.confirm = tracked_split_confirm
-    _buttons(window, "拆分当前订单")[0].invoke()
+    _buttons(window, "拆分并审核当前订单")[0].invoke()
     for _ in range(500):
         window._drain_audit_events()
         if not window._audit_running:

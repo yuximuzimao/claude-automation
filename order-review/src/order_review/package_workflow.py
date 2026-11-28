@@ -400,7 +400,7 @@ class PackagePlanWorkflow:
                 self.preview_previous_recommendation.recommendation_id, automatic=True,
             )
             return
-        self._abandon_pending_recommendations()
+        # 返回同一单的候选列表，推荐仍可继续比较和采用。
         self.draft = None
         self._initial_draft = None
         self._clear_recommendation_selection()

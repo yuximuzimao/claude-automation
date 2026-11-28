@@ -13,17 +13,19 @@ from .audit_probe import (
     AuditExecutionLogStore,
     AuditExecutionState,
     AuditProbeError,
+    default_audit_log_path,
     run_audit_preflight,
 )
 from .audit_runner import (
     AuditStep,
     build_select_target_order_js,
     click_mouse_at,
-    selection_model_helpers_js,
 )
 from .erp_reader import find_erp_toaudit_target
 from .file_lock import FileLock
 from .package_plan import PackagePlan, SourceSnapshot
+from .split_audit import SplitAuditBlocked, run_split_audit_step, split_page_helpers_js
+from .split_response import SplitEvidenceError, observe_split_response, save_split_response, verify_split_response
 from .split_dry_run import build_split_dry_run
 
 
@@ -45,6 +47,9 @@ class SplitOrderReport:
     steps: tuple[AuditStep, ...]
     split_completed: bool = False
     split_confirmation_clicked: bool = False
+    split_confirmation_attempted: bool = False
+    result_system_order_ids: tuple[str, ...] = ()
+    audit_submission_attempted: bool = False
 
     @property
     def successful(self) -> bool:
@@ -61,40 +66,25 @@ class SplitOrderReport:
             "sourceSnapshotId": self.source_snapshot_id,
             "confirmationReferenceId": self.confirmation_reference_id,
             "splitCompleted": self.split_completed,
+            "splitConfirmationAttempted": self.split_confirmation_attempted,
+            "verifiedResultSystemOrderIds": list(self.result_system_order_ids),
+            "auditSubmissionAttempted": self.audit_submission_attempted,
             "splitConfirmationClicked": self.split_confirmation_clicked,
             "state": self.state.value,
             "steps": [step.to_dict() for step in self.steps],
         }
 
     def render_text(self) -> str:
-        if self.split_confirmation_clicked and not self.split_completed:
-            return (
-                f"已点击拆分确认：订单 {self.target_system_order_id} 已完成浮窗当前"
-                "允许的最后一步。拆分结果核验和后续审核暂未启用，请人工在 ERP "
-                "核对；浮窗不会重复提交当前订单。"
-            )
+        detail = self.steps[-1].detail if self.steps else "缺少执行回执"
         if self.successful:
-            return (
-                f"历史完整流程成功记录：订单 {self.target_system_order_id}。"
-                "当前版本不会生成该状态，也不会在拆分确认后继续核验或审核。"
-            )
-        detail = self.steps[-1].detail if self.steps else "没有可用执行结果"
+            return f"拆分并审核成功：原单 {self.target_system_order_id} 的 {len(self.result_system_order_ids)} 个结果单均已离开待审核列表。"
+        if self.audit_submission_attempted:
+            return f"拆分核验通过，审核提交结果待人工核对：{detail}。请勿重复提交。"
         if self.split_completed:
-            if self.state == AuditExecutionState.UNKNOWN:
-                return (
-                    f"拆分已成功，但审核结果不确定：{detail}。"
-                    "没有重试审核，请人工核对 ERP。"
-                )
-            return (
-                f"拆分已成功，但审核已停止：{detail}。"
-                "没有重试审核。"
-            )
-        if self.state == AuditExecutionState.UNKNOWN:
-            return (
-                f"拆分结果不确定：{detail}。没有重试提交，"
-                "请人工核对 ERP。"
-            )
-        return f"拆分已停止：{detail}。没有重试提交。"
+            return f"拆分核验通过，审核已停止：{detail}。请在 ERP 核对。"
+        if self.split_confirmation_attempted or self.split_confirmation_clicked:
+            return f"拆分结果核验失败：{detail}。请在 ERP 核对，勿重复拆分。"
+        return f"拆分已停止：{detail}。"
 
 
 class _SplitStopped(RuntimeError):
@@ -123,6 +113,7 @@ def run_mixed_order_split(
     monotonic: Callable[[], float] = time.monotonic,
     dialog_wait_seconds: float = SPLIT_DIALOG_WAIT_SECONDS,
     action_pause_seconds: float = SPLIT_ACTION_PAUSE_SECONDS,
+    response_observer=observe_split_response,
 ) -> SplitOrderReport:
     execution_id = f"split-{uuid4()}"
     started_at = _utc_now()
@@ -130,6 +121,8 @@ def run_mixed_order_split(
     final_state = AuditExecutionState.STOPPED
     split_submitted = False
     split_confirmation_clicked = False
+    verified_ids: tuple[str, ...] = ()
+    audit_attempted = False
     mouse_mover = mouse_mover or move_mouse_at
 
     def record(
@@ -154,10 +147,10 @@ def run_mixed_order_split(
         raise _SplitStopped(detail)
 
     local = build_split_dry_run(expected_source, plan)
-    if not local.local_plan_valid:
+    if expected_source.system_order_id != target_system_order_id or not local.local_plan_valid:
         record(
             AuditExecutionState.STOPPED,
-            "；".join(local.blocked_reasons),
+            "原单系统订单号与执行目标不一致" if expected_source.system_order_id != target_system_order_id else "；".join(local.blocked_reasons),
             status="blocked",
         )
         return _finish_report(
@@ -425,38 +418,66 @@ def run_mixed_order_split(
                 "二次确认内容正确，正在点击一次确定",
             )
             sleeper(action_pause_seconds)
-            split_submitted = True
-            try:
-                mouse_clicker(
-                    target_id,
-                    float(secondary["x"]),
-                    float(secondary["y"]),
-                )
-            except Exception as exc:
-                raise _SplitSubmittedUncertain(
-                    f"二次确认点击过程返回异常：{exc}"
-                ) from exc
+            page_url = secondary["pageUrl"]
+            time_origin = secondary["timeOrigin"]
+            with response_observer(target_id, secondary["origin"]) as read_response:
+                # 安装网络监听后再次核对按钮，避免用连接建立前的旧坐标提交。
+                current = _require_payload(evaluator(target_id, build_prepare_secondary_confirm_js(target_system_order_id)),
+                                           "SECONDARY_CHANGED", "拆分二次确认已变化")
+                if current["pageUrl"] != page_url or current["timeOrigin"] != time_origin:
+                    stop(AuditExecutionState.SUBMITTING, "拆分二次确认页面已变化")
+                split_submitted = True
+                try:
+                    mouse_clicker(target_id, float(current["x"]), float(current["y"]))
+                except Exception as exc:
+                    raise _SplitSubmittedUncertain(f"二次确认点击过程返回异常：{exc}") from exc
+                split_confirmation_clicked = True
+                response = read_response()
+                log_path = log_store.path if log_store is not None else default_audit_log_path()
+                receipt_path = log_path.parent / "split-responses" / f"{execution_id}.json"
+                try:
+                    save_split_response(receipt_path, response, execution_id=execution_id,
+                                        original_sid=target_system_order_id, received_at=_utc_now())
+                except OSError as exc:
+                    raise SplitEvidenceError(f"拆分已确认，响应记录写入失败：{exc}") from exc
+                record(AuditExecutionState.RESULT_VERIFYING,
+                       f"拆分响应已保存至 split-responses/{receipt_path.name}，正在核验")
+                if response.status != 200:
+                    raise SplitEvidenceError(f"拆分响应 HTTP 状态为 {response.status}")
+                verified_ids = verify_split_response(expected_source, plan, response.payload)
 
-            split_confirmation_clicked = True
-            final_state = AuditExecutionState.STOPPED
-            record(
-                AuditExecutionState.STOPPED,
-                (
-                    "已点击拆分二次确认；按当前临时安全边界停止，"
-                    "未读取拆分结果、未核验结果行，也未打开或提交审核"
-                ),
-            )
-            return _finish_report(
-                execution_id,
-                started_at,
-                target_system_order_id,
-                expected_source,
-                confirmation_reference_id,
-                final_state,
-                steps,
-                log_store,
-                split_confirmation_clicked=True,
-            )
+            record(AuditExecutionState.RESULT_VERIFYING,
+                   f"{len(verified_ids)} 个结果单逐包核对一致，2 秒后开始普通审核")
+            sleeper(2.0)
+
+            def audit_step(stage, timeout=dialog_wait_seconds, unaffected_id=""):
+                return run_split_audit_step(stage, verified_ids, page_url, time_origin,
+                                            target_id=target_id, evaluator=evaluator, sleeper=sleeper,
+                                            monotonic=monotonic, timeout=timeout, unaffected_id=unaffected_id)
+
+            if target_finder() != target_id:
+                stop(AuditExecutionState.SELECTION_VERIFYING, "前台 ERP 标签已变化")
+            record(AuditExecutionState.OPENING_AUDIT_MENU, "正在核对结果单勾选并打开普通审核")
+            point = audit_step("menu")
+            mouse_mover(target_id, float(point["x"]), float(point["y"]))
+            audit_step("item")
+            record(AuditExecutionState.AUDIT_DIALOG_VERIFYING, "正在核对审核弹窗范围、条数及系统单号")
+            if target_finder() != target_id:
+                stop(AuditExecutionState.AUDIT_DIALOG_VERIFYING, "审核确认前台标签已变化")
+            # DOM 点击不会移动真实指针。先离开工具栏，避免弹窗关闭时重新触发悬停菜单。
+            confirm_point = audit_step("dialog")
+            mouse_mover(target_id, float(confirm_point["x"]), float(confirm_point["y"]))
+            try:
+                # 脚本在同一次执行中检查范围并点击；通信中断时不能推断未提交。
+                audit_attempted = True
+                receipt = audit_step("confirm")
+            except SplitAuditBlocked:
+                audit_attempted = False
+                raise
+            record(AuditExecutionState.RESULT_VERIFYING, "已点击一次审核确定，正在核对全部结果单")
+            audit_step("result", timeout=15.0, unaffected_id=receipt["unaffectedId"])
+            final_state = AuditExecutionState.SUCCESS
+            record(final_state, f"{len(verified_ids)} 个结果单均已离开待审核列表，勾选已清空")
     except _SplitStopped:
         final_state = AuditExecutionState.STOPPED
     except _SplitSubmittedUncertain as exc:
@@ -465,10 +486,11 @@ def run_mixed_order_split(
     except Exception as exc:
         final_state = (
             AuditExecutionState.UNKNOWN
-            if split_submitted
+            if audit_attempted or (split_submitted and not verified_ids)
             else AuditExecutionState.STOPPED
         )
-        record(final_state, f"执行异常：{exc}", status="blocked")
+        detail = str(exc) if isinstance(exc, (SplitEvidenceError, SplitAuditBlocked)) else f"执行异常：{exc}"
+        record(final_state, detail, status="blocked")
 
     return _finish_report(
         execution_id,
@@ -480,6 +502,9 @@ def run_mixed_order_split(
         steps,
         log_store,
         split_confirmation_clicked=split_confirmation_clicked,
+        split_confirmation_attempted=split_submitted,
+        verified_ids=verified_ids,
+        audit_attempted=audit_attempted,
     )
 
 
@@ -693,7 +718,7 @@ def build_prepare_secondary_confirm_js(target_system_order_id: str) -> str:
     target_json = json.dumps(target_system_order_id, ensure_ascii=False)
     return rf"""(function(){{
   var expected = {target_json};
-  { _common_page_helpers_js() }
+  { split_page_helpers_js() }
   if (document.visibilityState !== 'visible')
     return JSON.stringify({{ok:false,error:'PAGE_NOT_VISIBLE'}});
   var rows = Array.from(document.querySelectorAll('.module-trade-list-item')).filter(visible);
@@ -714,7 +739,10 @@ def build_prepare_secondary_confirm_js(target_system_order_id: str) -> str:
   }});
   if (buttons.length !== 1 || buttons[0].disabled)
     return JSON.stringify({{ok:false,error:'SECONDARY_CONFIRM_NOT_READY'}});
-  return center(buttons[0]);
+  var point = JSON.parse(center(buttons[0]));
+  if (!buttons[0].contains(document.elementFromPoint(point.x, point.y)))
+    return JSON.stringify({{ok:false,error:'SECONDARY_CONFIRM_COVERED'}});
+  return JSON.stringify(Object.assign(point, {{origin:location.origin, pageUrl:location.href, timeOrigin:performance.timeOrigin}}));
 }})()"""
 
 
@@ -783,7 +811,7 @@ def _split_menu_guard_js(target_system_order_id: str, body: str, *, marker: str)
     return rf"""/* ORDER_REVIEW_ACTION:{marker} */
 (function(){{
   var expected = {json.dumps(target_system_order_id, ensure_ascii=False)};
-  { _common_page_helpers_js() }
+  { split_page_helpers_js() }
   if (location.hash.indexOf('#/trade/toaudit/') !== 0 ||
       document.title.indexOf('快麦ERP--待审核订单') < 0)
     return JSON.stringify({{ok:false,error:'NOT_TOAUDIT_PAGE'}});
@@ -816,47 +844,8 @@ def _split_menu_guard_js(target_system_order_id: str, body: str, *, marker: str)
 }})()"""
 
 
-def _common_page_helpers_js() -> str:
-    return r"""
-  function clean(value){ return String(value || '').replace(/\s+/g, ' ').trim(); }
-  function visible(el){
-    if (!el || !el.getBoundingClientRect) return false;
-    var rect = el.getBoundingClientRect();
-    var style = getComputedStyle(el);
-    return rect.width > 0 && rect.height > 0 &&
-      style.display !== 'none' && style.visibility !== 'hidden' && style.opacity !== '0';
-  }
-  function systemOrderId(row){
-    var values = Array.from(new Set([
-      clean(row.getAttribute('uniqueid') || row.dataset.uniqueid),
-      clean(row.getAttribute('sid') || row.dataset.sid)
-    ].filter(Boolean)));
-    return values.length === 1 ? values[0] : '';
-  }
-  function checked(row){
-    return Array.from(row.querySelectorAll(
-      'input.J_Checkbox[data-name="check_select_item"]'
-    )).some(function(input){ return input.checked; });
-  }
-  function sequence(row){
-    var values = String(row.innerText || row.textContent || '')
-      .split(/\n+/).map(clean).filter(Boolean);
-    var value = values.find(function(item){ return /^\d+$/.test(item); }) || '';
-    return Number(value || 0);
-  }
-  function center(el){
-    var rect = el.getBoundingClientRect();
-    return JSON.stringify({
-      ok:true,
-      x:rect.left + rect.width / 2,
-      y:rect.top + rect.height / 2
-    });
-  }
-""" + selection_model_helpers_js()
-
-
 def _dialog_helpers_js() -> str:
-    return _common_page_helpers_js() + r"""
+    return split_page_helpers_js() + r"""
   function currentDialog(target){
     var dialogs = Array.from(document.querySelectorAll(
       '[role="dialog"].el-dialog[aria-label="混合拆分"]'
@@ -972,6 +961,9 @@ def _finish_report(
     steps: list[AuditStep],
     log_store: AuditExecutionLogStore | None,
     split_confirmation_clicked: bool = False,
+    split_confirmation_attempted: bool = False,
+    verified_ids: tuple[str, ...] = (),
+    audit_attempted: bool = False,
 ) -> SplitOrderReport:
     report = SplitOrderReport(
         execution_id=execution_id,
@@ -982,6 +974,10 @@ def _finish_report(
         confirmation_reference_id=confirmation_reference_id,
         state=state,
         steps=tuple(steps),
+        split_completed=bool(verified_ids),
+        result_system_order_ids=verified_ids,
+        audit_submission_attempted=audit_attempted,
+        split_confirmation_attempted=split_confirmation_attempted,
         split_confirmation_clicked=split_confirmation_clicked,
     )
     if log_store is not None:

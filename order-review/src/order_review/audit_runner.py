@@ -438,6 +438,19 @@ def selection_model_helpers_js() -> str:
 """
 
 
+CHECKBOX_VISIBLE_JS = r"""
+  function checkboxVisible(input){
+    if (visible(input)) return true;
+    var wrapper = input.parentElement;
+    var rect = input.getBoundingClientRect();
+    var style = getComputedStyle(input);
+    return wrapper && wrapper.matches('span.check') && visible(wrapper) &&
+      rect.width > 0 && rect.height > 0 && style.display !== 'none' &&
+      style.visibility !== 'hidden';
+  }
+"""
+
+
 def build_select_target_order_js(
     target_system_order_id: str,
     *,
@@ -476,15 +489,7 @@ def build_select_target_order_js(
       'input.J_Checkbox[data-name="check_select_item"]'
     ))));
   }}
-  function checkboxVisible(input){{
-    if (visible(input)) return true;
-    var wrapper = input.parentElement;
-    var rect = input.getBoundingClientRect();
-    var style = getComputedStyle(input);
-    return wrapper && wrapper.matches('span.check') && visible(wrapper) &&
-      rect.width > 0 && rect.height > 0 && style.display !== 'none' &&
-      style.visibility !== 'hidden';
-  }}
+  {CHECKBOX_VISIBLE_JS}
   function checked(row){{ return boxes(row).some(function(box){{ return box.checked; }}); }}
   {selection_model_helpers_js()}
   function footerCounts(){{
@@ -597,11 +602,7 @@ def build_select_target_order_js(
 }})()"""
 
 
-def build_prepare_audit_menu_trigger_js(target_system_order_id: str) -> str:
-    return _build_prepare_menu_js(
-        target_system_order_id,
-        marker="PREPARE_MENU_TRIGGER",
-        body=r"""
+AUDIT_MENU_TRIGGER_JS = r"""
   var toolbars = Array.from(document.querySelectorAll('.toolbar-list-item'))
     .filter(function(el){
       return visible(el) &&
@@ -614,15 +615,18 @@ def build_prepare_audit_menu_trigger_js(target_system_order_id: str) -> str:
   });
   if (triggers.length !== 1) return JSON.stringify({ok:false,error:'TRIGGER_NOT_UNIQUE'});
   return center(triggers[0]);
-""",
+"""
+
+
+def build_prepare_audit_menu_trigger_js(target_system_order_id: str) -> str:
+    return _build_prepare_menu_js(
+        target_system_order_id,
+        marker="PREPARE_MENU_TRIGGER",
+        body=AUDIT_MENU_TRIGGER_JS,
     )
 
 
-def build_prepare_ordinary_audit_item_js(target_system_order_id: str) -> str:
-    return _build_prepare_menu_js(
-        target_system_order_id,
-        marker="PREPARE_ORDINARY_AUDIT",
-        body=r"""
+ORDINARY_AUDIT_ITEM_JS = r"""
   var menus = Array.from(document.querySelectorAll('.toolbar-sub_list')).filter(visible);
   if (menus.length !== 1) return JSON.stringify({ok:false,error:'MENU_NOT_VISIBLE'});
   var ordinary = Array.from(menus[0].querySelectorAll('[data-name="batch_audit"]'))
@@ -633,7 +637,14 @@ def build_prepare_ordinary_audit_item_js(target_system_order_id: str) -> str:
     return JSON.stringify({ok:false,error:'AUDIT_ITEMS_NOT_UNIQUE'});
   }
   return center(ordinary[0]);
-""",
+"""
+
+
+def build_prepare_ordinary_audit_item_js(target_system_order_id: str) -> str:
+    return _build_prepare_menu_js(
+        target_system_order_id,
+        marker="PREPARE_ORDINARY_AUDIT",
+        body=ORDINARY_AUDIT_ITEM_JS,
     )
 
 

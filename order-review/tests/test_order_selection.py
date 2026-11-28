@@ -9,6 +9,7 @@ from order_review.audit_runner import (
     build_prepare_confirm_js,
     build_select_target_order_js,
 )
+from order_review.split_audit import build_split_audit_js
 from order_review.split_runner import (
     build_prepare_mixed_split_item_js,
     build_prepare_secondary_confirm_js,
@@ -25,6 +26,18 @@ const target = 'SYSTEM-1';
 const page = [target, 'SYSTEM-2', 'SYSTEM-3'];
 const proxy = {_tradeCollection:{id_list:page}, _selected_item_ids:[...setup.selected]};
 const clicks = [];
+Object.defineProperty(global, 'performance', {value:{timeOrigin:100}});
+const auditConfirm = {...node(), innerText:'确定', contains: el => el === auditConfirm,
+  click: () => clicks.push('audit-confirm')};
+const dialog = {...node(), querySelectorAll:selector => {
+  if (selector === '.el-message-box__title') return [{...node(), innerText:'提示'}];
+  if (selector === 'button') return [auditConfirm,{...node(),innerText:'取消'}];
+  if (selector.includes('radio')) return [
+    {value:'1', checked:!setup.queryScope, closest:()=>({...node(),innerText:'处理列表页勾选的订单 已勾选 '+(setup.dialogCount ?? 2)+' 条订单'})},
+    {value:'2', checked:!!setup.queryScope, closest:()=>({...node(),innerText:'处理查询结果中的订单'})},
+  ];
+  return [];
+}};
 let now = 0;
 Date.now = () => now;
 global.setTimeout = (callback, ms) => { now += ms; callback(); };
@@ -91,11 +104,13 @@ global.document = {
   title:'快麦ERP--待审核订单',
   visibilityState:'visible',
   elementFromPoint(x,y) {
+    if (setup.auditDialog) return auditConfirm;
     if (y === 25) return trigger;
     if (y === 75) return setup.coveredItem ? other : mixed;
     return null;
   },
   querySelectorAll(selector){
+    if (setup.auditDialog && selector.startsWith('[role="dialog"]')) return [dialog];
     if (selector === '.module-trade-list-item') return [first];
     if (selector === '.trade-footer-bar-vue-wrap') return [footer];
     if (selector === '.module-trade-taskbar-inner.J_Taskbar' && setup.mixedAction) return [taskbar];
@@ -214,3 +229,27 @@ def test_split_menu_rejects_ambiguous_hidden_or_covered_controls(setup, builder,
     report = run_action({"selected": [TARGET], "mixedAction": "trade_split_by_mixed", **setup}, builder(TARGET))
     assert report["result"] == {"ok": False, "error": error}
     assert not report["clicks"]
+
+@pytest.mark.parametrize(("setup", "can_submit"), [
+    ({}, True),
+    ({"selected": [TARGET, "SYSTEM-3"]}, False),
+    ({"selected": [TARGET, OTHER, "UNMOUNTED"]}, False),
+    ({"missingModel": True}, False),
+    ({"visibleChecked": False}, False),
+    ({"dialogCount": 1}, False),
+    ({"queryScope": True}, False),
+])
+def test_split_audit_confirms_only_matching_model_and_dialog(setup, can_submit):
+    action = build_split_audit_js("confirm", [TARGET, OTHER], "https://erp.test/#/trade/toaudit/test", 100)
+    reply = run_action({"selected": [TARGET, OTHER], "auditDialog": True, **setup}, action)
+    assert reply["result"]["ok"] is can_submit
+    assert reply["clicks"] == (["audit-confirm"] if can_submit else [])
+
+def test_split_dialog_pointer_target_is_read_only_and_submission_rechecks_scope():
+    args = [TARGET, OTHER], "https://erp.test/#/trade/toaudit/test", 100
+    page = {"selected": [TARGET, OTHER], "auditDialog": True}
+    point = run_action(page, build_split_audit_js("dialog", *args))
+    assert point["result"]["ok"] and "x" in point["result"] and "y" in point["result"]
+    assert point["clicks"] == []
+    changed = run_action({**page, "selected": [TARGET, "SYSTEM-3"]}, build_split_audit_js("confirm", *args))
+    assert not changed["result"]["ok"] and changed["clicks"] == []

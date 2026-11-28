@@ -882,6 +882,58 @@ def test_historical_package_module_repeat_count_uses_observed_same_order_limit(
     assert unsupported.recommendations.candidates == ()
 
 
+def test_composed_candidates_keep_the_most_whole_current_orders(tmp_path, monkeypatch):
+    repository = JsonCaseRepository(tmp_path / "cases.json")
+    for quantity in (20, 25, 30):
+        save_standard_module_evidence(repository, name="A", quantity=quantity, prefix=f"H{quantity}")
+    previous = SourceSnapshot.from_order_snapshot(make_order("repeated-25", 50))
+    product_id = previous.products[0].source_product_id
+    repeated = (PackageDraft.split(previous)
+                .set_quantity("package-1", product_id, 25, source=previous)
+                .set_quantity("package-2", product_id, 25, source=previous))
+    repository.confirm(previous, repeated.confirm(previous), Decision(source=DecisionSource.MANUAL))
+    cases = repository.list_cases()
+
+    def candidates(quantities):
+        source = SourceSnapshot.from_order_snapshot(make_grouped_order([
+            (f"current-{i}", [("A", q)]) for i, q in enumerate(quantities)
+        ]))
+        result = find_recommendations(source, cases)
+        sizes = set()
+        for candidate in result.candidates:
+            draft = apply_recommendation(source, candidate)
+            plan = draft.confirm(source)
+            refs = [source.product_by_id[it.source_product_id].platform_order_number
+                    for package in plan.packages for it in package.items]
+            assert sorted(refs) == sorted(source.platform_order_numbers)
+            sizes.add(tuple(sorted(package.total_quantity for package in plan.packages)))
+        return sizes, result.conflict
+
+    assert candidates([10] * 5) == ({(20, 30)}, False)
+    # 20+30 需要跳过第一笔 5 才能保住整单。两种组合都能做到，仍须让用户选。
+    assert candidates([5, 20, 5, 20]) == ({(20, 30), (25, 25)}, True)
+    # 先比较全部最少包数组合，即使更好的组合在旧的展示上限之外。
+    monkeypatch.setattr("order_review.recommendations.MAX_COMPOSITION_CANDIDATES", 1)
+    assert candidates([25, 25]) == ({(25, 25)}, False)
+
+
+def test_composition_preserves_all_skus_and_repeated_rows_of_each_child(tmp_path):
+    repository = JsonCaseRepository(tmp_path / "cases.json")
+    for key in ("A", "B"):
+        save_standard_module_evidence(repository, name=key, quantity=5, prefix=key)
+    for quantities in ((3, 2), (2, 3)):
+        save_combo_module_evidence(repository, quantities=quantities, prefix=f"mix-{quantities[0]}")
+    source = SourceSnapshot.from_order_snapshot(make_grouped_order([
+        ("first", [("A", 1), ("A", 2), ("B", 2)]), ("second", [("B", 3), ("A", 2)]),
+    ]))
+    result = find_recommendations(source, repository.list_cases())
+    assert len(result.candidates) == 1 and not result.conflict
+    plan = apply_recommendation(source, result.candidates[0]).confirm(source)
+    owners = [{source.product_by_id[item.source_product_id].platform_order_number for item in pack.items}
+              for pack in plan.packages]
+    assert {"first"} in owners and {"second"} in owners and len(owners) == 2
+
+
 def test_historical_package_composition_search_exposes_minimum_conflicts():
     solutions = _find_minimum_composition_solutions(
         (1, 1, 1, 1),

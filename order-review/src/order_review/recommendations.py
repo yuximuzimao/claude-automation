@@ -26,7 +26,7 @@ from .package_plan import (
     SourceSnapshot,
 )
 from .package_equivalence import PACKAGE_EQUIVALENCE_KEY_PREFIX
-from .source_packing import plan_quality
+from .source_packing import MAX_SOURCES, plan_quality
 
 
 RECOMMENDATION_ALGORITHM_VERSION = 1
@@ -437,13 +437,30 @@ def find_historical_package_composition_recommendations(
         tuple(dict(module.signature).get(key, 0) for key in current_keys)
         for module in modules
     )
-    solutions = _find_minimum_composition_solutions(
-        current_totals,
-        module_vectors,
-        tuple(module.max_repetitions for module in modules),
-    )
+    limits = tuple(module.max_repetitions for module in modules)
+    groups: dict[int, Counter] = {}
+    if all(product.platform_order_number.strip() for product in source.products):
+        slots = _source_slots(source, use_package_equivalence=True)
+        for product in source.products:
+            group = groups.setdefault(slots[product.source_product_id], Counter())
+            group[product.package_match_key] += product.quantity
+    compare_sources = 1 < len(groups) <= MAX_SOURCES
+    source_plans = {}
+    try:
+        solutions = _find_minimum_composition_solutions(
+            current_totals, module_vectors, limits, all_ties=compare_sources,
+        )
+        if compare_sources:
+            source_plans = _least_split_compositions(groups, current_keys, module_vectors, solutions)
+    except _CompositionSearchLimit:
+        # 无法比较完整集合时，保留原有候选让用户选择，不能将部分结果升级为唯一推荐。
+        solutions = _find_minimum_composition_solutions(current_totals, module_vectors, limits)
+        source_plans = {}
+    if source_plans:
+        solutions = tuple(source_plans)
     candidates: list[RecommendationCandidate] = []
     for solution in solutions:
+        source_packages = source_plans.get(solution, ())
         raw_packages = tuple(
             RecommendationPackage(
                 items=tuple(
@@ -454,10 +471,10 @@ def find_historical_package_composition_recommendations(
             for module_index in solution
         )
         packages = _project_template_names(source, raw_packages)
-        algorithm_version = _composition_algorithm_version(packages)
+        algorithm_version = _composition_algorithm_version(source_packages or packages)
         rule_id = _rule_id(
             source,
-            packages,
+            source_packages or packages,
             MATCH_HISTORICAL_PACKAGE_COMPOSITION,
         )
         source_case_ids = tuple(
@@ -476,6 +493,7 @@ def find_historical_package_composition_recommendations(
                 rule_id=rule_id,
                 match_type=MATCH_HISTORICAL_PACKAGE_COMPOSITION,
                 packages=packages,
+                source_packages=source_packages,
                 source_case_ids=source_case_ids,
                 usage_count=len(source_case_ids)
                 + (stats.direct_use_count if stats else 0),
@@ -524,10 +542,96 @@ def _latest_cases_per_order(
     return tuple(latest.values())
 
 
+class _CompositionSearchLimit(Exception):
+    pass
+
+
+def _least_split_compositions(groups, keys, module_vectors, solutions):
+    """在固定的历史包裹内容内分配本单子单，保留拆单数最少的全部同包数解。"""
+    slots = tuple(groups)
+    goods = tuple(tuple(groups[slot][key] for key in keys) for slot in slots)
+    states = 0
+
+    def spend():
+        nonlocal states
+        states += 1
+        if states > MAX_COMPOSITION_SEARCH_STATES:
+            raise _CompositionSearchLimit
+
+    winners = {}
+    fewest = len(slots) + 1
+    for solution in solutions:
+        capacities = tuple(module_vectors[i] for i in solution)
+        assignment = _place_whole_orders(goods, capacities, spend)
+        splits = assignment.count(None)
+        if splits > fewest:
+            continue
+        if splits < fewest:
+            winners.clear()
+            fewest = splits
+
+        if len(winners) >= MAX_COMPOSITION_CANDIDATES:
+            continue
+
+        # 先按搜索结果预留整单，再让待拆子单逐商品填补余量。
+        room = [list(capacity) for capacity in capacities]
+        items = [[] for _ in capacities]
+        whole_first = sorted(range(len(slots)), key=lambda index: assignment[index] is None)
+        for index in whole_first:
+            box = assignment[index]
+            eligible = range(len(room)) if box is None else (box,)
+            for key_index, remaining in enumerate(goods[index]):
+                for box_index in eligible:
+                    if not remaining:
+                        break
+                    take = min(remaining, room[box_index][key_index])
+                    if take:
+                        room[box_index][key_index] -= take
+                        remaining -= take
+                        items[box_index].append(RecommendationItem(keys[key_index], "", take, slots[index]))
+        winners[solution] = tuple(RecommendationPackage(tuple(rows)) for rows in items)
+    return winners
+
+
+def _place_whole_orders(goods, capacities, spend):
+    """整笔放入每个可行包，或暂留待拆；最少暂留数即最少拆单数。"""
+    best = (None,) * len(goods)
+    fewest = len(goods)
+    seen = {}
+
+    def search(i, room, placements, skipped):
+        nonlocal best, fewest
+        if skipped >= fewest:
+            return
+        if i == len(goods):
+            fewest, best = skipped, placements
+            return
+        state = i, tuple(sorted(room))
+        if seen.get(state, len(goods) + 1) <= skipped:
+            return
+        seen[state] = skipped
+        spend()
+        tried = set()
+        for box, capacity in enumerate(room):
+            if capacity in tried or not _vector_fits(goods[i], capacity):
+                continue
+            tried.add(capacity)
+            rest = tuple(a - b for a, b in zip(capacity, goods[i]))
+            search(i + 1, room[:box] + (rest,) + room[box + 1:], (*placements, box), skipped)
+            if fewest == skipped:
+                return
+        search(i + 1, room, (*placements, None), skipped + 1)
+
+    search(0, capacities, (), 0)
+    return best
+
+
 def _find_minimum_composition_solutions(
     target: tuple[int, ...],
     module_vectors: tuple[tuple[int, ...], ...],
     module_limits: tuple[int, ...] | None = None,
+    *,
+    all_ties: bool = False,
 ) -> tuple[tuple[int, ...], ...]:
     if module_limits is None:
         module_limits = tuple(1 for _ in module_vectors)
@@ -543,9 +647,6 @@ def _find_minimum_composition_solutions(
     )
     state_count = 0
 
-    class SearchLimitReached(RuntimeError):
-        pass
-
     @lru_cache(maxsize=None)
     def solve(
         remaining: tuple[int, ...],
@@ -554,7 +655,7 @@ def _find_minimum_composition_solutions(
         nonlocal state_count
         state_count += 1
         if state_count > MAX_COMPOSITION_SEARCH_STATES:
-            raise SearchLimitReached
+            raise _CompositionSearchLimit
         if not any(remaining):
             return ((),)
 
@@ -603,12 +704,23 @@ def _find_minimum_composition_solutions(
                     solutions = {solution}
                 elif len(solution) == best_length:
                     solutions.add(solution)
+        if all_ties:
+            # 展示数量的上限只能在比较子单完整性之后应用。缓存的方案总量同样有界。
+            state_count += len(solutions)
+            if state_count > MAX_COMPOSITION_SEARCH_STATES:
+                raise _CompositionSearchLimit
+            return tuple(sorted(solutions))
         return tuple(sorted(solutions)[: MAX_COMPOSITION_CANDIDATES + 1])
 
     try:
-        return solve(target, module_limits)[:MAX_COMPOSITION_CANDIDATES]
-    except SearchLimitReached:
+        solutions = solve(target, module_limits)
+        return solutions if all_ties else solutions[:MAX_COMPOSITION_CANDIDATES]
+    except _CompositionSearchLimit:
+        if all_ties:
+            raise
         return ()
+    finally:
+        solve.cache_clear()
 
 
 def _vector_fits(vector: tuple[int, ...], remaining: tuple[int, ...]) -> bool:
@@ -962,6 +1074,8 @@ def _capacity_algorithm_version(
 def _composition_algorithm_version(
     packages: tuple[RecommendationPackage, ...],
 ) -> int:
+    if any(item.source_slot for package in packages for item in package.items):
+        return SOURCE_AWARE_RECOMMENDATION_ALGORITHM_VERSION
     if any(
         _is_package_equivalence_key(item.match_key)
         for package in packages
