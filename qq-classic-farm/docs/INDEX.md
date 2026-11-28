@@ -37,7 +37,7 @@
 - ../scripts/farm_harvest_once.py：实种记录校验、四格固定点和手形「一键收获」。
 - ../scripts/farm_sweet_potato_reward.py / ../assets/ui/harvest/：QQ 蜜薯活动收获弹层识别与关闭。
 - ../tests/test_harvest_record.py：记录拒绝、施肥失败停止及固定点点击的无输入测试。
-- ../scripts/farm_plant_once.py：普通种植与四格混种，默认读取唯一计划 ../data/operation-plan.json。
+- ../scripts/farm_plant_once.py：普通种植、四格混种及选种栏定位，默认读取唯一计划 ../data/operation-plan.json。坐标规则见 gameplay-rules.md，页码与落点回归见 ../tests/test_qq_round_radish.py。
 - ../scripts/farm_radish_restock.py 与 ../assets/ui/shop/qq-white-radish.png：QQ 白萝卜补货与首格识别模板。
 - ../scripts/farm_radish_xp.py：QQ 白萝卜 5 轮 `种植 → 普通肥 → 有机肥 → 收获` 循环。
 - ../scripts/farm_release_input.swift：动作进程组停止后的左键释放清理。

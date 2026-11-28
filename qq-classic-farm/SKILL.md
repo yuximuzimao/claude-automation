@@ -104,4 +104,4 @@
 | `tests/test_share_once.py` / `tests/test_batch_m1.py` | 分享流程无输入测试与CGEvent输入保护测试 |
 | `scripts/farm_hamster_once.py` | 仓鼠识别与购买 |
 | `../docs/reminders.md` | 共享 Mac 提醒事项接入协议 |
-| `docs/archive/README.md` | 历史阶段索引（含开窗、收种与单次任务归档） |
+| `docs/archive/README.md` | 开窗、收种、选种识别与单次任务的历史阶段索引 |

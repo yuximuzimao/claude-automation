@@ -44,7 +44,9 @@ def picker_anchor(image, template, picker):
     point, score = match(image, template, picker["search_rect_xyxy_exclusive"])
     if score < MATCH_THRESHOLD:
         raise ValueError("FIRST_PICKER_PAGE_NOT_FOUND")
-    return point
+    # QQ centers the page label, so a wider denominator shifts its prefix without moving the controls.
+    x, y = point
+    return picker.get("control_anchor_x", x), y
 
 
 def shifted(point, offset):

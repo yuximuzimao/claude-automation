@@ -44,6 +44,30 @@ def test_radish_default_is_five_full_fields():
     assert DEFAULT_ROUNDS * RADISH_BATCH == 120
 
 
+@pytest.mark.parametrize("page_prefix_x", [297, 292])
+def test_qq_picker_controls_stay_aligned_when_page_count_widens(page_prefix_x):
+    import numpy as np
+    from farm_plant_once import TEMPLATES, load_gray, picker_anchor, seed_slot_offset, shifted
+
+    anchors = json.loads((ROOT / "data/ui-anchors.json").read_text())
+    picker = anchors["fixed_points"]["scenes"]["planting-switch"]["platforms"]["qq"]
+    width, height = picker["canvas_size"]
+    image = np.zeros((height, width), dtype=np.float32)
+    prefix = load_gray(TEMPLATES / "qq-page-prefix.png")
+    prefix_height, prefix_width = prefix.shape
+    page_prefix_y = 747
+    image[page_prefix_y:page_prefix_y + prefix_height, page_prefix_x:page_prefix_x + prefix_width] = prefix
+
+    anchor = picker_anchor(image, prefix, picker)
+
+    assert shifted(anchor, picker["previous_page_offset"]) == (33, 686)
+    assert shifted(anchor, picker["next_page_offset"]) == (570, 686)
+    assert shifted(anchor, seed_slot_offset(picker, 1, 1)) == (302, 686)
+    assert [shifted(anchor, seed_slot_offset(picker, slot)) for slot in range(1, 6)] == [
+        (109, 686), (206, 686), (302, 686), (400, 686), (498, 686)
+    ]
+
+
 def test_monthly_restock_is_thirty_seven_max_purchases():
     assert DEFAULT_PURCHASES == 37
     assert DEFAULT_PURCHASES * 99 == 3663
