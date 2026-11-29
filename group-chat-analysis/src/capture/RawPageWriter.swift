@@ -44,7 +44,7 @@ func writeRawPageAtomically(_ page: RawCapturePage, to path: String) throws {
     }
 }
 
-private func fsyncPath(_ url: URL) throws {
+func fsyncPath(_ url: URL) throws {
     let descriptor = open(url.path, O_RDONLY)
     guard descriptor >= 0 else {
         throw RawPageWriterError.syncFailed(url.path)
@@ -55,7 +55,7 @@ private func fsyncPath(_ url: URL) throws {
     }
 }
 
-private func fsyncDirectory(_ url: URL) throws {
+func fsyncDirectory(_ url: URL) throws {
     let descriptor = open(url.path, O_RDONLY)
     guard descriptor >= 0 else {
         throw RawPageWriterError.syncFailed(url.path)

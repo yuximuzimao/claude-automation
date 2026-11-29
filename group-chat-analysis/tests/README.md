@@ -19,13 +19,19 @@
 - `message_type` / `timestamp_text` 兼容性与两条最小重叠强锚点；
 - capture 页“新→旧”到最终消息“旧→新”的方向转换；
 - batch-state v4：`pending_capture`、每群 `capture_complete`、`batch_kind/start_anchor`、旧 schema 拒绝、页恢复点、状态转换和连续锚点门禁；
-- 唯一 runner 的 pending/raw reconcile、stray raw 拒绝、普通 full/incremental 的 pending scroll 硬停，以及 history-date 自动 rewind→双 durable 连续重锚定→逐页 replay→清 pending→重读失败页的故障注入；history-date CLI 的稳定默认 batch/runtime/页预算、目标日期 finalization 审计，以及 background 仍复用正式 runner/全局互斥锁；
+- 唯一 runner 的 pending/raw reconcile、stray raw 拒绝、普通 full/incremental 的 pending scroll 硬停，以及 history-date 自动 rewind→双 durable 连续重锚定→逐页 replay→清 pending→重读失败页的故障注入；history-date CLI 的稳定默认 batch/runtime/页预算、目标日期 finalization 审计，以及 background 仍复用正式 runner/后台 PID 检查；
 - incremental：连续 anchor 停止/裁剪、重复 anchor 取最早匹配、双群新 batch 重开历史窗口、分片续跑不重开、0/1 新消息、历史边界先于 anchor 硬停、completed 本地重建；
 - canonical messages 原子/幂等提交与 messages→completed→current 崩溃恢复；
 - current.md 构建顺序；
 - message-record 校验与 Schema 结构真值同步。
 
 这类测试应该可重复、无需启动 QQ。
+
+单日采集循环的离线故障注入见 `test_inline_scroll_recovery.py`。通过正式入口模拟截图进程状态码、离线识字和滚轮，核对基准消息库及收件箱、旧截图进程关闭、新进程重读、同页恢复上限、末端连续计数和失败现场保留。
+
+截图重定位的合成反例见 `test_pending_scroll_recovery.py`，覆盖上下偏移、相邻页共有正文、反向和跳页、重复画面、空白及局部相同内容。真实图对与留一页接续验证保存在本机诊断目录，入口见 CURRENT。
+
+截图模式的故障注入见 `test_saved_frames.py`，覆盖旧 raw 与新截图混用、截图提交后中断、离线 OCR 提交后重跑、校验和损坏、孤立截图及同 runtime 互斥。
 
 ## 2. 本地采集适配器测试
 
@@ -81,4 +87,5 @@ GPT分析属于后续独立验收，不用“摘要看起来不错”代替采�
 - `test_system_qa_decisions.py`：系统指纹失效、重复/时效校验、撤回独立持久化、旧页指纹拒绝及真实renderer JavaScript人工优先契约。
 
 - `test_reading_batches.py`：真实lineage新增差集、三日完整切换、旧批留存、seen独立与父Silver冻结上下文。
+- `test_capture_window.py`：窗口起止、跳过已完成日期、局部恢复、单页配置约束及售后避让。
 - `test_runtime_deadline.py`：时钟回拨、子孙进程组截止保留 pending、过期发布拒绝。

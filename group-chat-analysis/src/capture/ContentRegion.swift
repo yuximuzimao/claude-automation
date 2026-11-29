@@ -109,7 +109,7 @@ struct ContentRegionLocator {
 
     static func isDateSeparator(_ text: String) -> Bool {
         text.range(
-            of: #"^\s*\d{4}[/-]\d{1,2}[/-]\d{1,2}\s*$"#,
+            of: #"^\s*(?:(?:\d{4}\s*[年/-]\s*)?\d{1,2}\s*[月/-]\s*\d{1,2}\s*日?|今天|昨天|前天)\s*$"#,
             options: .regularExpression
         ) != nil
     }

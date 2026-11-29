@@ -10,6 +10,7 @@ from typing import Callable
 
 from src.store import BatchStateStore
 
+from .saved_frames import has_page
 from .swift_sources import OPEN_HISTORY_SOURCES, SELECT_HISTORY_DATE_SOURCES
 from .run_capture import (
     CaptureRunConfig,
@@ -43,6 +44,8 @@ class FullCaptureConfig:
     boundary_confirmations: int = 2
     max_new_pages_per_run: int = 20
     history_date: str | None = None
+    short_step_page: int | None = None
+    short_step_pixels: int | None = None
 
 
 HistoryOpener = Callable[[GroupTarget], None]
@@ -90,6 +93,7 @@ def load_local_full_capture_config(
             runtime_root=runtime_root,
             max_new_pages_per_run=max_new_pages_per_run,
             history_date=history_date,
+            boundary_confirmations=5 if history_date else 2,
         )
     except (KeyError, TypeError, ValueError) as exc:
         raise ValueError("local capture config fields are invalid") from exc
@@ -159,20 +163,15 @@ class FullCaptureRunner:
                 if state["status"] in {"completed", "analyzed"}:
                     return self._runner_for(self.config.groups[0]).run()
                 pending = state["pending_capture"]
-                if (
-                    self.config.history_date is not None
-                    and pending is not None
-                    and pending["mode"] == "scroll"
-                    and not self._pending_raw_path(pending).exists()
-                ):
-                    target = next(
-                        item for item in self.config.groups if item.group_key == pending["group_key"]
-                    )
-                    self._runner_for(target).recover_pending_scroll_by_reanchor()
-                    state = self.state_store.load()
-                    if state is None:
-                        raise RecoveryRequired("pending-scroll recovery lost batch state")
-                self._preflight_pending_without_ui(state)
+                if pending and pending["mode"] == "scroll" and not has_page(self._pending_raw_path(pending)):
+                    if self.config.history_date is None:
+                        raise RecoveryRequired(
+                            "pending scroll has no durable target raw page; refusing to switch/open QQ"
+                        )
+                    # A history-day batch has one group. Enter its capture loop directly,
+                    # sharing the per-page recovery limit without reopening the history window.
+                    print(f"PENDING_SCROLL page={pending['page_index']} source=startup", flush=True)
+                    return self._runner_for(self.config.groups[0]).run()
 
         for target in self.config.groups:
             state = self.state_store.load()
@@ -184,7 +183,7 @@ class FullCaptureRunner:
                 if pending is not None and pending["group_key"] != target.group_key:
                     continue
                 should_open = progress is None or progress["last_page_index"] is None
-                if pending is not None and self._pending_raw_path(pending).exists():
+                if pending is not None and has_page(self._pending_raw_path(pending)):
                     should_open = False
             else:
                 should_open = True
@@ -212,16 +211,6 @@ class FullCaptureRunner:
             return self._runner_for(self.config.groups[-1]).run()
         raise RecoveryRequired("full capture stopped before all configured groups completed")
 
-    def _preflight_pending_without_ui(self, state: dict) -> None:
-        pending = state["pending_capture"]
-        if pending is None:
-            return
-        raw_path = self._pending_raw_path(pending)
-        if pending["mode"] == "scroll" and not raw_path.exists():
-            raise RecoveryRequired(
-                "pending scroll has no durable target raw page; refusing to switch/open QQ until recovery has succeeded"
-            )
-
     def _pending_raw_path(self, pending: dict) -> Path:
         return (
             self.runtime_root
@@ -246,9 +235,12 @@ class FullCaptureRunner:
                 scroll_pixels=self.config.scroll_pixels,
                 runtime_root=self.config.runtime_root,
                 batch_group_keys=tuple(item.group_key for item in self.config.groups),
-                boundary_confirmations=self.config.boundary_confirmations,
+                boundary_confirmations=max(5, self.config.boundary_confirmations),
                 max_new_pages=self.config.max_new_pages_per_run,
                 expected_message_date=self.config.history_date,
+                short_step_page=self.config.short_step_page,
+                short_step_pixels=self.config.short_step_pixels,
+                defer_ocr=True,
             ),
             step_executor=self.step_executor,
             now=self.now,

@@ -105,6 +105,32 @@ class BatchAssemblyTests(unittest.TestCase):
         self.assertIn("仍然可见的正文", result.records[-1]["content_text"])
         self.assertIsNone(result.records[-1]["sender_display"])
 
+    def test_long_image_keeps_neighbouring_chat_and_excludes_small_image_text(self) -> None:
+        before = capture_page(0, message_lines("甲", "09:03", "图前", 0.70, 0.66))
+        empty = capture_page(1, [("2026/01/01", 0.82, 0.014)])
+        empty["blocks"][0]["bbox"]["x"] = 0.01
+        image = capture_page(2, [(f"图内文字{i}", 0.70 - i * 0.018, 0.011) for i in range(4)])
+        for item in image["blocks"]:
+            item["confidence"] = 0.3
+        image["blocks"].append(block(4, "2026/01/01", 0.82, 0.014, x=0.01))
+        after = capture_page(3, message_lines("乙", "09:00", "图后", 0.70, 0.66))
+        records = assemble_capture_pages([before, empty, image, after]).records
+        self.assertEqual([r["message_type"] for r in records], ["text", "unknown", "text"])
+        self.assertEqual((records[0]["content_text"], records[-1]["content_text"]), ("图后", "图前"))
+        self.assertIsNone(records[1]["sender_display"])
+        self.assertEqual(records[0]["message_date"], "2026-01-01")
+        self.assertNotIn("图内文字", records[1]["content_text"])
+
+        # A capture starting inside the image has the same local font reference.
+        self.assertEqual(assemble_capture_pages([image, after]).records[-1]["message_type"], "unknown")
+
+        # Low confidence alone cannot suppress ordinary-sized anonymous text.
+        for item in image["blocks"][:-1]:
+            item["bbox"]["height"] = 0.022
+        records = assemble_capture_pages([before, empty, image, after]).records
+        self.assertIn("图内文字", records[1]["content_text"])
+        self.assertEqual(records[1]["message_type"], "text")
+
     def test_group_page_indices_may_start_after_zero_but_must_stay_contiguous(self) -> None:
         first = capture_page(3, message_lines("甲", "09:01", "正文A", 0.60, 0.56))
         second = capture_page(4, message_lines("乙", "09:00", "正文B", 0.60, 0.56))

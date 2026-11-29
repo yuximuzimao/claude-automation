@@ -44,6 +44,20 @@ class RuntimeDeadlineTests(unittest.TestCase):
             time.sleep(1.3)
             self.assertFalse(marker.exists())
 
+    def test_child_cannot_cross_cutoff_while_preflight_blocks(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            marker = root / "late-effect"
+            end = (dt.datetime.now(dt.timezone.utc) + dt.timedelta(seconds=.3)).isoformat()
+            code = "import time,pathlib,sys;time.sleep(.5);pathlib.Path(sys.argv[1]).touch()"
+            def slow_probe(pid):
+                if pid is not None:
+                    time.sleep(.65)
+            with self.assertRaises(DeadlineExceeded):
+                run_bounded([sys.executable, "-c", code, str(marker)], deadline=Deadline(end),
+                            cwd=root, log=root/"log", preflight=slow_probe)
+            self.assertFalse(marker.exists())
+
     def test_expired_publish_never_moves_pointer(self):
         with tempfile.TemporaryDirectory() as directory, patch.dict(
             os.environ, {'GCA_DEADLINE_UTC': '2000-01-01T00:00:00+00:00'}

@@ -10,8 +10,10 @@ CAPTURE_LIBRARY_SOURCES: tuple[str, ...] = (
     "src/capture/ContentRegion.swift",
     "src/capture/WindowPreparation.swift",
     "src/capture/ChangeDetector.swift",
+    "src/capture/QQWindowInputGuard.swift",
     "src/capture/QQHistoryCapture.swift",
     "src/capture/RawPageWriter.swift",
+    "src/capture/SavedFrame.swift",
 )
 
 CONVERSATION_LIBRARY_SOURCES: tuple[str, ...] = (
@@ -29,7 +31,6 @@ HISTORY_DATE_LIBRARY_SOURCES: tuple[str, ...] = (
 
 CAPTURE_PURE_LIBRARY_SOURCES: tuple[str, ...] = (
     *CAPTURE_LIBRARY_SOURCES,
-    "src/capture/QQWindowInputGuard.swift",
     "src/capture/ConversationSwitcher.swift",
 )
 

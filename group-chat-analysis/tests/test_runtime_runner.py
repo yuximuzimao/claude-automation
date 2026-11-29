@@ -10,6 +10,7 @@ from unittest.mock import patch
 
 from src.app.run_capture import (
     CaptureNoChange,
+    CaptureRangeExtended,
     CapturePreScrollRejected,
     CaptureRunConfig,
     CaptureRunError,
@@ -114,6 +115,22 @@ class RuntimeRunnerTests(unittest.TestCase):
             step_executor=executor or self.write_page,
             now=self.now,
         )
+
+    def test_loading_more_history_resets_the_end_streak_and_keeps_the_page_slot(self):
+        calls = []
+        def step(cfg, mode, index, output, previous):
+            if index == 1:
+                calls.append(index)
+                if len(calls) == 5:
+                    raise CaptureRangeExtended("verified original page")
+                if len(calls) < 7:
+                    raise CaptureNoChange("no movement")
+            self.write_page(cfg, mode, index, output, previous)
+        self.config = CaptureRunConfig(**{**self.config.__dict__, "boundary_confirmations": 5})
+        r = self.runner(step, page_count=2)
+        self.assertEqual(r.run().pages, 2)
+        self.assertEqual(len(calls), 7)
+        self.assertIsNone(r.state_store.load()["pending_capture"])
 
     def test_history_date_cli_derives_stable_batch_runtime_and_long_page_budget(self) -> None:
         with patch(
@@ -376,6 +393,7 @@ class RuntimeRunnerTests(unittest.TestCase):
         )
 
     def test_pending_scroll_recovery_failure_preserves_original_pending(self) -> None:
+        self.config = CaptureRunConfig(**{**self.config.__dict__, "defer_ocr": True})
         state_store = BatchStateStore(self.runtime / "state" / "batch-state.json")
         state_store.start_batch(
             "batch-1", started_at=self.now(), group_keys=["group-a"]
@@ -410,6 +428,8 @@ class RuntimeRunnerTests(unittest.TestCase):
         with self.assertRaises(RecoveryRequired):
             self.runner(unmatchable_probe, page_count=4).recover_pending_scroll_by_reanchor()
 
+        probe_dir = self.runtime / "diagnostics/pending-scroll-recovery/batch-1/group-a"
+        self.assertTrue((probe_dir / "probe-current-000003.json").is_file())
         state = state_store.load()
         self.assertEqual(state["pending_capture"]["page_index"], 3)
         self.assertEqual(state["pending_capture"]["mode"], "scroll")

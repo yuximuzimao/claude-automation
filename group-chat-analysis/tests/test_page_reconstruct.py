@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import date
 import unittest
 
 from src.normalize.page_reconstruct import (
@@ -119,6 +120,23 @@ class PageReconstructTests(unittest.TestCase):
         message = next(item for item in result.messages if item.sender_display == "玩家甲")
         self.assertEqual(message.content_text, "第一行")
         self.assertTrue(any(fragment.kind == "orphan" and "疑似漏头部" in fragment.text for fragment in result.fragments))
+
+    def test_textless_pages_preserve_date_without_inventing_messages(self) -> None:
+        toolbar = raw_block(0, "全部", 0.02, 0.89, 0.05, 0.02)
+        label = raw_block(1, "昨天", 0.01, 0.82, 0.06, 0.014)
+        first = reconstruct_page(page([toolbar, label]))
+        second = reconstruct_page(page([toolbar]), inherited_date=first.ending_date)
+        for result in (first, second):
+            self.assertEqual(result.ending_date, date(2025, 12, 31))
+            self.assertEqual((result.messages, result.fragments, result.body_height), ((), (), None))
+
+        with self.assertRaises(PageReconstructionError):
+            reconstruct_page(page([]))
+        with self.assertRaises(PageReconstructionError):
+            reconstruct_page(page([toolbar], region_height=0.0))
+        label["text"] = "2026/02/31"
+        with self.assertRaises(PageReconstructionError):
+            reconstruct_page(page([label]))
 
     def test_header_only_page_is_preserved_as_fragments(self) -> None:
         blocks = [

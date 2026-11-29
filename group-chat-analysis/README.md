@@ -8,7 +8,7 @@
 
 - 不注入 QQ、不修改 QQ、不读取/解密 QQ 数据库、不获取密钥、不使用 NapCat/LiteLoader。
 - 采集阶段不发送消息、不操作输入框，不自动改变群设置。
-- OCR 使用 macOS 本地 Apple Vision；截图默认只存在内存，非诊断场景不落盘。
+- 文字识别使用 macOS 本地 Apple Vision。单日和首次全量在私密目录暂存截图，增量默认在内存识别。校验和清理见[存储规则](docs/rules/storage.md)。
 - 群聊原文、昵称、采集状态属于本地私密运行数据，不进入 Git。
 - GPT 默认只读 `runtime/inbox/current.md`；分析时才把该批文字提供给模型。
 - v1 只保证文字信息。图片、语音、文件、表情内容暂不做语义提取。

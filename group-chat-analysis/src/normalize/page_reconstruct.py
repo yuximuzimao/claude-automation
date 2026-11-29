@@ -23,6 +23,7 @@ DATE_RE = re.compile(
     r"(\d{1,2})\s*[月/-]\s*(\d{1,2})\s*日?|"
     r"(今天|昨天|前天))\s*$"
 )
+MEDIA_PLACEHOLDER = "非文字内容（图片/表情等，未解析）"
 HEADER_RE = re.compile(r"^\s*(.*?)\s*[•.]?\s*(\d{1,2}:\d{2})\s*$")
 
 
@@ -113,7 +114,7 @@ class PageFragment:
 class PageReconstruction:
     messages: tuple[PageMessageCandidate, ...]
     fragments: tuple[PageFragment, ...]
-    body_height: float
+    body_height: float | None
     ending_date: date | None = None
 
 
@@ -284,7 +285,7 @@ def _looks_like_date_separator(line: VisualLine, region: BBox) -> bool:
     return relative_left <= 0.03
 
 
-def _estimate_body_height(lines: list[VisualLine], region: BBox) -> float:
+def _estimate_body_height(lines: list[VisualLine], region: BBox) -> float | None:
     samples: list[float] = []
     for index, line in enumerate(lines[:-1]):
         if _header_parts(line.text) is None:
@@ -317,7 +318,7 @@ def _estimate_body_height(lines: list[VisualLine], region: BBox) -> float:
         # instead of failing the entire batch; this height is only structural.
         return median(header_heights) * 1.25
 
-    raise PageReconstructionError("cannot estimate body text height")
+    return None
 
 
 def _is_header(line: VisualLine, body_height: float) -> tuple[str | None, str] | None:
@@ -371,7 +372,7 @@ def _message_from_lines(
         message_date=message_date,
         message_type="unknown" if media_like else "text",
         content_text=(
-            "非文字内容（图片/表情等，未解析）"
+            MEDIA_PLACEHOLDER
             if media_like
             else "\n".join(line.text for line in body)
         ),
@@ -385,11 +386,23 @@ def _message_from_lines(
 def reconstruct_page(page: object, *, inherited_date: date | None = None) -> PageReconstruction:
     page = validate_capture_page(page)
     region = _bbox_from_dict(page["content_region"])
-    lines = build_visual_lines(_parse_blocks(page), region)
-    if not lines:
-        raise PageReconstructionError("capture page has no OCR lines inside content region")
+    blocks = _parse_blocks(page)
+    if not blocks or region.width <= 0 or region.height <= 0:
+        raise PageReconstructionError("capture page lacks OCR or a usable content region")
+    lines = build_visual_lines(blocks, region)
 
     body_height = _estimate_body_height(lines, region)
+    if body_height is None:
+        # The capture adapter verified the pane. It may show only the fixed
+        # date, or no text at all, while scrolling through one long image.
+        current_date = inherited_date
+        for line in lines:
+            parsed = _date_context(line.text, page["captured_at"])
+            if parsed is None:
+                raise PageReconstructionError("invalid date-only capture page")
+            current_date = parsed
+        return PageReconstruction((), (), None, current_date)
+
     header_gap_limit = body_height * 1.5
     bottom_edge_limit = body_height * 1.5
     observed_at = page["captured_at"]
@@ -406,6 +419,7 @@ def reconstruct_page(page: object, *, inherited_date: date | None = None) -> Pag
     current_body: list[VisualLine] = []
     current_date = inherited_date
     seen_valid_header = False
+    date_label_height = None
 
     def add_fragment(kind: str, items: list[VisualLine], sender: str | None = None, time_text: str | None = None) -> None:
         if not items:
@@ -468,6 +482,7 @@ def reconstruct_page(page: object, *, inherited_date: date | None = None) -> Pag
         if parsed_date is not None:
             finish_current()
             current_date = parsed_date
+            date_label_height = line.bbox.height
             if not seen_valid_header:
                 add_fragment("top", leading_orphan)
                 leading_orphan = []
@@ -531,9 +546,23 @@ def reconstruct_page(page: object, *, inherited_date: date | None = None) -> Pag
         current_body.append(line)
 
     finish_current(at_page_end=True)
-    if not seen_valid_header:
-        add_fragment("top", leading_orphan)
-    elif leading_orphan:
+    # A full screen of image OCR has no ordinary body font for comparison.
+    # The verified QQ date label on this same frame supplies a conservative
+    # local scale, including when capture starts partway through an image.
+    image_only = (
+        not seen_valid_header and not fragments and date_label_height is not None
+        and all(line.confidence < 0.5 for line in leading_orphan)
+        and _looks_like_ocr_inside_media(leading_orphan, date_label_height)
+    )
+    if image_only:
+        messages.append(PageMessageCandidate(
+            sender_display=None, timestamp_text=None, timestamp=None,
+            message_type="unknown", content_text=MEDIA_PLACEHOLDER,
+            ocr_confidence=None, observed_at=observed_at, page_index=page_index,
+            bbox=BBox.union(line.bbox for line in leading_orphan),
+            message_date=current_date.isoformat() if current_date is not None else None,
+        ))
+    else:
         add_fragment("top", leading_orphan)
     if middle_orphan:
         add_fragment("orphan", middle_orphan)
@@ -544,6 +573,6 @@ def reconstruct_page(page: object, *, inherited_date: date | None = None) -> Pag
     return PageReconstruction(
         messages=tuple(reversed(messages)),
         fragments=tuple(fragments),
-        body_height=body_height,
+        body_height=None if image_only else body_height,
         ending_date=current_date,
     )

@@ -32,11 +32,11 @@ python3 -m src.app.run_capture ...
 
 进入。`capture-step.swift`、`open-history.swift`、`select-history-date.swift` 都只是该入口内部调用的适配器，不维护第二套 batch/state 流程。
 
-普通 `--full` / `--incremental` 默认每轮最多新增 20 页；达到预算只在 raw 已 durable、`pending_capture=null` 的安全点返回 incomplete。继续时使用同一 batch id。
+普通 `--full` / `--incremental` 默认每轮最多新增 20 页；达到预算只在本页已 durable、`pending_capture=null` 的安全点返回 incomplete。继续时使用同一 batch id。
 
 ## 3. 单日历史补采
 
-当前从入群日期向前补历史时，每个自然日只运行：
+按日补采时，从连续已完成范围后的下一自然日顺序推进。单日命令为：
 
 ```bash
 python3 -m src.app.run_capture \
@@ -44,22 +44,39 @@ python3 -m src.app.run_capture \
   --group-key wow-infinite-time
 ```
 
-需要像长跑 check 一样启动后立即返回时，加 `--background`。它只负责 detached 启动同一个正式 runner，不建立第二套采集逻辑；全局 PID 锁保证任意时刻只能有一个历史后台任务，避免多个日期同时操作 QQ。
+需要像长跑 check 一样启动后立即返回时，加 `--background`。它只负责 detached 启动同一个正式 runner，不建立第二套采集逻辑；启动器检查已登记的后台 PID。同一批次有独占锁，多日任务统一由下面的单个窗口入口串行运行。
 
 `--history-date` 自带以下约束：
 
 1. 自动进入单群 full-capture 语义，不需要另外写 `--full`；
 2. 默认 batch id 为 `history-YYYYMMDD-full`；
 3. 默认 runtime 为 `runtime/history-days/YYYY-MM-DD/`，和日常增量/首次全量分开；
-4. 默认允许单次新增最多 1000 页，适合受监督的整日长跑；每一页仍严格执行 pending → capture side effect → raw durable → record_page，任何安全门禁失败立即停；
+4. 默认允许单次新增最多 1000 页，适合受监督的整日长跑；每一页仍严格执行 pending → 翻页 → 截图与收据落盘 → record_page，任何安全门禁失败立即停；
 5. 第一页前由内部日期适配器安全打开/抬起目标历史窗口，选择目标日期，并同时 OCR 验证筛选字段和聊天区日期；
 6. 已有 durable page 的 incomplete batch 恢复时不重新选日期、不重开窗口，避免把已向历史推进的视口重置；
-7. 仍以连续两次独立 `NO_CHANGE` 确认 QQ 当天当前可取的历史边界；
+7. 以连续五次独立 `NO_CHANGE` 确认 QQ 当天当前可取的历史边界；
 8. finalization 前必须确认 canonical 中已恢复出的 `message_date` / 绝对时间没有落到目标日期之外，否则拒绝 completed。
 
-一天是否完整不要求第一条必须恰好 `00:00`、最后一条必须恰好 `23:59`；当天凌晨或午夜附近本来可能没有发言。完整的机器证据是：目标日期选择已验证、页状态连续、连续两次 `NO_CHANGE`、finalization 日期审计通过、state 为 completed 且 `pending_capture=null`。
+看到 `DESKTOP_RELEASED` 后可以立即使用桌面。此时原命令继续在后台按页识字、重建消息并生成 current.md，结束标志是 `DONE ... status=completed`。分片停止时 state 仍为 incomplete，原批次续跑。若只需验证少量页，用固定页数诊断的 `--defer-ocr` 参数走同一条截图路径，并指定独立 runtime。
 
-补历史时按日期一天一天向入群日推进；每一天都只由日期定位、durable raw、双 `NO_CHANGE` 和 finalization 日期审计共同确定完成状态。
+一天是否完整不要求第一条必须恰好 `00:00`、最后一条必须恰好 `23:59`；当天凌晨或午夜附近本来可能没有发言。完整的机器证据是：目标日期选择已验证、页状态连续、连续五次 `NO_CHANGE`、finalization 日期审计通过、state 为 completed 且 `pending_capture=null`。
+
+补历史时按日期逐日推进；每一天都只由日期定位、durable raw、五次 `NO_CHANGE` 和 finalization 日期审计共同确定完成状态。
+
+### 连续日期与限时运行
+
+在项目根目录运行单个窗口控制器。下例中的占位参数由当次授权替换。`--after` 是已验证的基线日，`--through` 最晚取运行时当地昨天。`--not-before` 与 `--until` 传入带时区的完整日期时间。
+
+```bash
+/usr/bin/caffeinate -di python3 -u -m src.app.run_capture_window \
+  --after <基线日> --through <最后允许日> \
+  --not-before <起点ISO时间> --until <截止ISO时间> \
+  --log-dir runtime/diagnostics/<本次窗口>
+```
+
+控制器从基线后的第一天核对磁盘状态，跳过已校验日包，保持一次只有一个日期操作 QQ。输出在指定目录的 `window.json`、`attempts.jsonl`、各次命令日志与 `每日用时.md`。PNG 已清、消息及收件箱核验通过才计入完成；截止前 45 秒停开新段。子进程继承 `GCA_DEADLINE_UTC`，外层独立计时器在截止时终止它的进程组。售后占用桌面或连续 120 秒无页号、OCR 或命令进展时退出，负责本次任务的 Agent 立即读日志与实时队列。
+
+异常恢复沿用第 6 节。确认原因解除后，用同一参数和日志目录继续。对有充分图对证据的模糊滚动，可按[采集规则](rules/capture.md#post-scroll-捕获失败恢复)生成只缩短滚动距离的临时配置，给窗口命令追加 `--repair-page <历史日期> <当前pending页号> <配置路径>`。已知开窗错误会先只读核对群及接收窗口，确认已恢复时最多重新进入一次。对有滚动断点的失败，若故障前帧与已存页原位相符、末两帧正文静止且前后帧有唯一向历史方向的正文位移，窗口可自动用半步长试读一次；失败即交监督者诊断。所有短步调整只用于锁内再次核实的缺失页，一页后回到默认配置；同一窗口拒绝重复尝试同一页的同一步长。定时运行还需按工作区排期规则核验实际触发时间、模型和思考深度。
 
 ## 4. 日常增量
 
@@ -105,10 +122,10 @@ python3 -c 'from pathlib import Path; from src.app.serve_analysis import ReviewA
 
 - incomplete：继续原 batch，不删除 runtime、不另起 batch 猜测恢复。
 - `pending current + raw 缺失`：可重试当前页，因为没有滚动副作用。
-- pending 对应 raw 已 durable：校验后晋升，不重复捕获。
+- pending 对应截图包或 raw 已 durable：校验后晋升，不重复捕获。
 - 明确的 pre-scroll rejection：允许清 pending 后重试。
-- `pending scroll + raw 缺失`：普通 full/incremental 仍停止且不再次滚动。history-date 由同一 runner 进入自动 `CAPTURE_RECOVERY`，不把故障现场屏直接当目标页。
-- history-date `CAPTURE_RECOVERY`：先截当前屏作 probe，再向较新方向最多回退 6 次；只有连续两张 probe **唯一**匹配连续两个已 durable 页时才认为重新进入已知区域。随后按 durable 页号逐页向历史方向回放，每一步都必须重新匹配对应 durable raw；最终再次确认回到最后 durable 页后，才允许清原 pending，让普通 runner 从最后 durable 页重新滚动并重新读取失败目标页。
+- `pending scroll + 截图包及 raw 均缺失`：普通 full/incremental 仍停止且不再次滚动。history-date 由同一 runner 进入自动 `CAPTURE_RECOVERY`，不把故障现场屏直接当目标页。
+- history-date `CAPTURE_RECOVERY`：运行中收到滚动位置不确定信号或启动时读到该断点，均由当前命令自动回退找回连续两页，逐页回放至最后已存页，从该位置重新读取失败页。PNG 正文存在整体位移时的定位依据、只含 OCR 的批次及停止条件见[采集规则](rules/capture.md#post-scroll-捕获失败恢复)。
 - 任一 probe 无法形成唯一连续锚点、回放页不匹配、窗口/滚动门禁失败或 OCR 无法形成足够证据时，保持 incomplete 并停止；不得用“当前看起来像下一屏”、单条 OCR、单次 dHash 或时间文本猜测晋升。
 - completed 但 `current.md` 缺失：原模式重跑，必须纯本地重建，不触碰 QQ。
 - 分析失败：只重跑分析，不修改 completed canonical，不重新采集。

@@ -78,23 +78,23 @@ struct QQWindowPreparer {
     }
 
     @MainActor
+    @discardableResult
     static func prepare(
         expectedTitle: String,
         geometry: WindowTargetGeometry,
         tolerance: Double = 2.0,
         reuseExisting: Bool = false
-    ) async throws {
+    ) async throws -> Bool {
         // Fresh CLI processes need the AppKit/WindowServer connection even
         // when foreground reuse skips activateQQ. Otherwise the first SCK
         // content filter can abort before the pre-scroll viewport capture.
         _ = NSApplication.shared
         // Only continuation steps can reuse preparation. Re-read live state in
         // each process; never trust a cached PID, window or geometry.
+        let initialFront = NSWorkspace.shared.frontmostApplication
         let pid: pid_t
-        if reuseExisting, isQQForeground(),
-           let qq = NSRunningApplication.runningApplications(
-               withBundleIdentifier: qqBundleID
-           ).first {
+        if reuseExisting, let qq = initialFront,
+           qq.bundleIdentifier == qqBundleID {
             pid = qq.processIdentifier
         } else {
             pid = try await activateQQ()
@@ -133,6 +133,7 @@ struct QQWindowPreparer {
                 )
             }
         )
+        return initialFront?.processIdentifier != pid || !wasFocused
     }
 
     // Injectable boundary for no-QQ tests of writes, readback and SCK failures.

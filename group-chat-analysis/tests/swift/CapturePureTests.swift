@@ -92,6 +92,190 @@ private func testContentRegionIgnoresToolbarWordsInsideMessages() throws {
     try expect(region.contains(midX: 0.10, midY: 0.23), "message containing 表情 must remain inside content")
 }
 
+private func testScrollAnchorOnImagePage() throws {
+    let blocks = [
+        block(0, "全部", x: 0.02, y: 0.89),
+        block(1, "图片/视频", x: 0.12, y: 0.89),
+        block(2, "2026/10/21", x: 0.012, y: 0.84),
+        block(3, "23:50", x: 0.05, y: 0.70),
+        block(4, "模糊图字", x: 0.16, y: 0.50, confidence: 0.3),
+        block(5, "侧栏", x: 0.95, y: 0.50),
+        block(6, "昨天", x: 0.012, y: 0.84),
+    ]
+    let region = try ContentRegionLocator.locate(from: blocks)
+    try expect(QQHistoryCapture.textScrollPoint(blocks: blocks, region: region) == nil,
+               "date, time, weak image OCR and sidebar cannot supply a text anchor")
+    let text = block(7, "普通消息", x: 0.10, y: 0.60)
+    let point = QQHistoryCapture.textScrollPoint(blocks: blocks + [text], region: region)
+    try expect(point == CGPoint(x: text.bbox.x + text.bbox.width / 2, y: text.bbox.y + text.bbox.height / 2),
+               "a normal message must retain its original wheel target")
+}
+
+private func imageWithScrollbar(_ runs: [Range<Int>], landmarkOffset: Int? = nil,
+                                changedPixel: (x: Int, y: Int)? = nil) throws -> CGImage {
+    let width = 120, height = 180
+    var pixels = [UInt8](repeating: 245, count: width * height * 4)
+    for i in stride(from: 3, to: pixels.count, by: 4) { pixels[i] = 255 }
+    if let shift = landmarkOffset {
+        for row in stride(from: 28 + shift, through: 152 + shift, by: 14) {
+            for y in row..<(row + 3) {
+                for x in 8..<54 {
+                    let i = (y * width + x) * 4
+                    for channel in 0..<3 { pixels[i + channel] = 70 }
+                }
+            }
+        }
+    }
+    for rows in runs {
+        for y in rows {
+            for x in (width-7)..<(width-1) {
+                let offset = (y * width + x) * 4
+                for channel in 0..<3 { pixels[offset+channel] = 216 }
+            }
+        }
+    }
+    if let p = changedPixel { pixels[(p.y * width + p.x) * 4] -= 1 }
+    let info = CGBitmapInfo.byteOrder32Big.rawValue | CGImageAlphaInfo.premultipliedLast.rawValue
+    return try pixels.withUnsafeMutableBytes { buffer in
+        guard let context = CGContext(data: buffer.baseAddress, width: width, height: height,
+                bitsPerComponent: 8, bytesPerRow: width * 4, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: info),
+              let image = context.makeImage() else { throw TestFailure.failed("creating scrollbar fixture") }
+        return image
+    }
+}
+
+private func testScrollFailureEvidence() throws {
+    let fm = FileManager.default
+    let temp = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    defer { try? fm.removeItem(at: temp) }
+    let output = temp.appendingPathComponent("page-000283.frame")
+    let pane = CaptureBBox(x: 0, y: 0.5, width: 0.75, height: 0.25)
+    let a = try imageWithScrollbar([])
+    let c = try imageWithScrollbar([], changedPixel: (11, 55))
+    let sampled = try SparseRGBMAD.measure(a, c, region: pane)
+    try expect(sampled == 0, "the sparse comparison should miss this off-grid pixel")
+    // In this 180px bitmap the upper pane spans rows 45..<90. Choose pixels
+    // on the corrected and mirrored sampling grids respectively.
+    let inPane = try imageWithScrollbar([], changedPixel: (8, 53))
+    let inMirror = try imageWithScrollbar([], changedPixel: (8, 98))
+    let included = try SparseRGBMAD.measure(a, inPane, region: pane)
+    let excluded = try SparseRGBMAD.measure(a, inMirror, region: pane)
+    try expect(included > 0 && excluded == 0, "sparse sampling must use the calibrated Vision pane")
+    func save(_ after: CGImage) throws -> URL {
+        try ScrollFailureComparison.save(before: a, previousSample: c, after: after, region: pane, baselineMAD: 2.4094,
+                                         adjacentMAD: 0, pageOutput: output)
+    }
+    func readComparison(_ dir: URL) throws -> ScrollFailureComparison {
+        try JSONDecoder().decode(ScrollFailureComparison.self,
+                                 from: Data(contentsOf: dir.appendingPathComponent("comparison.json")))
+    }
+    func loadPNG(_ url: URL) throws -> CGImage {
+        guard let source = CGImageSourceCreateWithURL(url as CFURL, nil),
+              let image = CGImageSourceCreateImageAtIndex(source, 0, nil) else {
+            throw TestFailure.failed("unreadable diagnostic PNG")
+        }
+        return image
+    }
+    let dir = try save(c)
+    let comparison = try readComparison(dir)
+    try expect(comparison.beforeToFinalExact?.changedWindowPixels == 1 &&
+               comparison.beforeToFinalExact?.changedPanePixels == 1, "one unsampled pixel must be counted")
+    try expect(comparison.lastTwoSamplesExact?.changedWindowPixels == 0, "the last two settled samples are identical")
+    try expect(comparison.lastTwoSamplesMAD == 0 && comparison.beforeToFinalSampledMAD == 2.4094,
+               "MAD measurements must identify their respective frames")
+    let before = try loadPNG(dir.appendingPathComponent("before.png"))
+    let after = try loadPNG(dir.appendingPathComponent("after.png"))
+    let beforeDiff = try ExactFrameDifference.measure(a, before, region: pane)
+    let afterDiff = try ExactFrameDifference.measure(c, after, region: pane)
+    try expect(beforeDiff.changedWindowPixels == 0 && afterDiff.changedWindowPixels == 0,
+               "the saved pair must preserve both originals in order")
+    let outside = try imageWithScrollbar([], changedPixel: (11, 130))
+    let outsideDiff = try ExactFrameDifference.measure(a, outside, region: pane)
+    try expect(outsideDiff.changedWindowPixels == 1 && outsideDiff.changedPanePixels == 0,
+               "bottom-left pane coordinates must exclude a change below the chat area")
+    let resized = try save(solidImage(245))
+    let second = try readComparison(resized)
+    try expect(second.beforeToFinalExact == nil && second.comparisonErrors["beforeToFinal"] != nil &&
+               second.beforeSize != second.afterSize, "preserve both native sizes on dimension drift")
+    try expect(dir != resized && fm.fileExists(atPath: dir.path) && !fm.fileExists(atPath: output.path),
+               "repeat failures must not overwrite evidence or publish a capture page")
+}
+
+private func testQuietPaneUsesDirectionalScrollbar() async throws {
+    let pane = CaptureBBox(x: 0, y: 0.05, width: 0.8, height: 0.9)
+    let before = try imageWithScrollbar([45..<70])
+    let after = try imageWithScrollbar([64..<89])
+    let resized = try imageWithScrollbar([64..<84])
+    let ambiguous = try imageWithScrollbar([45..<70, 100..<125])
+    let ambiguousThumb = HistoryScrollThumb.locate(in: ambiguous, region: pane)
+    try expect(ambiguousThumb == nil, "two thumb-like objects cannot establish a position")
+    let withOCR = try await ScrollChangeDetector.waitForStableChange(baseline: before, region: pane) { after }
+    guard case .changedAndStable = withOCR else {
+        throw TestFailure.failed("incidental text on a quiet image must not turn visible thumb movement into an end")
+    }
+    let cases: [(CGImage, CGImage, HistoryScrollDirection, Bool)] = [
+        (before, after, .towardHistory, true), (after, before, .towardNewer, true),
+        (after, before, .towardHistory, false), (before, resized, .towardHistory, false),
+        (before, before, .towardHistory, false),
+    ]
+    for (initial, final, direction, shouldAdvance) in cases {
+        let result = try await ScrollChangeDetector.waitForStableChange(
+            baseline: initial, region: pane, direction: direction, hasTextAnchor: false
+        ) { final }
+        switch result {
+        case let .changedAndStable(_, baselineMAD, adjacentMAD):
+            try expect(shouldAdvance && baselineMAD == 0 && adjacentMAD == 0, "quiet pane needs a confirmed directional shift")
+        case .uncertain:
+            try expect(!shouldAdvance, "valid scrollbar translation was missed")
+        case .noChange:
+            throw TestFailure.failed("stationary or ambiguous scrollbar cannot prove the history boundary")
+        }
+    }
+}
+
+private func testLazyHistoryExtension() throws {
+    let pane = CaptureBBox(x: 0, y: 0.05, width: 0.8, height: 0.9)
+    let saved = try imageWithScrollbar([157..<177], landmarkOffset: 0)
+    let expanded = try imageWithScrollbar([151..<173], landmarkOffset: 0)
+    let shifted = try imageWithScrollbar([151..<173], landmarkOffset: 3)
+    func decision(_ final: CGImage, _ confirm: CGImage) throws -> ScrollChangeDetector.StationaryEndpoint? {
+        try ScrollChangeDetector.stationaryEndpoint(saved: saved, baseline: saved, final: final, confirmed: confirm, region: pane)
+    }
+    guard case .extendedRange = try decision(expanded, expanded) else { throw TestFailure.failed("stable messages with a rebased scrollbar must reset the boundary") }
+    guard case .sameEnd = try decision(saved, saved) else { throw TestFailure.failed("unchanged end did not confirm") }
+    guard try decision(shifted, shifted) == nil, try decision(expanded, saved) == nil else {
+        throw TestFailure.failed("changed content or unstable scrollbar cannot clear a pending wheel")
+    }
+}
+
+private func testImageOnlyBoundary() async throws {
+    let region = CaptureBBox(x: 0, y: 0.05, width: 0.8, height: 0.9)
+    for (image, atEnd) in [(try imageWithScrollbar([151..<177]), true),
+                           (try imageWithScrollbar([50..<76]), false), (try solidImage(245), false)] {
+        let result = try await ScrollChangeDetector.waitForStableChange(
+            baseline: image, region: region, hasTextAnchor: false, imageOnly: true
+        ) { image }
+        switch result {
+        case .noChange: try expect(atEnd, "blank interior cannot count as an endpoint")
+        case .uncertain: try expect(!atEnd, "a stationary visible endpoint should count")
+        case .changedAndStable: throw TestFailure.failed("stationary fixture cannot advance")
+        }
+    }
+}
+
+private func testUniformImageDoesNotEndHistory() async throws {
+    let image = try solidImage(240)
+    let region = CaptureBBox(x: 0, y: 0, width: 1, height: 1)
+    let sparse = try await ScrollChangeDetector.waitForStableChange(
+        baseline: image, region: region, hasTextAnchor: false
+    ) { image }
+    guard case .uncertain = sparse else { throw TestFailure.failed("quiet image-only pane cannot prove a boundary") }
+    let ordinary = try await ScrollChangeDetector.waitForStableChange(
+        baseline: image, region: region
+    ) { image }
+    guard case .noChange = ordinary else { throw TestFailure.failed("ordinary quiet boundary should still be reported") }
+}
+
 private func testQQWindowInputGuard() throws {
     let display = CGRect(x: 0, y: 0, width: 2560, height: 1440)
     let frame = CGRect(x: 100, y: 100, width: 600, height: 500)
@@ -104,9 +288,9 @@ private func testQQWindowInputGuard() throws {
          kCGWindowBounds as String: ["X": rect.minX, "Y": rect.minY,
                                     "Width": rect.width, "Height": rect.height]]
     }
-    func allowed(_ rows: [[String: Any]]) -> Bool {
+    func allowed(_ rows: [[String: Any]], recipient: Int = 5) -> Bool {
         QQWindowInputGuard.isExposed(windowID: 5, pid: 10, frame: frame, at: point,
-                                    windows: rows, mainDisplay: display)
+                                    windows: rows, mainDisplay: display, recipient: recipient)
     }
     let target = row(5, 10, frame)
     let sameAppCover = row(6, 10, frame)
@@ -121,6 +305,17 @@ private func testQQWindowInputGuard() throws {
     try expect(allowed([row(9, 13, display, owner: "程序坞", layer: 20), target]), "known Dock backing surface passes through")
     try expect(!allowed([row(9, 13, frame, owner: "程序坞", layer: 20), target]), "a Dock panel at the click point must still block input")
     try expect(!allowed([row(9, 13, display, owner: "Unknown overlay", layer: 20), target]), "an unknown full-display overlay must still block input")
+    for owner in ["Notification Center", "通知中心"] {
+        let backing = row(9, 13, display, owner: owner, layer: 21)
+        try expect(allowed([backing, target]), "notification backing with an exact QQ hit should pass")
+        for recipient in [0, 6, 9] {
+            try expect(!allowed([backing, target], recipient: recipient), "missing or different pointer recipient")
+        }
+        try expect(!allowed([backing, sameAppCover, target]), "backing cannot hide a covering QQ window")
+        try expect(!allowed([row(9, 13, frame, owner: owner, layer: 21), target]), "notification panel must block")
+        try expect(!allowed([row(9, 13, display, owner: owner, layer: 22), target]), "unexpected system layer")
+    }
+    try expect(!allowed([target], recipient: 7), "stale window list cannot override actual pointer recipient")
 }
 
 private func testConversationSwitcherPureGates() throws {
@@ -212,7 +407,7 @@ private func testChangeDetectorRejectsReturnToBaseline() async throws {
     let black = try solidImage(0)
     let white = try solidImage(255)
     let region = CaptureBBox(x: 0, y: 0, width: 1, height: 1)
-    var frames = [white, black, black, black]
+    var frames = [white, black, black, black, white, black]
 
     let result = try await ScrollChangeDetector.waitForStableChange(
         baseline: black,
@@ -225,8 +420,9 @@ private func testChangeDetectorRejectsReturnToBaseline() async throws {
     }
 
     switch result {
-    case .uncertain:
-        return
+    case let .uncertain(final, previous, baselineMAD, adjacentMAD):
+        try expect(final === black && previous === white && baselineMAD == 0 && adjacentMAD == 255,
+                   "the reported uncertainty must retain the same frames used for the last comparisons")
     case .changedAndStable:
         throw TestFailure.failed("returning to baseline must not be accepted as a new stable page")
     case .noChange:
@@ -542,6 +738,12 @@ struct CapturePureTestsMain {
             try await testWindowPreparationReuse()
             try testContentRegion()
             try testContentRegionIgnoresToolbarWordsInsideMessages()
+            try testScrollAnchorOnImagePage()
+            try await testUniformImageDoesNotEndHistory()
+            try testLazyHistoryExtension()
+            try testScrollFailureEvidence()
+            try await testImageOnlyBoundary()
+            try await testQuietPaneUsesDirectionalScrollbar()
             try testConversationSwitcherPureGates()
             try testQQWindowInputGuard()
             try testMAD()

@@ -72,14 +72,14 @@ runtime/
 - `completed`：达到本轮停止条件且规范化/去重完成，可以生成 current.md；
 - `analyzed`：GPT 已处理 current.md，但不改变已完成消息，也不能用另一组记录改写现有 current.md。
 
-batch-state 当前唯一支持 schema v4：保留 `pending_capture` / 每群 `capture_complete`，并包含 `batch_kind = capture | incremental` 与每群不可变 `start_anchor`。现存 runtime state 已全部升级为 v4，因此运行时不再保留 v2/v3 自动迁移兼容层；遇到旧 schema 直接拒绝，由人工确认数据来源后处理。唯一页提交顺序仍为 **pending intent → capture side effect → raw durable → record_page**；`record_page()` 只能消费与 group/page 完全匹配的 pending，随后清空 pending 并推进全 batch 的 `next_page_index`。只有所有群都 `capture_complete=true`，才允许整个 batch completed。
+batch-state 当前唯一支持 schema v4：保留 `pending_capture` / 每群 `capture_complete`，并包含 `batch_kind = capture | incremental` 与每群不可变 `start_anchor`。现存 runtime state 已全部升级为 v4，因此运行时不再保留 v2/v3 自动迁移兼容层；遇到旧 schema 直接拒绝，由人工确认数据来源后处理。唯一页提交顺序仍为 **pending intent → capture side effect → durable 页（截图包或 raw OCR）→ record_page**；`record_page()` 只能消费与 group/page 完全匹配的 pending，随后清空 pending 并推进全 batch 的 `next_page_index`。只有所有群都 `capture_complete=true`，才允许整个 batch completed。
 
 恢复语义：
-- `pending current` 且 raw 缺失：当前页捕获没有滚动副作用，可以重试同一页；
-- pending 对应 raw 已完整落盘：直接校验并晋升该 raw，不重复 capture；
+- `pending current` 且 raw 缺失且没有已保存截图：当前页捕获没有滚动副作用，可以重试同一页；
+- pending 对应截图包或 raw 已完整落盘：校验后晋升对应页，不重复 capture；
 - Swift 明确以 pre-scroll 专用退出码证明失败发生在发滚轮之前：允许只撤销该 pending，不推进 page_index、不计 NO_CHANGE；
-- `pending scroll` 且目标 raw 缺失，但没有 pre-scroll 证据：普通 full/incremental 必须保留 incomplete 并停止；history-date 进入同一 runner 内的自动重锚定，不直接消费该 pending；
-- history-date 重锚定期间的 probe/replay 只写 `runtime/.../diagnostics/pending-scroll-recovery/` 临时 raw，不调用 `record_page()`、不推进 `next_page_index`、不改变 canonical。只有连续两张 probe 唯一匹配连续 durable 页，并逐页回放/最终 current probe 全部重新匹配至最后 durable 页后，才允许 `abort_pending_capture()` 撤销原 pending；
+- `pending scroll` 且目标截图包和 raw 均缺失，但没有 pre-scroll 证据：普通 full/incremental 必须保留 incomplete 并停止；history-date 进入同一 runner 内的自动重锚定，不直接消费该 pending；
+- history-date 重锚定在 `runtime/.../diagnostics/pending-scroll-recovery/` 写临时 probe/replay。截图模式同时保存各探测页实际送入识字的 PNG，滚动判定不确定时保存前后帧。定位成功后清理临时目录，失败则保留现场至下次同批恢复。探测不推进页号。只有连续两张 probe 唯一匹配连续 durable 页，并逐页回放、最终 current probe 全部重新匹配至最后 durable 页后，才允许 `abort_pending_capture()` 撤销原 pending；
 - 撤销 pending 后 state 仍停在原 `next_page_index`，普通 runner 必须从最后 durable 页重新执行一次真实 scroll/capture，失败目标页重新生成正式 raw 后才能 `record_page()`；任何重锚定证据不足都保持原 pending/incomplete；
 - 没有 pending 却出现 `next_page_index` 对应 raw：来源无法证明，必须停止，不得猜测晋升。
 
@@ -91,7 +91,8 @@ batch-state 当前唯一支持 schema v4：保留 `pending_capture` / 每群 `ca
 
 ## 生命周期
 
-- screenshot：默认不落盘；诊断截图完成后清理。
+- 全量及单日的每份 `raw/<batch>/<group>/page-NNNNNN.frame/` 内含 `frame.png` 与 `meta.json`。仅采集目标 QQ 历史窗，临时目录权限 0700；PNG 与收据 fsync 后原子改名，按批次、群、页号、尺寸和 SHA-256 读回才能推进 state。桌面结束后本地 Vision 批量生成同名 raw JSON，沿用截图时间。OCR、消息提交或收件箱写入失败时保留截图；提交及收件箱校验成功后删除。下次从原批次重跑即可继续，已转好的页核验后复用。
+- 截图模式的滚动判断失败时，同群 raw 目录下的 `scroll-failures/page-NNNNNN-<UUID>/` 单独保存 `before.png`（发滚轮前）和 `after.png`（最后一次采样）。`comparison.json` 为「滚动前至最终帧」和「最后两次采样」各记一组采样 MAD 和逐像素差异。尺寸相同时分别统计整窗及聊天区内 RGBA 发生变化的像素数；尺寸不同则记录原始尺寸和无法逐点比较的原因。日志 `SCROLL_FAILURE_EVIDENCE` 给出路径，写入失败会打印 `SCROLL_FAILURE_EVIDENCE_WRITE_FAILED`。恢复与 OCR 只消费正式页。完成消息及收件箱校验后，清理本批诊断 PNG，保留数字记录。
 - raw OCR：按 `schemas/capture-page.schema.json` 保存单页 records，至少保留到对应 batch 完成并通过基本验证；后续保留周期可再决定。
 - normalized messages：长期本地保留，作为增量锚点与历史复查依据。
 - current.md：可覆盖为下一 completed batch，但上一批消息仍在 messages 中。
@@ -107,6 +108,6 @@ batch-state 当前唯一支持 schema v4：保留 `pending_capture` / 每群 `ca
 3. 完成批次前先校验全部 message records；
 4. 用临时文件 + `fsync` + 原子 replace 更新 `runtime/messages/messages.jsonl`；同一 batch 重试必须幂等，内容不同则拒绝；
 5. canonical messages 已持久化并回读校验后，才允许把 batch state 从 `incomplete` 更新为 `completed`；**唯一例外是合法的 0 新消息 incremental batch**：它不写重复旧 anchor records，completed 证据由 durable raw + `start_anchor` 命中 + 原子 state 提供；
-6. `current.md` 是可重建派生物，completed 后再原子生成。若崩溃发生在 state completed 与 current.md 之间，重启后从当前 batch canonical messages（或合法的空 incremental batch）重建；非空 batch 若发现 state 已 completed 但 canonical messages 缺失/不一致，视为数据损坏并停止，禁止静默补写。
+6. `current.md` 是可重建派生物，completed 后再原子生成。若崩溃发生在 state completed 与 current.md 之间，正式 runner 先从同批次 durable raw 重新组装并核对 canonical，再写出收件箱（含合法的空 incremental batch）；缺少必要 raw 时停止；非空 batch 若发现 state 已 completed 但 canonical messages 缺失/不一致，视为数据损坏并停止，禁止静默补写。
 
 因此允许短暂存在“messages 已落盘但 state 仍 incomplete”的可恢复窗口；禁止非空 batch 出现“state completed 但 messages 尚未可靠落盘”的伪完成。

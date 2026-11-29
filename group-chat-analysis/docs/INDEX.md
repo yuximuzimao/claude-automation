@@ -47,7 +47,8 @@
 - `../src/app/swift_sources.py`：正式 Swift target / Swift 纯测试唯一 source manifest。
 - `../src/app/full_capture.py`：两群首次全量与单群按日期历史补采编排；单日 pending-scroll 会先自动重锚定，不重选日期/重开窗口。
 - `../src/app/incremental_capture.py`：两群每日增量、历史窗口刷新与上一 completed anchor 停止。
-- `../src/app/capture-step.swift`：内部单步 current/scroll/rewind capture。
+- `../src/app/capture-step.swift`：桌面截图会话、后台 OCR 与单步 current/scroll/rewind。
+- `../src/capture/SavedFrame.swift` / `../src/app/saved_frames.py`：暂存 PNG 及其收据、会话协议和完整性校验。
 - `../src/app/open-history.swift`：内部安全打开目标群聊天记录窗口。
 - `../src/app/select-history-date.swift`：history-date 模式内部日期定位适配器。
 - `../src/capture/ConversationSwitcher.swift`：会话 OCR 定位、目标复核、`聊天记录` tooltip 与历史窗口标题门禁。
@@ -89,6 +90,7 @@
 
 ## 本批新增与分析辅助入口
 
+- `../src/app/run_capture_window.py`：连续历史日包窗口、起止时刻、日包回执和用时。
 - `../src/app/runtime_deadline.py`：采集及发布执行的截止检查与限时进程组。
 - `../src/analysis/daily_semantic_delta.py`：已审JSON确定性应用及journal恢复。
 - `../src/analysis/reading_batches.py`：release lineage阅读批与独立seen状态。

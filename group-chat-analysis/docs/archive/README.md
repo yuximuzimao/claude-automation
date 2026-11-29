@@ -12,6 +12,8 @@
 
 ## 阶段归档
 
+- [2026-11-29 连续历史采集验收](neat/2026-11-29-bounded-history-capture.md)：两阶段采集、错位恢复、点击接收者及三日真机结果。
+
 - [2026-11-24 历史知识卡补链](neat/2026-11-24-historical-source-anchor-merge.md)：37 张原文来源补链、正式阅读页验收、未合并分类及撤回边界。
 
 - [`neat/2026-11-17-reviewed-reading-batches-20261019-20.md`](neat/2026-11-17-reviewed-reading-batches-20261019-20.md)：10-19、10-20 两批的采集、分析、发布及阅读验收，分阶段计时，含 11-13 已退出的一次性夜间试验。

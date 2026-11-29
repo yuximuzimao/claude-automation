@@ -274,7 +274,7 @@ class FullCaptureTests(unittest.TestCase):
                 ("current", 2, None),
             ],
         )
-        self.assertEqual(modes[5:], [("scroll", 3, "page-000002.json"), ("scroll", 4, "page-000003.json"), ("scroll", 4, "page-000003.json")])
+        self.assertEqual(modes[5:], [("scroll", 3, "page-000002.json")] + [("scroll", 4, "page-000003.json")] * 5)
 
     def test_history_date_mode_rejects_out_of_day_canonical_messages(self) -> None:
         config = FullCaptureConfig(
@@ -291,6 +291,28 @@ class FullCaptureTests(unittest.TestCase):
             ).run()
         state = BatchStateStore(self.runtime / "state/batch-state.json").load()
         self.assertNotEqual(state["status"], "completed")
+
+    def test_out_of_day_image_page_blocks_completion_without_a_canonical_message(self) -> None:
+        config = FullCaptureConfig(**{
+            **self.config.__dict__, "history_date": "2026-01-01", "groups": (self.groups[0],),
+        })
+
+        def steps(config, mode, page_index, output, previous):
+            if page_index > 1:
+                raise CaptureNoChange("boundary")
+            raw = raw_page(config.batch_id, config.group_key, page_index)
+            if page_index == 1:
+                raw["blocks"] = raw["blocks"][:1]
+                raw["blocks"][0]["text"] = "2025/12/31"
+            output.parent.mkdir(parents=True, exist_ok=True)
+            output.write_text(json.dumps(raw), encoding="utf-8")
+
+        with self.assertRaisesRegex(RecoveryRequired, "page 1 shows 2025-12-31"):
+            FullCaptureRunner(
+                self.root, config, history_opener=lambda _: None,
+                history_date_selector=lambda *_: None, step_executor=steps, now=self.now,
+            ).run()
+        self.assertFalse((self.runtime / "messages/messages.jsonl").exists())
 
     def test_history_date_mode_rejects_multiple_groups(self) -> None:
         config = FullCaptureConfig(

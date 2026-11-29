@@ -6,7 +6,6 @@ import ScreenCaptureKit
 private let qqCaptureBundleID = "com.tencent.qq"
 
 enum QQHistoryCaptureError: Error, CustomStringConvertible {
-    case qqNotRunning
     case qqNotForeground
     case historyWindowNotFound(String)
     case ambiguousHistoryWindows(String)
@@ -14,13 +13,11 @@ enum QQHistoryCaptureError: Error, CustomStringConvertible {
     case viewportMismatch(Int)
     case captureFailed
     case noOCRResults
-    case safeScrollAnchorNotFound
+    case unsafeScrollPoint(String)
     case invalidScrollPixels
 
     var description: String {
         switch self {
-        case .qqNotRunning:
-            return "QQ is not running."
         case .qqNotForeground:
             return "QQ is no longer frontmost; capture stopped."
         case let .historyWindowNotFound(title):
@@ -35,8 +32,8 @@ enum QQHistoryCaptureError: Error, CustomStringConvertible {
             return "Failed to capture the QQ history window."
         case .noOCRResults:
             return "Apple Vision returned no OCR blocks."
-        case .safeScrollAnchorNotFound:
-            return "No safe OCR block inside the content region was available for scrolling."
+        case let .unsafeScrollPoint(reason):
+            return "Scroll input rejected before posting the wheel: \(reason)"
         case .invalidScrollPixels:
             return "scroll_pixels must be positive."
         }
@@ -46,6 +43,7 @@ enum QQHistoryCaptureError: Error, CustomStringConvertible {
 struct CapturedPage {
     let record: RawCapturePage
     let windowID: CGWindowID
+    var image: CGImage? = nil
 }
 
 enum ScrollAdvanceResult {
@@ -87,7 +85,8 @@ struct QQHistoryCapture {
         pageIndex: Int,
         previousPage: CapturedPage,
         scrollPixels: Int,
-        direction: HistoryScrollDirection = .towardHistory
+        direction: HistoryScrollDirection = .towardHistory,
+        recoveryEvidenceOutput: URL? = nil
     ) async throws -> (CapturedPage?, ScrollAdvanceResult) {
         guard scrollPixels > 0 else {
             throw QQHistoryCaptureError.invalidScrollPixels
@@ -123,11 +122,17 @@ struct QQHistoryCapture {
                 throw QQHistoryCaptureError.viewportMismatch(fingerprintDistance)
             }
 
-            let anchor = try safeScrollPoint(
-                target: target,
+            let region = previousPage.record.contentRegion
+            let textPoint = textScrollPoint(
                 blocks: previousPage.record.blocks,
-                region: previousPage.record.contentRegion
+                region: region
             )
+            // An image can fill the pane. Its wheel target comes from the
+            // toolbar-derived geometry and a live accessibility hit test.
+            let point = textPoint ?? CGPoint(x: region.x + region.width / 3, y: region.y + region.height / 2)
+            let anchor = CGPoint(x: target.frame.minX + point.x * target.frame.width,
+                                 y: target.frame.minY + (1 - point.y) * target.frame.height)
+            try QQWindowInputGuard.requireWheelTarget(target, at: anchor, requireScrollArea: textPoint == nil)
             postMouseMove(anchor)
             try await Task.sleep(nanoseconds: 300_000_000)
 
@@ -156,11 +161,19 @@ struct QQHistoryCapture {
             }
 
             let delta = min(scrollPixels, max(1, Int(target.frame.height * 0.75)))
-            postScroll(pixels: delta, direction: direction)
+            guard let cursor = CGEvent(source: nil)?.location,
+                  hypot(cursor.x - anchor.x, cursor.y - anchor.y) <= 2 else {
+                throw QQHistoryCaptureError.unsafeScrollPoint("pointer left the verified position")
+            }
+            try QQWindowInputGuard.requireWheelTarget(target, at: cursor, requireScrollArea: textPoint == nil)
+            if textPoint == nil { print("SCROLL_ANCHOR verified-scroll-area") }
+            try postScroll(pixels: delta, direction: direction, at: cursor)
 
             let stability = try await ScrollChangeDetector.waitForStableChange(
                 baseline: baseline,
-                region: previousPage.record.contentRegion
+                region: region,
+                direction: direction,
+                hasTextAnchor: textPoint != nil
             ) {
                 let current = try await validatedHistoryWindow(expectedTitle: expectedTitle)
                 guard current.windowID == target.windowID else {
@@ -204,7 +217,7 @@ struct QQHistoryCapture {
                     continue
                 }
                 return (nil, .noChange(maxBaselineMAD: maxBaselineMAD))
-            case let .uncertain(image, lastBaselineMAD, lastAdjacentMAD):
+            case let .uncertain(image, previousSample, lastBaselineMAD, lastAdjacentMAD):
                 if lastBaselineMAD > ScrollChangeDetector.dynamicNoiseThreshold,
                    lastBaselineMAD < ScrollChangeDetector.changedThreshold,
                    let lastAdjacentMAD,
@@ -233,6 +246,14 @@ struct QQHistoryCapture {
                             )
                         )
                     }
+                }
+                if let output = recoveryEvidenceOutput {
+                    do {
+                        let dir = try ScrollFailureComparison.save(before: baseline, previousSample: previousSample,
+                            after: image, region: region, baselineMAD: lastBaselineMAD,
+                            adjacentMAD: lastAdjacentMAD, pageOutput: output)
+                        print("SCROLL_FAILURE_EVIDENCE \(dir.path)")
+                    } catch { print("SCROLL_FAILURE_EVIDENCE_WRITE_FAILED \(error)") }
                 }
                 return (
                     nil,
@@ -289,12 +310,22 @@ struct QQHistoryCapture {
 
     @MainActor
     static func validatedHistoryWindow(expectedTitle: String) async throws -> SCWindow {
-        guard NSRunningApplication.runningApplications(
-            withBundleIdentifier: qqCaptureBundleID
-        ).first != nil else {
-            throw QQHistoryCaptureError.qqNotRunning
+        // SCK occasionally omits a still-visible QQ window for one listing.
+        // Repeat only the read. Never reissue a wheel event here.
+        for delay in [120, 240] {
+            do {
+                return try await readHistoryWindow(expectedTitle: expectedTitle)
+            } catch QQHistoryCaptureError.historyWindowNotFound {
+                try await Task.sleep(nanoseconds: UInt64(delay) * 1_000_000)
+            }
         }
-        guard NSWorkspace.shared.frontmostApplication?.bundleIdentifier == qqCaptureBundleID else {
+        return try await readHistoryWindow(expectedTitle: expectedTitle)
+    }
+
+    @MainActor
+    private static func readHistoryWindow(expectedTitle: String) async throws -> SCWindow {
+        guard let front = NSWorkspace.shared.frontmostApplication,
+              front.bundleIdentifier == qqCaptureBundleID else {
             throw QQHistoryCaptureError.qqNotForeground
         }
 
@@ -304,6 +335,7 @@ struct QQHistoryCapture {
         )
         let matches = content.windows.filter { window in
             window.owningApplication?.bundleIdentifier == qqCaptureBundleID &&
+                window.owningApplication?.processID == front.processIdentifier &&
                 window.isOnScreen &&
                 window.title == expectedTitle &&
                 window.frame.width > 100 &&
@@ -388,6 +420,25 @@ struct QQHistoryCapture {
         batchID: String,
         pageIndex: Int
     ) throws -> CapturedPage {
+        let window = windowInfo(target, image: image, expectedTitle: expectedTitle)
+        let record = try recognizePage(image, window: window, capturedAt: capturedAt, batchID: batchID,
+                                       groupKey: groupKey, pageIndex: pageIndex,
+                                       fingerprint: VisualFingerprint.make(image))
+        return CapturedPage(record: record, windowID: target.windowID, image: image)
+    }
+
+    static func windowInfo(_ target: SCWindow, image: CGImage, expectedTitle: String) -> CaptureWindowInfo {
+        CaptureWindowInfo(title: target.title ?? expectedTitle,
+                          framePoints: CaptureScreenFrame(x: target.frame.minX, y: target.frame.minY,
+                                                          width: target.frame.width, height: target.frame.height),
+                          captureSizePixels: CapturePixelSize(width: image.width, height: image.height))
+    }
+
+    // This path also runs after the desktop is released. It takes pixels and
+    // frozen capture metadata only and never opens or activates a window.
+    static func recognizePage(_ image: CGImage, window: CaptureWindowInfo, capturedAt: String,
+                              batchID: String, groupKey: String, pageIndex: Int,
+                              fingerprint: String) throws -> RawCapturePage {
         let uprightBlocks = try VisionTextRecognizer.recognizeBlocks(
             image,
             orientation: .up,
@@ -435,41 +486,16 @@ struct QQHistoryCapture {
             region = bestFallback.region
         }
 
-        let fingerprint = try VisualFingerprint.make(image)
-        let title = target.title ?? expectedTitle
-        let page = RawCapturePage(
-            schemaVersion: "2",
-            visualFingerprint: fingerprint,
-            batchID: batchID,
-            groupKey: groupKey,
-            groupDisplay: title,
-            pageIndex: pageIndex,
-            capturedAt: capturedAt,
-            source: "qq_history_window_ocr",
-            window: CaptureWindowInfo(
-                title: title,
-                framePoints: CaptureScreenFrame(
-                    x: target.frame.origin.x,
-                    y: target.frame.origin.y,
-                    width: target.frame.width,
-                    height: target.frame.height
-                ),
-                captureSizePixels: CapturePixelSize(
-                    width: image.width,
-                    height: image.height
-                )
-            ),
-            contentRegion: region,
-            blocks: blocks
-        )
-        return CapturedPage(record: page, windowID: target.windowID)
+        return RawCapturePage(schemaVersion: "2", visualFingerprint: fingerprint, batchID: batchID,
+                              groupKey: groupKey, groupDisplay: window.title, pageIndex: pageIndex,
+                              capturedAt: capturedAt, source: "qq_history_window_ocr", window: window,
+                              contentRegion: region, blocks: blocks)
     }
 
-    private static func safeScrollPoint(
-        target: SCWindow,
+    static func textScrollPoint(
         blocks: [CaptureOCRBlock],
         region: CaptureBBox
-    ) throws -> CGPoint {
+    ) -> CGPoint? {
         let candidates = blocks.filter { block in
             let midX = block.bbox.x + block.bbox.width / 2.0
             let midY = block.bbox.y + block.bbox.height / 2.0
@@ -490,18 +516,12 @@ struct QQHistoryCapture {
             let rightDistance = pow(rightX - centerX, 2) + pow(rightY - centerY, 2)
             return leftDistance < rightDistance
         }) else {
-            throw QQHistoryCaptureError.safeScrollAnchorNotFound
+            return nil
         }
-
-        let localX = CGFloat(anchor.bbox.x + anchor.bbox.width / 2.0) * target.frame.width
-        let localY = (1.0 - CGFloat(anchor.bbox.y + anchor.bbox.height / 2.0)) * target.frame.height
-        return CGPoint(
-            x: target.frame.minX + localX,
-            y: target.frame.minY + localY
-        )
+        return CGPoint(x: anchor.bbox.x + anchor.bbox.width / 2, y: anchor.bbox.y + anchor.bbox.height / 2)
     }
 
-    private static func postMouseMove(_ point: CGPoint) {
+    static func postMouseMove(_ point: CGPoint) {
         CGEvent(
             mouseEventSource: CGEventSource(stateID: .hidSystemState),
             mouseType: .mouseMoved,
@@ -510,17 +530,21 @@ struct QQHistoryCapture {
         )?.post(tap: .cghidEventTap)
     }
 
-    private static func postScroll(pixels: Int, direction: HistoryScrollDirection) {
+    static func postScroll(pixels: Int, direction: HistoryScrollDirection, at point: CGPoint) throws {
         let signedPixels: Int32 = direction == .towardHistory
             ? -Int32(pixels)
             : Int32(pixels)
-        CGEvent(
+        guard let event = CGEvent(
             scrollWheelEvent2Source: CGEventSource(stateID: .hidSystemState),
             units: .pixel,
             wheelCount: 1,
             wheel1: signedPixels,
             wheel2: 0,
             wheel3: 0
-        )?.post(tap: .cghidEventTap)
+        ) else {
+            throw QQHistoryCaptureError.unsafeScrollPoint("could not create wheel event")
+        }
+        event.location = point
+        event.post(tap: .cghidEventTap)
     }
 }

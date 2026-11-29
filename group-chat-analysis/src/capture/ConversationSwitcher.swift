@@ -53,6 +53,11 @@ struct QQConversationSwitcher {
     private static let mainWindowTitle = "QQ"
     private static let historyIconX = 0.818
     private static let historyIconY = 0.19
+
+    private static func historyPoint(in frame: CGRect) -> CGPoint {
+        CGPoint(x: frame.minX + historyIconX * frame.width,
+                y: frame.minY + (1 - historyIconY) * frame.height)
+    }
     private static let historyTooltipROI = CGRect(x: 0.76, y: 0.18, width: 0.12, height: 0.14)
 
     @MainActor
@@ -61,6 +66,13 @@ struct QQConversationSwitcher {
         let window = try await exactMainSCKWindow()
         let blocks = try recognizeText(try await capture(window))
         print("MAIN_FRAME \(window.frame) target_verified=\(verifiesTarget(blocks, target: target))")
+        let point = historyPoint(in: window.frame)
+        do {
+            try QQWindowInputGuard.requireExposed(window, at: point)
+            print("HISTORY_CONTROL exposed=true window=\(window.windowID) point=\(point)")
+        } catch {
+            print("HISTORY_CONTROL exposed=false window=\(window.windowID) point=\(point) reason=\(error)")
+        }
         for block in blocks where block.bbox.y + block.bbox.height / 2 > 0.80 || compact(block.text).contains(compact(target.conversationPrefix)) {
             print("MAIN_OCR text=\(block.text) bbox=\(block.bbox)")
         }
@@ -102,16 +114,23 @@ struct QQConversationSwitcher {
             try await Task.sleep(nanoseconds: 500_000_000)
         }
 
-        let selectedWindow = try await exactMainSCKWindow()
-        let selectedBlocks = try recognizeText(try await capture(selectedWindow))
-        guard verifiesTarget(selectedBlocks, target: target) else {
+        // QQ can finish switching its header after the list click has returned.
+        // Re-read the same main window without posting another click.
+        var selectedWindow = try await exactMainSCKWindow()
+        var selectedBlocks = try recognizeText(try await capture(selectedWindow))
+        for delay in [250, 500, 750] where !verifiesTarget(selectedBlocks, target: target) {
+            try await Task.sleep(nanoseconds: UInt64(delay) * 1_000_000)
+            selectedWindow = try await exactMainSCKWindow()
+            guard selectedWindow.windowID == mainWindow.windowID else {
+                throw ConversationSwitchError.targetVerificationFailed
+            }
+            selectedBlocks = try recognizeText(try await capture(selectedWindow))
+        }
+        guard selectedWindow.windowID == mainWindow.windowID, verifiesTarget(selectedBlocks, target: target) else {
             throw ConversationSwitchError.targetVerificationFailed
         }
 
-        let historyPoint = CGPoint(
-            x: selectedWindow.frame.origin.x + historyIconX * selectedWindow.frame.width,
-            y: selectedWindow.frame.origin.y + (1.0 - historyIconY) * selectedWindow.frame.height
-        )
+        let historyPoint = Self.historyPoint(in: selectedWindow.frame)
         try QQWindowInputGuard.requireExposed(selectedWindow, at: historyPoint)
         postMouseMove(historyPoint)
         try await Task.sleep(nanoseconds: 1_000_000_000)

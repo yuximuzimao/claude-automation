@@ -16,17 +16,18 @@ src/
 
 当前已有：
 
-- `app/run_capture.py`：唯一正式运行入口；承载固定页数诊断、`--full` 首次全量、`--incremental` 每日增量和 `--history-date YYYY-MM-DD` 单日历史补采，独占 state 推进、pending/raw reconcile、normalize/finalize 编排；history-date 可加 `--background` detached 启动同一 runner，并用全局 PID 锁禁止并发历史任务。history-date 遇到 `pending scroll + raw 缺失` 时由同一 runner 自动重锚定，不存在第二个 recovery CLI。
+- `app/run_capture.py`：唯一正式运行入口；承载固定页数诊断、`--full` 首次全量、`--incremental` 每日增量和 `--history-date YYYY-MM-DD` 单日历史补采，独占 state 推进、pending/raw reconcile、normalize/finalize 编排；history-date 可加 `--background` detached 启动同一 runner，并检查已登记的后台 PID。history-date 遇到 `pending scroll + raw 缺失` 时由同一 runner 自动重锚定，不存在第二个 recovery CLI。
 - `app/swift_sources.py`：所有正式 Swift target 与 Swift 纯测试共用的唯一 source manifest；生产编译和测试不得各自手写依赖列表。
 - `app/full_capture.py`：复用同一状态机编排双群首次全量和单群按日期历史补采；单日模式在首个 durable page 前调用日期定位，已有 durable 页恢复时不重新选日期；pending-scroll 自动重锚定也不重选日期/开窗。
-- `app/pending_scroll_recovery.py`：只提供纯匹配门禁：dHash + 正文 OCR 同位置匹配，以及连续两张 rewind probe 对连续 durable 页的唯一序列确认；不操作 QQ、不写 state。
+- `app/pending_scroll_recovery.py`：比对连续两张恢复探测图与已存页的正文重叠及纵向位置；仅有 OCR 的批次匹配 dHash 和同位置正文。PNG 由采集 Python 环境的 Pillow 在本机读取。
 - `app/incremental_capture.py`：复用 full runner 的串行/恢复能力；新增量 batch 每群先重开历史窗口刷新快照，命中上一 completed `start_anchor` 后停止；已有 durable 页的同批次恢复不重开。若存在与上一 completed batch 精确绑定的一次性 checkpoint，会在任何 QQ UI 动作前先校验来源 state/messages hash 与 canonical tail，并只对指定群覆盖**新 batch 创建时**的 start_anchor。
 - `app/manage_incremental_checkpoint.py`：独立 history runtime 已推进到比主运行链更新边界时，创建/查看下一批 incremental 的一次性逐群 checkpoint；只写本地 runtime，不触碰 QQ，也不改写旧 completed state。
 - `app/select-history-date.swift`：`run_capture --history-date` 的内部日期定位适配器；需要时先安全打开目标群历史窗口，再应用日期筛选并 OCR 双重复核，不维护第二套采集状态机。
-- `app/capture-step.swift`：内部单步 current/scroll/rewind capture；不维护恢复状态。rewind 复用正常滚动稳定门禁，只把滚轮方向改为较新方向，probe 结果只供 Python 重锚定验证。
+- `capture/SavedFrame.swift` 与 `app/saved_frames.py`：截图和收据一并持久化，桌面释放后离线生成原有 raw OCR。
+- `app/capture-step.swift`：全量/单日的常驻截图会话及离线识字入口，也支持内部单步 current/scroll/rewind capture；不维护恢复状态。rewind 复用正常滚动稳定门禁，只把滚轮方向改为较新方向，probe 结果只供 Python 重锚定验证。
 - `app/open-history.swift`：安全打开指定群的聊天记录窗口；只调用经过视觉/位置/标题多重门禁的切群适配器。
 - `capture/ConversationSwitcher.swift`：主 QQ 左侧会话 OCR 唯一定位 → 选中后头部复核 → `聊天记录` tooltip 精确确认 → 历史窗口标题精确匹配；任一门禁失败即停止。
-- `capture/QQWindowInputGuard.swift`：开历史与选日期的鼠标发送前置检查，核对 QQ 前台进程、点位最前可见窗口的 ID 与几何。
+- `capture/QQWindowInputGuard.swift`：开历史、选日期与滚轮的点位保护；滚轮核对实际接收鼠标的窗口，长图无文字时加验 QQ 滚动区。
 - `capture/WindowPreparation.swift`：唯一同标题 AXWindow，设置/读回几何，再等待唯一同标题 SCK frame 稳定；无鼠标拖窗 fallback。
 - `capture/VisionTextRecognizer.swift`：唯一底层 Vision OCR owner；统一识别语言、候选抽取和 `.down` 180° bbox 映射。会话切换、日期选择、正文采集各自保留自己的业务门禁，不再各写一套 `VNRecognizeTextRequest`。
 - `capture/HistoryDateSelector.swift`：日期筛选适配器。筛选按钮/日期字段/收起按钮使用窗口相对固定位置；月份箭头从 OCR 月份标题动态定位；日期格按目标年月计算行列；选中后必须同时 OCR 验证筛选字段和聊天区日期。
@@ -87,7 +88,7 @@ v1 的错误成本不对称：**漏真实消息 > 多保留重复消息**。
 
 ## 正式运行门禁
 
-普通 `--full` / `--incremental` 保留 20 页默认安全分片；`--history-date` 是同一状态机上的单群整日模式，默认页预算提高到 1000，但每页 durable 顺序、双 `NO_CHANGE` 边界和失败硬停完全不变。
+普通 `--full` / `--incremental` 保留 20 页默认安全分片；`--history-date` 是同一状态机上的单群整日模式，默认页预算提高到 1000。首次全量与单日用五次独立无变化确认边界；增量继续在线匹配锚点。
 
 1. 所有正式采集只使用 `run_capture.py`；内部 Swift 适配器不得直接维护 batch/state；
 2. 普通 full/incremental 到页预算时只在 `pending_capture=null` 的安全点返回 incomplete；
@@ -97,6 +98,7 @@ v1 的错误成本不对称：**漏真实消息 > 多保留重复消息**。
 
 - `analysis/system_qa_decisions.py`：只校验/投影模型给出的QA去向，按内容指纹失效，人工优先；独立撤回不写用户已阅。
 
+- `app/run_capture_window.py`：持有跨日窗口锁，串行调用单日入口、记录分段耗时并执行起止保护。
 - `app/runtime_deadline.py`：采集和发布共用的运行截止检查与限时进程组。
 - `analysis/daily_semantic_delta.py`：模型JSON的来源与完整性校验、应用journal；不会自行分类。
 - `analysis/reading_batches.py`：真实release新增QA批次、历史与已看完状态，与人工裁决独立。

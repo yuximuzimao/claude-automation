@@ -6,6 +6,7 @@ from pathlib import Path
 import signal
 import subprocess
 import time
+import threading
 from typing import Callable
 
 class DeadlineExceeded(RuntimeError):
@@ -47,6 +48,7 @@ def run_bounded(argv: list[str], *, deadline: Deadline, cwd: Path, log: Path,
     deadline.check()
     if preflight:
         preflight(None)
+    deadline.check()
     limit = min(deadline.remaining(), timeout if timeout is not None else deadline.remaining())
     started = time.monotonic()
     log.parent.mkdir(parents=True, exist_ok=True)
@@ -54,6 +56,26 @@ def run_bounded(argv: list[str], *, deadline: Deadline, cwd: Path, log: Path,
     with log.open('ab') as output:
         process = subprocess.Popen(argv, cwd=cwd, env=env, stdin=subprocess.PIPE if stdin is not None else subprocess.DEVNULL,
                                    stdout=output, stderr=subprocess.STDOUT, start_new_session=True)
+        expired = threading.Event()
+        kill_lock = threading.Lock()
+        killed = False
+        def kill_group():
+            nonlocal killed
+            with kill_lock:
+                if killed:
+                    return
+                try:
+                    os.killpg(process.pid, signal.SIGKILL)
+                except ProcessLookupError:
+                    pass
+                killed = True
+        def expire():
+            if process.poll() is None:
+                expired.set()
+                kill_group()
+        timer = threading.Timer(max(0., min(deadline.remaining(), limit-(time.monotonic()-started))), expire)
+        timer.daemon = True
+        timer.start()
         try:
             # Input can be large; communicate drains/writes without pipe deadlock.
             first = True
@@ -64,6 +86,10 @@ def run_bounded(argv: list[str], *, deadline: Deadline, cwd: Path, log: Path,
                     raise DeadlineExceeded('child stage exceeded its time budget')
                 if preflight:
                     preflight(process.pid)
+                deadline.check()
+                remaining = min(deadline.remaining(), limit-(time.monotonic()-started))
+                if remaining <= 0:
+                    raise DeadlineExceeded('child stage exceeded its time budget')
                 try:
                     process.communicate(input=(stdin.encode() if stdin is not None else None) if first else None,
                                         timeout=min(1.0, remaining))
@@ -72,12 +98,14 @@ def run_bounded(argv: list[str], *, deadline: Deadline, cwd: Path, log: Path,
                     first = False
                     continue
         except BaseException:
-            try:
-                os.killpg(process.pid, signal.SIGKILL)
-            except ProcessLookupError:
-                pass
+            kill_group()
             process.wait()
             raise
+        finally:
+            timer.cancel()
+            timer.join()
+        if expired.is_set():
+            raise DeadlineExceeded('child stage exceeded its time budget')
         if process.returncode:
             raise RuntimeError(f'child failed ({process.returncode}); see {log}')
     deadline.check()
