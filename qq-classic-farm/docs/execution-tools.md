@@ -20,13 +20,14 @@
 | 读取窗口 | `./_sandbox/farm_window_registry --platform qq` | 只读；JSON.platform=qq、windows提供当前身份和几何。枚举成功不等于页面可操作 |
 | 打开QQ农场 | `python3.13 scripts/farm_window.py open --platform qq --execute` | 返回0且status为`farm_opened`或`farm_window_already_present`；之后仍须首页检查 |
 | 开工首页准备 | `python3.13 scripts/farm_home_check.py --live --prepare` | 返回0、ready_for_input=true；激活已有农场、等待5秒、截图检查。标准更新公告的识别、关闭及停止条件见[首页确认器](home-check.md#真机入口) |
+| 恢复作物图鉴升级弹层 | `python3.13 scripts/farm_home_check.py --live --dismiss-crop-atlas-upgrade` | 已有标准前台窗口且获得恢复授权时使用。关闭与放行条件见[首页确认器](home-check.md#作物图鉴升级恢复) |
 | 关闭QQ农场 | `python3.13 scripts/farm_window.py close --platform qq --execute` | 返回0且`farm_closed`，脚本已回读窗口消失；安全关闭边界见第4节 |
 | 整轮收种 | `python3.13 scripts/farm_qq_round.py --field-state "$FIELD" --radish-rounds "$ROUNDS" --harvest-plan "$PLANTED" --execute` | `qq_round_actions_sent`、`completed_stages`、`seed_selections` 和汇总 `level_up_dismissals`。定时收净轮用 `--daily-radish` 代替固定轮数。QQ 专用，无 `--platform`。空田省略 `--harvest-plan`。例行日常单独调用 |
 | 只执行正式种植 | `python3.13 scripts/farm_plant_once.py --platform qq --execute` | 输入唯一data/operation-plan.json；按名称从实时仓库顺序确定页槽。`planting_clicks_sent_unverified`及seed_selections表示动作已发出，skipped不算种植。停止与实种记录见[操作SOP§4](operation-sop.md#4-正式种植与耗尽补种) |
 | 普通肥一次 | `python3.13 scripts/farm_fertilize_once.py --platform qq --kind ordinary --execute` | `fertilizer_click_sent`。内部含必要的一键务农和勾选处理。QQ 回执的 `level_up_dismissals` 记录前置务农已关闭的升级提示。只有符合 SOP 阶段和当季条件才调用 |
 | QQ有机肥一次 | `python3.13 scripts/farm_fertilize_once.py --platform qq --kind organic --execute` | 同上；用于萝卜循环或操作SOP§2已授权的提前一阶段双肥，不额外增加次数 |
 | 按实种收获 | `python3.13 scripts/farm_harvest_once.py --platform qq --planted-plan "$PLANTED" --mature-confirmed --execute` | `harvest_click_sent_unverified`；mature-confirmed表示调用方已核实成熟或施肥成功后等待2.2秒，不是绕过前置的通用开关 |
-| 关闭待处理的蜜薯奖励 | `python3.13 scripts/farm_harvest_once.py --platform qq --planted-plan "$PLANTED" --dismiss-sweet-potato-reward --execute` | 仅用于已确认收获、活动奖励仍停留时。从标准前台窗口识别标题和蜜薯图标，单击后确认标题消失，回执为 `sweet_potato_reward_dismissed`。正式接种前仍须核实空田和首页。 |
+| 关闭待处理的蜜薯奖励 | `python3.13 scripts/farm_harvest_once.py --platform qq --planted-plan "$PLANTED" --dismiss-sweet-potato-reward --execute` | 仅用于已确认收获、活动奖励仍停留时。从标准前台窗口识别标题和蜜薯图标，单击后确认标题消失，确认奖励消失后再查升级。成功回执为 `sweet_potato_reward_dismissed`，`level_up_dismissals` 是本次恢复关闭的升级次数。正式接种前核实空田和首页。 |
 | 纯普通田收获 | `python3.13 scripts/farm_harvest_once.py --platform qq --ordinary-only --execute` | 同上；只有明确没有四格且已成熟才用，不能省略实种记录来猜普通田 |
 | 萝卜剩余轮数 | `python3.13 scripts/farm_radish_xp.py --rounds "$ROUNDS" --execute` | 独立入口只接受1–5，0轮直接跳过；`radish_rounds_sent`，读取completed_rounds/daily_completed_rounds/seeds_consumed和计数文件，不按请求轮数盲记成功 |
 | 萝卜月度补货 | `python3.13 scripts/farm_radish_restock.py --purchases 37 --execute` | `radish_restock_clicks_sent`、completed_purchases及quantity_each；默认37×99。失败结果不保证含已购次数，不能估计部分数量后重跑 |
@@ -35,7 +36,7 @@
 
 整轮脚本只做田内动作；它不自动写完整实种文件、不扣JSON库存、不发提醒、不检查仓鼠、不关闭小程序，也不续排任务。这些由Agent按操作SOP及各owner接续；缺一项不能称完整收尾。
 
-收获和整轮回执中的 `sweet_potato_reward_dismissed=true` 表示蜜薯奖励标题和图标已命中，发送了一次空白处点击，并确认奖励标题消失。故障回执的 `ordinary_click_sent` 用来判断是否已发出一键收获。
+故障时从收获子回执的 `ordinary_click_sent` 核对一键收获是否已发出。蜜薯奖励的点击、关闭确认和升级次数在收获与整轮回执中含义一致，见[活动收获奖励](events/2026-qq-sweet-potato.md#收获奖励)。
 
 ### QQ前台准备（必须先于开农场）
 
@@ -125,7 +126,7 @@ PY
 
 | 用途 | 调用 | 判据 |
 | --- | --- | --- |
-| 批量出售后读数 | `python3.13 scripts/farm_sell_crops.py --execute` | 返回 0、`sale_complete`、两页结果、精确余额、等级和 `eligible_plots` |
+| 批量出售后读数 | `python3.13 scripts/farm_sell_crops.py --execute` | 返回 0、`sale_complete`、两页结果、精确余额、等级和 `eligible_plots`（最多两项：最低编号金地升紫晶、最低编号紫晶升蓝晶） |
 | 真机预览 | `python3.13 scripts/farm_sell_crops.py --preview` | 打开仓库并核对两页按钮，读货币和等级，关闭面板。回执为 `inspection_complete`，预览不会出售 |
 | 只读余额与等级 | `python3.13 scripts/farm_sell_crops.py --balances-only` | 打开并关闭货币总览，不开仓库。返回 `inspection_complete` |
 

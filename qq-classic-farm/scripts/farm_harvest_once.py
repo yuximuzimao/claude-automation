@@ -14,7 +14,8 @@ from farm_fertilize_once import FertilizerStop, capture_region, click_batch
 from farm_geometry import WindowFrame
 from farm_level_up import dismiss_level_up
 from farm_plant_once import read_plan
-from farm_sweet_potato_reward import dismiss_sweet_potato_reward
+from farm_sweet_potato_event import harvest_applies
+from farm_sweet_potato_reward import observe_harvest, reward_fields
 from farm_vision import match_anchor
 
 
@@ -70,7 +71,7 @@ def validate_planted_plan(path, platform, layout, anchors, *, full_field=False):
         raise ValueError("PLANTED_FIELD_QUANTITY_MISMATCH_REWRITE")
     plots = [item["plot"] for item in special]
     points = special_points(plots, anchors["anchors"]["onekey_harvest"]["platforms"][platform])
-    sweet_potato = platform == "qq" and any(item["seed_name"] == "红薯种子" for item in ordinary)
+    sweet_potato = harvest_applies(platform, ordinary)
     return plots, points, sweet_potato
 
 
@@ -123,8 +124,7 @@ def main() -> int:
     args = parser.parse_args()
     special_clicks = 0
     ordinary_click_sent = False
-    level_up_dismissals = 0
-    sweet_potato_reward_dismissed = False
+    receipt = {"level_up_dismissals": 0, **reward_fields({})}
 
     try:
         platform = args.platform
@@ -173,22 +173,9 @@ def main() -> int:
             return dismiss_level_up(capture, click_overlay)
 
         if args.dismiss_sweet_potato_reward:
-            if not dismiss_sweet_potato_reward(capture, click_overlay):
-                raise ValueError("QQ_SWEET_POTATO_REWARD_NOT_FOUND")
-            print(json.dumps({"status": "sweet_potato_reward_dismissed"}))
+            observe_harvest(target, capture, click_overlay, wait_for_level_up, receipt, recovery=True)
+            print(json.dumps({"status": "sweet_potato_reward_dismissed", **receipt}))
             return 0
-
-        ordinary_level_up_seen = False
-
-        def check_sweet_potato_harvest():
-            nonlocal sweet_potato_reward_dismissed, ordinary_level_up_seen, level_up_dismissals
-            if not sweet_potato_reward_dismissed:
-                sweet_potato_reward_dismissed = dismiss_sweet_potato_reward(capture, click_overlay)
-            # A level-up can appear before or after the reward.
-            if not ordinary_level_up_seen and check_level_up():
-                ordinary_level_up_seen = True
-                level_up_dismissals += 1
-            return ordinary_level_up_seen and sweet_potato_reward_dismissed
 
         if args.wait_for_radish:
             point = anchors["fixed_points"]["scenes"]["fertilizer-switch"]["recognition"]["qq"]["radish_three_button"]["dismiss_point"]
@@ -204,20 +191,18 @@ def main() -> int:
                 click_batch(args.click_helper, "--execute", target, [action(star, 220)])
                 special_clicks += 1
                 if platform == "qq":
-                    level_up_dismissals += wait_for_level_up(check_level_up)
+                    receipt["level_up_dismissals"] += wait_for_level_up(check_level_up)
             if stars:
                 hand, score = locate_hand()
             click_batch(args.click_helper, "--execute", target, [action(hand)])
             ordinary_click_sent = True
             sleep(HARVEST_SETTLE_SECONDS)
             if sweet_potato:
-                wait_for_level_up(check_sweet_potato_harvest)
+                observe_harvest(target, capture, click_overlay, wait_for_level_up, receipt)
             elif platform == "qq":
-                level_up_dismissals += wait_for_level_up(check_level_up)
+                receipt["level_up_dismissals"] += wait_for_level_up(check_level_up)
             result.update(status="harvest_click_sent_unverified", button_score=round(score, 3),
-                          special_clicks_sent=special_clicks, settle_seconds=HARVEST_SETTLE_SECONDS,
-                          level_up_dismissals=level_up_dismissals,
-                          sweet_potato_reward_dismissed=sweet_potato_reward_dismissed)
+                          special_clicks_sent=special_clicks, settle_seconds=HARVEST_SETTLE_SECONDS, **receipt)
         else:
             click_batch(args.click_helper, "--preflight", target, [action(point) for point in (*stars, hand)])
         print(json.dumps(result))
@@ -225,9 +210,7 @@ def main() -> int:
     except (FertilizerStop, OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError) as exc:
         print(json.dumps({"status": "rejected_rewrite_required" if args.check_plan else "stopped",
                           "reason": str(exc), "special_clicks_sent": special_clicks,
-                          "ordinary_click_sent": ordinary_click_sent,
-                          "level_up_dismissals": level_up_dismissals,
-                          "sweet_potato_reward_dismissed": sweet_potato_reward_dismissed},
+                          "ordinary_click_sent": ordinary_click_sent, **receipt},
                          ensure_ascii=False))
         return 2
 

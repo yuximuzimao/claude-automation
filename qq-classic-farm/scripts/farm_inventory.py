@@ -248,13 +248,17 @@ def scroll(target,direction):
         raise ValueError('WAREHOUSE_SCROLL_FAILED: '+(p.stdout or p.stderr))
     sleep(.8)
 
-def capture_inventory(folder,already_open=False,*,prepare=True,on_view=None):
+def capture_inventory(folder,already_open=False,*,prepare=True,on_view=None,dismiss_crop_atlas_upgrade=False):
     folder.mkdir(parents=True,exist_ok=False)
     layout=json.loads((ROOT/'data/ui-layout.json').read_text())
     fixed=json.loads((ROOT/'data/ui-anchors.json').read_text())['fixed_points']
     before_hash=digest(ROOT/'data/seed-catalog.json')
     if not already_open:
-        if not live_check(HomeRecognizer(),ROOT/'_sandbox/farm_home_window',prepare=prepare)['ready_for_input']:
+        home = live_check(HomeRecognizer(), ROOT/'_sandbox/farm_home_window', prepare=prepare,
+                          dismiss_crop_atlas_upgrade=dismiss_crop_atlas_upgrade)
+        if not home['ready_for_input']:
+            if home.get('crop_atlas_upgrade_click_sent'):
+                raise ValueError(f"HOME_NOT_READY_AFTER_CROP_ATLAS_UPGRADE_CLICK: {home.get('reason', home['state'])}")
             raise ValueError('HOME_NOT_READY')
         _,target=farm_target(ROOT/'_sandbox/farm_window_registry','qq',layout)
         click_point(target,find_point(fixed['home']['points'],'qq','warehouse'))

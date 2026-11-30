@@ -125,11 +125,39 @@ def test_cleanup_error_does_not_overwrite_child_failure(monkeypatch, capsys, tmp
     assert receipt['cleanup_error'] == 'INPUT_RELEASE_FAILED'
     assert json.loads(Path(receipt['audit_file']).read_text()) == receipt
 
-def test_every_upgrade_currency_and_level_must_meet_the_plot_thresholds():
+def test_upgrade_thresholds_are_monotonic_by_plot_for_purple_and_blue():
+    reference = farm.load('farm-planning-reference.json')
+    plots = sorted(reference['land_upgrades'], key=lambda entry: entry['plot'])
+    for target in ('purple', 'blue'):
+        previous = None
+        for entry in plots:
+            cost = entry['upgrades'][target]
+            current = (cost['required_level'], cost['coins'], cost['gold_beans'] or 0)
+            if previous is not None:
+                assert all(before <= after for before, after in zip(previous, current))
+            previous = current
+
+
+def test_upgrade_check_uses_only_the_lowest_plot_in_each_current_grade():
     layout = farm.load('ui-layout.json')
     reference = farm.load('farm-planning-reference.json')
-    # Isolate the two purple thresholds from changes to the live farm layout.
-    gold = [[1, 3], [2, 0]]
+    purple = [[0, 0], [0, 1]]  # plots 1 and 2: next grade is blue
+    gold = [[2, 1], [2, 2]]    # plots 10 and 11: next grade is purple
+    selected = set(map(tuple, purple + gold))
+    layout['platforms']['qq']['land_grades'] = {
+        'purple_cells': purple,
+        'gold_cells': gold,
+        'blue_cells': [[u, v] for u in range(6) for v in range(4) if (u, v) not in selected],
+    }
+    assert [plot['plot'] for plot in farm.eligible_plots(
+        200, 10_000_000_000, 10_000_000, layout, reference
+    )] == [10, 1]
+
+
+def test_upgrade_candidate_still_requires_all_three_thresholds():
+    layout = farm.load('ui-layout.json')
+    reference = farm.load('farm-planning-reference.json')
+    gold = [[1, 3], [2, 0]]  # plots 8 and 9
     layout['platforms']['qq']['land_grades'] = {
         'gold_cells': gold,
         'blue_cells': [[u, v] for u in range(6) for v in range(4) if [u, v] not in gold],
@@ -137,7 +165,20 @@ def test_every_upgrade_currency_and_level_must_meet_the_plot_thresholds():
     assert [plot['plot'] for plot in farm.eligible_plots(111, 190000000, 1760, layout, reference)] == [8]
     for level, coins, beans in [(110, 190000000, 1760), (111, 189999999, 1760), (111, 190000000, 1759)]:
         assert farm.eligible_plots(level, coins, beans, layout, reference) == []
-    assert [plot['plot'] for plot in farm.eligible_plots(114, 274617434, 33778, layout, reference)] == [8, 9]
+    # Plot 9 also meets the supplied balance, but only plot 8 is checked.
+    assert [plot['plot'] for plot in farm.eligible_plots(114, 274617434, 33778, layout, reference)] == [8]
+
+
+def test_live_qq_map_after_plot10_upgrade_uses_plot11_and_plot1_candidates():
+    layout = farm.load('ui-layout.json')
+    reference = farm.load('farm-planning-reference.json')
+    grades = layout['platforms']['qq']['land_grades']
+    assert len(grades['purple_cells']) == 10
+    assert len(grades['gold_cells']) == 14
+    assert farm.eligible_plots(117, 314335684, 14268, layout, reference) == []
+    assert [plot['plot'] for plot in farm.eligible_plots(
+        125, 10_000_000_000, 10_000_000, layout, reference
+    )] == [11, 1]
 
 
 def test_both_tabs_persist_attempt_before_click_and_return_before_next_tab(monkeypatch, tmp_path):

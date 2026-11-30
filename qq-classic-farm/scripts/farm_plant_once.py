@@ -101,7 +101,7 @@ def read_qq_warehouse_order(folder):
     from farm_inventory import capture_inventory
     from farm_seed_details import inspect_unresolved, read_order
 
-    captured = capture_inventory(folder, prepare=False)
+    captured = capture_inventory(folder, prepare=False, dismiss_crop_atlas_upgrade=True)
     manifest = Path(captured["manifest"])
     order = read_order(manifest)
     if order["status"] == "warehouse_order_needs_review":
@@ -124,7 +124,7 @@ def resolve_qq_seed_position(order, remaining_seeds, exhausted_seed=None):
 
 
 def plant(click, capture, steps, lands, picker, prompt, confirm, templates, page_sizes=None,
-          *, platform=None, resolve_position=None, on_planted=None):
+          *, platform=None, resolve_position=None, on_planted=None, before_first_seed=None):
     for index, (plot, page, slot, group) in enumerate(steps):
         page_items = page_sizes[index] if page_sizes else 5
         if resolve_position is not None:
@@ -151,6 +151,8 @@ def plant(click, capture, steps, lands, picker, prompt, confirm, templates, page
 
         for _ in range(page - 1):
             click(shifted(anchor, picker["next_page_offset"]), PAGE_DELAY_MS)
+        if index == 0 and before_first_seed is not None:
+            before_first_seed()
         click(shifted(anchor, seed_slot_offset(picker, slot, page_items)), PREVIEW_DELAY_MS if group else 0)
         if not group:
             if on_planted is not None:
@@ -266,7 +268,7 @@ def parse_plan(plan, platform, policy, *, require_seed_names=False):
     return steps, daily
 
 
-def main():
+def main(argv=None, *, first_order_check=None, before_first_seed=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--platform", choices=("qq", "wechat"), required=True)
     parser.add_argument("--plan", type=Path, default=DEFAULT_PLAN, help="Local operation-plan JSON file.")
@@ -277,7 +279,7 @@ def main():
     parser.add_argument("--click-helper", type=Path, default=ROOT / "_sandbox/farm_click_batch")
     parser.add_argument("--reuse-radish-position", action="store_true",
                         help="Use the position verified earlier in this white-radish loop.")
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
 
     seed_selections = []
     try:
@@ -365,6 +367,12 @@ def main():
                     order = read_qq_warehouse_order(folder)
                     if order.get("seed_details"):
                         record["seed_details"] = order["seed_details"]
+                    if index == 0:
+                        if first_order_check is not None:
+                            first_order_check(order, entries)
+                        elif args.plan.resolve() == DEFAULT_PLAN.resolve():
+                            from farm_sweet_potato_event import check_formal_stock
+                            check_formal_stock(order, entries)
                     exhausted = names[index - 1] if index and not steps[index - 1][3] else None
                     page, slot, page_items = resolve_qq_seed_position(order, names[index:], exhausted)
                     card = next(e for e in order["entries"] if e["name"] == names[index])
@@ -381,7 +389,8 @@ def main():
                     seed_selections[index]["actions_sent"] = True
 
                 plant(click, capture, steps, lands, picker, prompt, confirm, templates, page_sizes,
-                      platform=platform, resolve_position=resolve_position, on_planted=on_planted)
+                      platform=platform, resolve_position=resolve_position, on_planted=on_planted,
+                      before_first_seed=before_first_seed)
                 result["seed_selections"] = seed_selections
                 result["steps"] = [[entry["plot"], entry["page"], entry["slot"]]
                                    for entry in seed_selections]

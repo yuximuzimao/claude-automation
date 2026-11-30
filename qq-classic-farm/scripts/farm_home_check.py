@@ -49,9 +49,16 @@ class HomeRecognizer:
         missing = [s['id'] for s,_ in self.templates if s['kind']=='home' and not results[s['id']]['matched']]
         blockers = hits('overlay')
         announcement = [s['id'] for s,_ in self.templates if s['kind']=='update_announcement']
+        atlas_title = 'crop-atlas-upgrade-title'
+        atlas_recognized = (results['title']['matched'] and results[atlas_title]['matched']
+                            and results['crop-atlas-upgrade-dismiss-hint']['matched'])
+        if results[atlas_title]['matched']:
+            blockers.append(atlas_title)
         if (results['title']['matched'] and announcement
                 and all(results[key]['matched'] for key in announcement)):
             state = 'update_announcement'
+        elif atlas_recognized:
+            state = 'crop_atlas_upgrade'
         elif blockers:
             state = 'overlay'
         elif hits('friend'):
@@ -66,24 +73,32 @@ class HomeRecognizer:
             state = 'loading_or_blank'
         else:
             state = 'unknown_or_non_home'
-        return {'visual_ready':state=='home','state':state,'missing_home_features':missing,
-                'blockers':blockers,'misaligned':misaligned,'features':results}
+        result = {'visual_ready':state=='home','state':state,'missing_home_features':missing,
+                  'blockers':blockers,'misaligned':misaligned,'features':results}
+        if state == 'crop_atlas_upgrade':
+            x, y = self.config['crop_atlas_upgrade_dismiss_point']
+            blank = rgb[y-7:y+8, x-7:x+8]
+            result['crop_atlas_dismiss_point_blank'] = bool(np.ptp(blank, axis=(0, 1)).max() <= 28)
+        return result
 
 
-def live_check(recognizer, helper, prepare=False, click_helper=CLICK_HELPER, *, pre_action=False):
+def probe_window(helper, mode='--check'):
+    p = subprocess.run([str(helper), mode], capture_output=True, text=True, timeout=10)
+    result = json.loads(p.stdout)
+    if p.returncode or result.get('state') != 'window_ready':
+        raise ValueError(result.get('state', 'window_probe_failed'))
+    return result
+
+
+def live_check(recognizer, helper, prepare=False, click_helper=CLICK_HELPER, *, pre_action=False,
+               dismiss_crop_atlas_upgrade=False):
     from farm_capture import capture_window
     from farm_geometry import WindowFrame
-    def probe(mode):
-        p = subprocess.run([str(helper),mode],capture_output=True,text=True,timeout=10)
-        result = json.loads(p.stdout)
-        if p.returncode or result.get('state') != 'window_ready':
-            raise ValueError(result.get('state','window_probe_failed'))
-        return result
-    before = probe('--prepare' if prepare else '--check')
+    before = probe_window(helper, '--prepare' if prepare else '--check')
     frame = WindowFrame(before['owner'],before['title'],**before['frame'])
     layout = json.loads((ROOT/'data/ui-layout.json').read_text())
     def check_identity(reason):
-        if probe('--check') != before:
+        if probe_window(helper) != before:
             raise ValueError(reason)
 
     def classify_capture():
@@ -93,6 +108,7 @@ def live_check(recognizer, helper, prepare=False, click_helper=CLICK_HELPER, *, 
 
     result = classify_capture()
     announcement_click_sent = False
+    crop_atlas_upgrade_click_sent = False
     if (prepare or pre_action) and result['state'] == 'update_announcement':
         from farm_fertilize_once import FertilizerStop, click_batch
         x, y = recognizer.config['update_announcement_dismiss_point']
@@ -105,8 +121,26 @@ def live_check(recognizer, helper, prepare=False, click_helper=CLICK_HELPER, *, 
         announcement_click_sent = True
         check_identity('window_changed_after_announcement_click')
         result = classify_capture()
+    elif dismiss_crop_atlas_upgrade and result['state'] == 'crop_atlas_upgrade':
+        if not result['crop_atlas_dismiss_point_blank']:
+            raise ValueError('crop_atlas_upgrade_dismiss_point_not_blank')
+        from farm_fertilize_once import FertilizerStop, click_batch
+        x, y = recognizer.config['crop_atlas_upgrade_dismiss_point']
+        target = {key: before[key] for key in ('window_id', 'pid', 'owner', 'title', 'frame')}
+        check_identity('window_changed_before_crop_atlas_upgrade_click')
+        try:
+            click_batch(click_helper, '--execute', target, [{'x': x, 'y': y, 'delay_ms': 800}])
+        except (FertilizerStop, OSError, ValueError, TypeError, subprocess.SubprocessError) as exc:
+            raise ValueError(f'crop_atlas_upgrade_click_failed: {exc}') from exc
+        crop_atlas_upgrade_click_sent = True
+        try:
+            check_identity('window_changed_after_crop_atlas_upgrade_click')
+            result = classify_capture()
+        except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError) as exc:
+            result = {'state': 'error', 'visual_ready': False, 'reason': str(exc)}
     return {'mode':'live','ready_for_input':result['visual_ready'],
-            'announcement_click_sent':announcement_click_sent,**result}
+            'announcement_click_sent':announcement_click_sent,
+            'crop_atlas_upgrade_click_sent':crop_atlas_upgrade_click_sent,**result}
 
 
 def main():
@@ -119,15 +153,18 @@ def main():
                         help='Activate the existing farm, wait 5 seconds and dismiss a recognized update announcement once.')
     phase.add_argument('--pre-action',action='store_true',
                        help='Check the already-front farm without startup wait; dismiss a recognized update announcement once.')
+    phase.add_argument('--dismiss-crop-atlas-upgrade', action='store_true',
+                       help='Allow one guarded click on the recognized QQ crop atlas upgrade overlay.')
     parser.add_argument('--window-helper',type=Path,default=ROOT/'_sandbox/farm_home_window')
     parser.add_argument('--click-helper',type=Path,default=CLICK_HELPER)
     args=parser.parse_args()
-    if (args.prepare or args.pre_action) and not args.live:
-        parser.error('--prepare and --pre-action require --live')
+    if (args.prepare or args.pre_action or args.dismiss_crop_atlas_upgrade) and not args.live:
+        parser.error('--prepare, --pre-action and --dismiss-crop-atlas-upgrade require --live')
     try:
         recognizer=HomeRecognizer()
         if args.live:
-            result=live_check(recognizer,args.window_helper,args.prepare,args.click_helper,pre_action=args.pre_action)
+            result=live_check(recognizer,args.window_helper,args.prepare,args.click_helper,pre_action=args.pre_action,
+                              dismiss_crop_atlas_upgrade=args.dismiss_crop_atlas_upgrade)
         else:
             with Image.open(args.image) as im:
                 result={'mode':'offline','ready_for_input':False,**recognizer.classify(im)}

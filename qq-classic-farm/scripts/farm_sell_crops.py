@@ -149,11 +149,17 @@ def eligible_plots(level, coins, gold_beans, layout, reference):
             observed[plot] = grade
     if set(observed) != set(by_plot) or set(observed) != set(range(1, 25)):
         raise ValueError('QQ_LAND_GRADE_MAP_INCOMPLETE')
+    if any(grade not in ('gold', 'purple', 'blue') for grade in observed.values()):
+        raise ValueError('QQ_LAND_GRADE_UPGRADE_ORDER_UNSUPPORTED')
+
     eligible = []
-    for plot, grade in sorted(observed.items()):
-        if grade == 'blue':
+    # For each upgrade tier, level and currency requirements rise with plot number.
+    # Therefore only the lowest-numbered current plot in each tier can be the next candidate.
+    for grade, next_grade in (('gold', 'purple'), ('purple', 'blue')):
+        candidates = [plot for plot, current in observed.items() if current == grade]
+        if not candidates:
             continue
-        next_grade = targets[targets.index(grade) + 1]
+        plot = min(candidates)
         cost = by_plot[plot][next_grade]
         if (level >= cost['required_level'] and coins >= cost['coins']
                 and gold_beans >= (cost['gold_beans'] or 0)):

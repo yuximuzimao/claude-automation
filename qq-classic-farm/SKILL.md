@@ -20,6 +20,7 @@
 - **微信：真机封存。** `data/wechat-live-status.txt` 为 `sealed`。未经用户明确恢复，不打开、不登录、不进行田内操作，也不做微信真机补采。代码、坐标和资料保留。
 - **旧 Runner 已彻底退役。** 不恢复 Planner → RUN_PLAN → Runner、自恢复续跑或旧库存状态模型；用户授权的定时与有限续排边界见CURRENT。现役执行以独立脚本为单位，不另建通用执行器。
 - **当前种植计划只有一份：** `data/operation-plan.json`。不再建立下一轮副本或多轮预排计划。
+- **QQ 当前逐块土地等级唯一来源：** `data/ui-layout.json → platforms.qq.land_grades`；地块等级变化只更新这份映射。`farm-planning-reference.json → land_upgrades` 只提供升级门槛与费用，不记录账号当前等级。
 - QQ 自动化不等于无人监管运行；没有用户明确要求，不创建定时执行、自动重试或后台续跑。
 
 ## 种植后的强制收尾
@@ -76,12 +77,13 @@
 | `docs/home-check.md` | 本地首页确认器的模式、识别边界与离线复验入口 |
 | `scripts/farm_home_check.py` / `scripts/farm_home_window.swift` | 图片首页识别与QQ窗口状态检查 |
 | `data/home-recognition.json` / `assets/ui/home/` | 首页识别配置、模板和来源记录 |
+| `assets/ui/home/qq-crop-atlas-upgrade-{title,dismiss-hint}.png` | QQ 作物图鉴升级标题与关闭提示模板，见[首页确认器](docs/home-check.md#作物图鉴升级恢复) |
 | `tests/test_home_check.py` / `tests/check_home_screenshots.py` / `tests/home-screenshot-corpus.json` | 首页边界测试与本地历史截图回放清单 |
 | `scripts/farm_window.py` | 小程序开关 |
 | `scripts/farm_fertilize_once.py` / `assets/ui/fertilizer/qq-organic.png` | 普通肥与 QQ 有机肥图片定位 |
 | `scripts/farm_level_up.py` / `assets/ui/level-up/` / `tests/test_level_up.py` | QQ 经验动作后的升级提示局部识别及离线验证 |
-| `scripts/farm_harvest_once.py` / `assets/ui/harvest/`、`scripts/farm_sweet_potato_reward.py` | 实种记录校验、四格与一键收获、QQ 蜜薯奖励关闭；恢复入口见 `docs/execution-tools.md` §2 |
-| `tests/test_harvest_record.py` | 实种记录前置拒绝、成熟条件及固定点收获的无输入测试 |
+| `scripts/farm_harvest_once.py` / `assets/ui/harvest/`、`scripts/farm_sweet_potato_reward.py` / `scripts/farm_sweet_potato_event.py` | 实种记录校验、四格与一键收获；限时活动从 CURRENT 进入，恢复入口见 `docs/execution-tools.md` §2 |
+| `tests/test_harvest_record.py` / `tests/test_sweet_potato_event.py` | 收获记录、固定点点击、限时活动选种与奖励回执的无输入测试 |
 | `scripts/farm_plant_once.py` | 普通种植与四格混种 |
 | `scripts/farm_radish_restock.py` / `assets/ui/shop/qq-white-radish.png` | QQ 白萝卜月度补货及商店首格识图模板；流程见 `docs/gameplay-rules.md`「白萝卜补货」 |
 | `scripts/farm_radish_xp.py` | QQ 白萝卜经验循环与三按钮恢复，见操作SOP §7 |

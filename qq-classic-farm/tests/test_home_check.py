@@ -155,3 +155,82 @@ def test_window_change_after_announcement_recognition_prevents_click(monkeypatch
     with pytest.raises(ValueError, match='window_changed_before_announcement_click'):
         home.live_check(recognizer, 'helper', prepare=True)
     click.assert_not_called()
+
+
+def atlas_image(recognizer, *, title=True, hint=True, blank=True):
+    image = Image.new('RGB', (603, 1111), (21, 42, 55))
+    omitted = set()
+    if not title:
+        omitted.add('crop-atlas-upgrade-title')
+    if not hint:
+        omitted.add('crop-atlas-upgrade-dismiss-hint')
+    for spec, patch in recognizer.templates:
+        if spec['id'] == 'title' or (spec['kind'] == 'crop_atlas_upgrade' and spec['id'] not in omitted):
+            image.paste(Image.fromarray(patch), tuple(spec['source_rect'][:2]))
+    if not blank:
+        image.putpixel((301, 70), (240, 240, 240))
+    return image
+
+
+@pytest.mark.parametrize(('title', 'hint'), [(True, True), (True, False), (False, True)])
+def test_crop_atlas_requires_both_features_on_same_frame(title, hint):
+    recognizer = home.HomeRecognizer()
+    image = atlas_image(recognizer, title=title, hint=hint)
+    result = recognizer.classify(image)
+    assert (result['state'] == 'crop_atlas_upgrade') is (title and hint)
+    assert not result['visual_ready']
+    if title and hint:
+        assert result['crop_atlas_dismiss_point_blank']
+        retina = image.resize((1206, 2222), Image.Resampling.LANCZOS)
+        assert recognizer.classify(retina)['state'] == 'crop_atlas_upgrade'
+
+
+@pytest.mark.parametrize(('enabled', 'second_state', 'changed'), [
+    (False, None, False),
+    (True, 'home', False),
+    (True, 'crop_atlas_upgrade', False),
+    (True, 'update_announcement', False),
+    (True, None, True),
+])
+def test_crop_atlas_click_is_opt_in_once_and_requires_fresh_home(monkeypatch, enabled, second_state, changed):
+    replies = [window()] * (5 if enabled else 2)
+    if changed:
+        replies[-2] = window(101)
+    install_probe(monkeypatch, replies)
+    capture = Mock(return_value=SimpleNamespace(rgb=np.zeros((1111, 603, 3), dtype=np.uint8)))
+    monkeypatch.setattr(farm_capture, 'capture_window', capture)
+    click = Mock()
+    monkeypatch.setattr(farm_fertilize_once, 'click_batch', click)
+    recognizer = Mock(config=home.HomeRecognizer().config)
+    recognizer.classify.side_effect = [
+        {'state': 'crop_atlas_upgrade', 'visual_ready': False, 'crop_atlas_dismiss_point_blank': True},
+        {'state': second_state, 'visual_ready': second_state == 'home'},
+    ]
+    result = home.live_check(recognizer, 'helper', click_helper='click-helper',
+                             dismiss_crop_atlas_upgrade=enabled)
+    assert result['state'] == ('error' if changed else second_state or 'crop_atlas_upgrade')
+    assert result['ready_for_input'] is (second_state == 'home')
+    assert result['crop_atlas_upgrade_click_sent'] is enabled
+    assert result['announcement_click_sent'] is False
+    if enabled:
+        target = {key: value for key, value in window().items() if key != 'state'}
+        click.assert_called_once_with('click-helper', '--execute', target,
+                                      [{'x': 301, 'y': 70, 'delay_ms': 800}])
+    else:
+        click.assert_not_called()
+    assert capture.call_count == (2 if second_state else 1)
+
+
+@pytest.mark.parametrize('blank', [False, True])
+def test_crop_atlas_rejects_nonblank_point_or_changed_window_before_click(monkeypatch, blank):
+    install_probe(monkeypatch, [window(), window(), window(101)])
+    recognizer = home.HomeRecognizer()
+    image = atlas_image(recognizer, blank=blank)
+    monkeypatch.setattr(farm_capture, 'capture_window',
+                        lambda *a: SimpleNamespace(rgb=np.asarray(image)))
+    click = Mock()
+    monkeypatch.setattr(farm_fertilize_once, 'click_batch', click)
+    reason = 'window_changed_before' if blank else 'dismiss_point_not_blank'
+    with pytest.raises(ValueError, match=reason):
+        home.live_check(recognizer, 'helper', dismiss_crop_atlas_upgrade=True)
+    click.assert_not_called()

@@ -13,6 +13,7 @@ from zoneinfo import ZoneInfo
 
 from farm_harvest_once import validate_planted_plan
 from farm_plant_once import read_plan
+from farm_sweet_potato_reward import reward_fields
 from farm_process import ActionCancelled, ActionCleanupError, run_action
 from farm_radish_xp import DEFAULT_ROUNDS, PROGRESS_PATH, load_progress, radish_plan
 
@@ -110,16 +111,20 @@ def main():
     completed = []
     planting = []
     radish = None
-    harvest_level_up_dismissals = None
-    sweet_potato_reward_dismissed = False
+    harvest_receipt = {"harvest_level_up_dismissals": None, **reward_fields({})}
     level_up_dismissals = 0
     level_up_steps = ("farm_fertilize_once.py", "farm_harvest_once.py", "farm_radish_xp.py")
 
+    def record_dismissals(name, reply):
+        nonlocal level_up_dismissals
+        count = dismissal_count(reply)
+        level_up_dismissals += count
+        if name == "farm_harvest_once.py":
+            harvest_receipt.update(harvest_level_up_dismissals=count, **reward_fields(reply))
+
     def stop(name, **failure):
         print(json.dumps({"status": "stopped", "failed_stage": name, "completed_stages": completed,
-                          "radish": radish, "harvest_level_up_dismissals": harvest_level_up_dismissals,
-                          "level_up_dismissals": level_up_dismissals,
-                          "sweet_potato_reward_dismissed": sweet_potato_reward_dismissed,
+                          "radish": radish, "level_up_dismissals": level_up_dismissals, **harvest_receipt,
                           **failure}, ensure_ascii=False))
         return 2
 
@@ -153,7 +158,7 @@ def main():
                 try:
                     reply = json.loads(result.stdout)
                     if isinstance(reply, dict):
-                        level_up_dismissals += dismissal_count(reply)
+                        record_dismissals(name, reply)
                         if name == "farm_radish_xp.py":
                             radish = reply
                 except ValueError:
@@ -164,22 +169,20 @@ def main():
                 reply = json.loads(result.stdout)
                 if not isinstance(reply, dict):
                     raise ValueError("UNEXPECTED_FARM_ACTION_RESULT")
-                dismissals = dismissal_count(reply) if name in level_up_steps else 0
                 if name == "farm_fertilize_once.py":
                     if reply["status"] != "fertilizer_click_sent":
                         raise ValueError("UNEXPECTED_FERTILIZER_STATUS")
-                elif name == "farm_harvest_once.py":
-                    harvest_level_up_dismissals = dismissals
-                    sweet_potato_reward_dismissed = reply.get("sweet_potato_reward_dismissed") is True
                 elif name == "farm_radish_xp.py":
                     if reply["status"] != "radish_rounds_sent":
                         raise ValueError("UNEXPECTED_RADISH_STATUS")
                     radish = reply
-                elif reply["status"] == "planting_clicks_sent_unverified":
-                    planting = reply["seed_selections"]
-                elif reply["status"] != "skipped_no_planting":
-                    raise ValueError("UNEXPECTED_PLANTING_STATUS")
-                level_up_dismissals += dismissals
+                elif name == "farm_plant_once.py":
+                    if reply["status"] == "planting_clicks_sent_unverified":
+                        planting = reply["seed_selections"]
+                    elif reply["status"] != "skipped_no_planting":
+                        raise ValueError("UNEXPECTED_PLANTING_STATUS")
+                if name in level_up_steps:
+                    record_dismissals(name, reply)
             except (ValueError, KeyError, TypeError) as exc:
                 return stop(name, reason=str(exc), detail=result.stdout.strip())
         completed.append(name)
@@ -188,8 +191,7 @@ def main():
                       "seed_selections": planting,
                       "radish": radish,
                       "level_up_dismissals": level_up_dismissals,
-                      "sweet_potato_reward_dismissed": sweet_potato_reward_dismissed,
-                      "harvest_level_up_dismissals": harvest_level_up_dismissals}, ensure_ascii=False))
+                      **harvest_receipt}, ensure_ascii=False))
     return 0
 
 

@@ -5,6 +5,7 @@
     1111
   ],
   "update_announcement_dismiss_point": [301, 1088],
+  "crop_atlas_upgrade_dismiss_point": [301, 70],
   "templates": [
     {
       "id": "title",
@@ -286,6 +287,24 @@
       "kind": "update_announcement",
       "crop_from_reference": true,
       "source_rect": [230, 1031, 374, 1056],
+      "threshold": 0.95
+    },
+    {
+      "id": "crop-atlas-upgrade-title",
+      "path": "assets/ui/home/qq-crop-atlas-upgrade-title.png",
+      "roi": [208, 467, 397, 520],
+      "kind": "crop_atlas_upgrade",
+      "source": "_sandbox/qq-farm-20261201-0101/diagnostic.png",
+      "source_rect": [216, 475, 389, 512],
+      "threshold": 0.95
+    },
+    {
+      "id": "crop-atlas-upgrade-dismiss-hint",
+      "path": "assets/ui/home/qq-crop-atlas-upgrade-dismiss-hint.png",
+      "roi": [226, 911, 377, 956],
+      "kind": "crop_atlas_upgrade",
+      "source": "_sandbox/qq-farm-20261201-0101/diagnostic.png",
+      "source_rect": [234, 919, 369, 948],
       "threshold": 0.95
     }
   ]

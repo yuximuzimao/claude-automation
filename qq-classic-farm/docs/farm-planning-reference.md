@@ -1,6 +1,6 @@
 # 农场规划数据与计算口径
 
-[结构化数据](../data/farm-planning-reference.json)采自微信小程序「指尖经典农场助手」本地包第 34 版，采集日期为 2026-11-08。用户确认其中的土地和种子基础数据来自游戏实测，可作为规划底表。账号当前的库存、产量和经验以[仓库种子档案](seed-catalog.md)的对应平台实测为准。
+[结构化数据](../data/farm-planning-reference.json)采自微信小程序「指尖经典农场助手」本地包第 34 版，采集日期为 2026-11-08。用户确认其中的土地升级门槛、费用和种子基础数据来自游戏实测，可作为规划底表；`land_upgrades` 不表示账号当前每块地的等级。当前 QQ 逐块土地等级唯一以 [ui-layout.json](../data/ui-layout.json) 的 `platforms.qq.land_grades` 为准。账号当前的库存、产量和经验以[仓库种子档案](seed-catalog.md)的对应平台实测为准。
 
 ## 数据范围
 

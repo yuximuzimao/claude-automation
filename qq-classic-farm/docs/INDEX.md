@@ -16,7 +16,7 @@
 
 ## 独立操作
 
-- home-check.md：首页确认器使用、识别范围及离线复验。
+- home-check.md：首页确认器、作物图鉴升级恢复及离线复验。
 - ../scripts/farm_home_check.py / ../scripts/farm_home_window.swift：图片识别与QQ窗口检查入口。
 - ../data/home-recognition.json / ../assets/ui/home/：首页识别配置与模板。
 - ../tests/test_home_check.py：首页边界测试。
@@ -35,8 +35,8 @@
 - ../scripts/farm_fertilize_once.py：带一键务农和勾选确认的普通肥/QQ 有机肥；右侧肥桶模板 ../assets/ui/fertilizer/qq-organic.png。
 - ../scripts/farm_level_up.py / ../assets/ui/level-up/ / ../tests/test_level_up.py：QQ 升级提示识别、局部模板和离线回归。
 - ../scripts/farm_harvest_once.py：实种记录校验、四格固定点和手形「一键收获」；QQ 收获按钮模板见 ../assets/ui/harvest/qq-onekey-harvest.png。
-- ../scripts/farm_sweet_potato_reward.py / ../assets/ui/harvest/：QQ 蜜薯活动收获弹层识别与关闭。
-- ../tests/test_harvest_record.py：记录拒绝、施肥失败停止及固定点点击的无输入测试。
+- [以薯换福](events/2026-qq-sweet-potato.md)：活动期限、执行时选种与蜜薯奖励恢复；对应 scripts/farm_sweet_potato_event.py 和 scripts/farm_sweet_potato_reward.py。
+- ../tests/test_harvest_record.py / ../tests/test_sweet_potato_event.py：收获记录、固定点点击、限时活动选种与奖励回执的无输入测试。
 - ../scripts/farm_plant_once.py：普通种植、四格混种及选种栏定位，默认读取唯一计划 ../data/operation-plan.json。坐标规则见 gameplay-rules.md，页码与落点回归见 ../tests/test_qq_round_radish.py。
 - ../scripts/farm_radish_restock.py 与 ../assets/ui/shop/qq-white-radish.png：QQ 白萝卜补货与首格识别模板。
 - ../scripts/farm_radish_xp.py：QQ 白萝卜 5 轮 `种植 → 普通肥 → 有机肥 → 收获` 循环。
@@ -69,7 +69,7 @@
 
 ## 坐标与稳定资料
 
-- ../data/ui-layout.json：用户确认的土地中心、拟合网格、标准窗口与坐标层；`plot_policy` 记录四格入口、禁点和逐格颜色状态。
+- ../data/ui-layout.json：用户确认的土地中心、当前 QQ 逐块等级、拟合网格、标准窗口与坐标层；`plot_policy` 记录四格入口和禁点。
 - ../data/ui-anchors.json：首页固定点、场景点位、版本限定样本与待确认候选。
 - gameplay-rules.md：玩法规则和独立动作条件。
 - seed-catalog.md / ../data/seed-catalog.json：种子资料与已知库存。

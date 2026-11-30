@@ -232,15 +232,15 @@
           [
             2,
             0
+          ],
+          [
+            2,
+            1
           ]
         ],
         "gold_cells": [
           [
             2,
-            1
-          ],
-          [
-            2,
             2
           ],
           [
@@ -296,18 +296,18 @@
             3
           ]
         ],
-        "verified_from": "2026-11-09 user confirmation: plot upgrades are sequential; plot 07 is [u=1,v=2] using confirmed numbering formula 4*u+v+1. 2026-11-22: user confirmed plot 08 [u=1,v=3] was already upgraded to purple. 2026-11-23: user confirmed upgrading plot 09 [u=2,v=0] from gold to purple.",
+        "verified_from": "2026-11-09 user confirmation: plot upgrades are sequential; plot 07 is [u=1,v=2] using confirmed numbering formula 4*u+v+1. 2026-11-22: user confirmed plot 08 [u=1,v=3] was already upgraded to purple. 2026-11-23: user confirmed upgrading plot 09 [u=2,v=0] from gold to purple. 2026-12-01: user confirmed upgrading plot 10 [u=2,v=1] from gold to purple.",
         "last_confirmed_upgrade": {
-          "reported_at": "2026-11-23",
+          "reported_at": "2026-12-01",
           "change": "One QQ gold plot was upgraded to purple crystal.",
-          "plot_number": 9,
+          "plot_number": 10,
           "cell": [
             2,
-            0
+            1
           ],
           "map_update_status": "confirmed_and_mapped",
           "numbering_formula": "plot = 4*u + v + 1",
-          "note": "User confirmed manually upgrading plot 09 to purple after reaching level 114."
+          "note": "User confirmed manually upgrading plot 10 to purple after reaching level 117."
         }
       },
       "planting": {
@@ -729,76 +729,6 @@
         "direct_entry_and_initial_coverage": "user_confirmed",
         "confirmation_control": "user_confirmed_in_live_ui",
         "confirmation_xy": "scene_relative_rule_in_ui-anchors.json:fixed_points.scenes.special-confirm"
-      }
-    },
-    "grade_state": {
-      "transitions": {
-        "gold": "purple",
-        "purple": "blue"
-      },
-      "update_from": "User-reported land upgrades, by platform and plot number.",
-      "observed_at": "2026-11-06",
-      "baseline_evidence": "Per-plot visible soil in QQ and WeChat planting screenshots, including bottom-page2 and alternate views.",
-      "latest_update": {
-        "platform": "wechat",
-        "plot": "11",
-        "grade": "purple",
-        "observed_at": "2026-11-08",
-        "evidence": "User reported one upgrade; the cleared field confirmed plot 11 and the task counter showed 11/12."
-      },
-      "by_platform": {
-        "qq": {
-          "01": "purple",
-          "02": "purple",
-          "03": "purple",
-          "04": "purple",
-          "05": "purple",
-          "06": "purple",
-          "07": "gold",
-          "08": "purple",
-          "09": "purple",
-          "10": "gold",
-          "11": "gold",
-          "12": "gold",
-          "13": "gold",
-          "14": "gold",
-          "15": "gold",
-          "16": "gold",
-          "17": "gold",
-          "18": "gold",
-          "19": "gold",
-          "20": "gold",
-          "21": "gold",
-          "22": "gold",
-          "23": "gold",
-          "24": "gold"
-        },
-        "wechat": {
-          "01": "purple",
-          "02": "purple",
-          "03": "purple",
-          "04": "purple",
-          "05": "purple",
-          "06": "purple",
-          "07": "purple",
-          "08": "purple",
-          "09": "purple",
-          "10": "purple",
-          "11": "purple",
-          "12": "gold",
-          "13": "gold",
-          "14": "gold",
-          "15": "gold",
-          "16": "gold",
-          "17": "gold",
-          "18": "gold",
-          "19": "gold",
-          "20": "gold",
-          "21": "gold",
-          "22": "gold",
-          "23": "gold",
-          "24": "gold"
-        }
       }
     },
     "supersedes": [

@@ -102,10 +102,12 @@ def test_fixed_star_click_only_after_maturity_then_hand(record, monkeypatch, cap
     assert [(a['x'],a['y']) for a in clicks]==[(338,535),(297,825)]
 
 
-@pytest.mark.parametrize("mode", ["harvest", "mixed", "reward_then_upgrade", "recovery"])
+@pytest.mark.parametrize("mode", ["harvest", "mixed", "reward_then_upgrade", "recovery", "recovery_then_upgrade", "recovery_occluded"])
 def test_sweet_potato_reward_uses_planted_record_and_clicks_once(record, mode, monkeypatch, capsys):
     plan = json.loads(record.read_text())
     planting = plan["qq"]["planting"]
+    import farm_sweet_potato_event as event
+    monkeypatch.setattr(event, "active", lambda: True)
     if mode == "mixed":
         primary = planting["ordinary"]
         primary.update(quantity=12)
@@ -117,12 +119,21 @@ def test_sweet_potato_reward_uses_planted_record_and_clicks_once(record, mode, m
         planting["ordinary"].update(seed_name="红薯种子", quantity=24)
     record.write_text(json.dumps(plan))
     argv = ["harvest", "--platform", "qq", "--planted-plan", str(record), "--execute"]
-    argv += ["--dismiss-sweet-potato-reward"] if mode == "recovery" else ["--mature-confirmed"]
+    recovery = mode.startswith("recovery")
+    argv += ["--dismiss-sweet-potato-reward"] if recovery else ["--mature-confirmed"]
     monkeypatch.setattr(sys, "argv", argv)
-    monkeypatch.setattr(harvest, "farm_target", lambda *_: (None, {"frame": {}}))
+    target = dict(window_id=17, pid=22, owner="QQ小程序", title="QQ经典农场", frame={})
+    monkeypatch.setattr(harvest, "farm_target", lambda *_: (None, target))
+
+    def probe(_):
+        if mode == "recovery_occluded" and clicks:
+            raise ValueError("window_occluded")
+        return {**target, "state": "window_ready"}
+
+    monkeypatch.setattr(reward, "probe_window", probe)
 
     def hand_point(*_):
-        if mode == "recovery":
+        if recovery:
             pytest.fail("recovery looked for the harvest button")
         return (297, 825), .95
 
@@ -144,7 +155,7 @@ def test_sweet_potato_reward_uses_planted_record_and_clicks_once(record, mode, m
             clicks.append(point)
             if point == reward.DISMISS_POINT:
                 frame.fill(40)
-                if mode == "reward_then_upgrade":
+                if mode in ("reward_then_upgrade", "recovery_then_upgrade"):
                     from farm_level_up import ASSETS
                     frame[343:398, 189:415] = reward.load_gray(ASSETS / "qq-title.png")
             if point == (300, 980):
@@ -158,17 +169,22 @@ def test_sweet_potato_reward_uses_planted_record_and_clicks_once(record, mode, m
     monkeypatch.setattr(harvest, "click_batch", click_batch)
     monkeypatch.setattr(harvest, "sleep", lambda _: None)
     monkeypatch.setattr(harvest, "wait_for_level_up", poll)
-    assert harvest.main() == 0
+    assert harvest.main() == (2 if mode == "recovery_occluded" else 0)
     reply = json.loads(capsys.readouterr().out)
-    if mode == "recovery":
-        assert clicks == [reward.DISMISS_POINT]
-        assert reply["status"] == "sweet_potato_reward_dismissed"
+    level_clicks = [(300, 980)] if mode in ("reward_then_upgrade", "recovery_then_upgrade") else []
+    expected = [(338, 535)] if mode == "mixed" else []
+    if not recovery:
+        expected.append((297, 825))
+    assert clicks == [*expected, reward.DISMISS_POINT, *level_clicks]
+    assert reply["sweet_potato_reward_click_sent"] is True
+    assert reply["level_up_dismissals"] == len(level_clicks)
+    if mode == "recovery_occluded":
+        assert reply["status"] == "stopped" and reply["reason"] == "window_occluded"
+        assert reply["sweet_potato_reward_dismissed"] is False
     else:
-        expected = [(338, 535)] if mode == "mixed" else []
-        level_up_clicks = [(300, 980)] if mode == "reward_then_upgrade" else []
-        assert clicks == [*expected, (297, 825), reward.DISMISS_POINT, *level_up_clicks]
         assert reply["sweet_potato_reward_dismissed"] is True
-        assert reply["level_up_dismissals"] == len(level_up_clicks)
+        if recovery:
+            assert reply["status"] == "sweet_potato_reward_dismissed"
 
 
 @pytest.mark.parametrize("state, reason, count", [
@@ -190,10 +206,72 @@ def test_sweet_potato_reward_guard(state, reason, count):
     click = lambda *args: clicks.append(args)
     if reason:
         with pytest.raises(ValueError, match=reason):
-            reward.dismiss_sweet_potato_reward(capture, click)
+            reward.dismiss_sweet_potato_reward(capture, click, {})
     else:
-        assert not reward.dismiss_sweet_potato_reward(capture, click)
+        assert not reward.dismiss_sweet_potato_reward(capture, click, {})
     assert len(clicks) == count
+
+
+@pytest.mark.parametrize("upgrade_first", [False, True])
+def test_second_overlay_gets_full_wait_after_first_closes(monkeypatch, upgrade_first):
+    elapsed = 0.0
+    clicks = []
+    receipt = {"level_up_dismissals": 0, **reward.reward_fields({})}
+    first, second = ("upgrade", "reward") if upgrade_first else ("reward", "upgrade")
+
+    def advance(seconds):
+        nonlocal elapsed
+        elapsed += seconds
+
+    def dismiss(kind):
+        which = len(clicks)
+        if which == 0 and (kind != first or elapsed < 5):
+            return False
+        if which == 1 and (kind != second or elapsed < 10.65):
+            return False
+        if which >= 2:
+            return False
+        clicks.append((kind, elapsed))
+        advance(.65)
+        return True
+
+    def check_reward(capture, click, fields):
+        if not dismiss("reward"):
+            return False
+        fields.update(sweet_potato_reward_click_sent=True, sweet_potato_reward_dismissed=True)
+        return True
+
+    monkeypatch.setattr(harvest, "monotonic", lambda: elapsed)
+    monkeypatch.setattr(harvest, "sleep", advance)
+    monkeypatch.setattr(reward, "dismiss_sweet_potato_reward", check_reward)
+    monkeypatch.setattr(reward, "dismiss_level_up", lambda *_: dismiss("upgrade"))
+    reward.observe_harvest(None, None, None, harvest.wait_for_level_up, receipt)
+    assert clicks == [(first, 5), (second, pytest.approx(10.65))]
+    assert receipt["sweet_potato_reward_dismissed"] and receipt["level_up_dismissals"] == 1
+
+
+@pytest.mark.parametrize("when,change,reason", [
+    ("before", "other_window", "IDENTITY_CHANGED"),
+    ("after", "moved", "CHANGED_DURING_CAPTURE"),
+    ("after", "focus_lost", "farm_not_frontmost"),
+])
+def test_event_capture_rejects_foreign_or_obscured_pixels(monkeypatch, when, change, reason):
+    target = dict(window_id=2, pid=3, owner="QQ小程序", title="QQ经典农场", frame={"x": 10})
+    captured = []
+    def probe(_):
+        state = {**target, "state": "window_ready"}
+        if when == "before" or captured:
+            if change == "focus_lost":
+                raise ValueError("farm_not_frontmost")
+            if change == "other_window":
+                state["window_id"] = 7
+            else:
+                state["frame"] = {"x": 50}
+        return state
+    monkeypatch.setattr(reward, "probe_window", probe)
+    with pytest.raises(ValueError, match=reason):
+        reward.checked_region(target, captured.append, reward.TITLE_REGION)
+    assert captured == ([reward.TITLE_REGION] if when == "after" else [])
 
 
 @pytest.mark.parametrize("overlay_at, expected_checks", [
@@ -289,6 +367,27 @@ def test_successful_tail_waits_then_harvests(record,monkeypatch,capsys):
     assert receipt['harvest_level_up_dismissals'] == 1
     assert receipt['sweet_potato_reward_dismissed'] is True
     assert receipt['level_up_dismissals'] == 2
+
+
+@pytest.mark.parametrize("dismissed,upgrades", [(True, 1), (False, 0)])
+def test_round_preserves_failed_harvest_receipt(record, monkeypatch, capsys, dismissed, upgrades):
+    monkeypatch.setattr(sys, "argv", ["round", "--field-state", "mature", "--harvest-plan", str(record), "--execute"])
+    child = {"status": "stopped", "reason": "window_occluded", "ordinary_click_sent": True,
+             "sweet_potato_reward_click_sent": True, "sweet_potato_reward_dismissed": dismissed,
+             "level_up_dismissals": upgrades}
+    def run(command, **kwargs):
+        if Path(command[1]).name == "farm_home_check.py":
+            return home_action_result()
+        assert Path(command[1]).name == "farm_harvest_once.py"
+        return SimpleNamespace(returncode=2, stdout=json.dumps(child), stderr="")
+    monkeypatch.setattr(round_script, "run_action", run)
+    assert round_script.main() == 2
+    result = json.loads(capsys.readouterr().out)
+    assert result["failed_stage"] == "farm_harvest_once.py" and result["completed_stages"] == []
+    assert result["level_up_dismissals"] == result["harvest_level_up_dismissals"] == upgrades
+    assert result["sweet_potato_reward_click_sent"] is True
+    assert result["sweet_potato_reward_dismissed"] == dismissed
+    assert json.loads(result["detail"]) == child
 
 
 def test_write_time_check_rejects_incomplete_full_field(record, monkeypatch, capsys):
