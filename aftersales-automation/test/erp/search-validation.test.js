@@ -3,6 +3,8 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const vm = require('node:vm');
+const cdp = require('../../lib/cdp');
+const navigation = require('../../lib/erp/navigate');
 const {
   makeSearchJS,
   parsePlatformOrderIds,
@@ -250,6 +252,77 @@ test('订单搜索保留原有 Enter，不改成点击搜索按钮', () => {
   assert.match(expression, /KeyboardEvent/);
   assert.doesNotMatch(expression, /搜索按钮/);
 });
+
+for (const { name, firstAttemptResults, expected } of [
+  {
+    name: '第一个500毫秒已读到目标订单，直接返回结果',
+    firstAttemptResults: ['776872057'],
+    expected: ['enter:0', 'snapshot:500'],
+  },
+  {
+    name: '第一个500毫秒仍显示默认订单，再读一次即可取得结果',
+    firstAttemptResults: ['777761783', '776872057'],
+    expected: ['enter:0', 'snapshot:500', 'snapshot:1000'],
+  },
+  {
+    name: '两次均显示默认订单，1000毫秒后才刷新并重搜一次',
+    firstAttemptResults: ['777761783', '777761783'],
+    expected: ['enter:0', 'snapshot:500', 'snapshot:1000', 'reload:1000', 'enter:1800', 'snapshot:2300'],
+  },
+]) {
+  test(name, async t => {
+    const targetOrder = '776872057';
+    const calls = [];
+    let searching = false;
+    let reloaded = false;
+    const searchPath = require.resolve('../../lib/erp/search');
+    const originalModule = require.cache[searchPath];
+    t.after(() => { require.cache[searchPath] = originalModule; });
+    t.mock.timers.enable({ apis: ['setTimeout', 'Date'] });
+    const record = action => calls.push(`${action}:${Date.now() - 800}`);
+    const readiness = { ready: true, searchValue: targetOrder };
+    const rows = order => ({ totalCount: 1, rows: [{ sid: order, platformOrderIds: [order] }] });
+    t.mock.method(navigation, 'checkLogin', async () => ({ loggedIn: true }));
+    t.mock.method(navigation, 'navigateErp', async () => {});
+    t.mock.method(navigation, 'forceReloadErpPage', async () => {
+      record('reload');
+      reloaded = true;
+    });
+    t.mock.method(cdp, 'clickAt', async () => { searching = false; });
+    t.mock.method(cdp, 'eval', async (_targetId, expression) => {
+      if (expression === navigation.CLOSE_ALL_DIALOGS_JS) return;
+      if (expression.includes('var radio =')) {
+        if (expression.includes('var list =')) {
+          record('snapshot');
+          return { ...rows(reloaded ? targetOrder : firstAttemptResults.shift()), readiness };
+        }
+        return { ...readiness, exists: true, checked: true };
+      }
+      if (expression.includes('items.map')) return searching ? 'redrawn-list' : 'initial-list';
+      if (expression.includes('var countMatch')) return rows('777761783');
+      if (expression.includes("execCommand('insertText'")) {
+        record('enter');
+        searching = true;
+        return { filled: targetOrder, placeholder: '系统单号' };
+      }
+      assert.fail('意外的浏览器读取');
+    });
+
+    delete require.cache[searchPath];
+    const { erpSearch } = require(searchPath);
+    const resultPromise = erpSearch('test-erp-tab', targetOrder);
+    const flush = () => new Promise(resolve => setImmediate(resolve));
+    await flush();
+    for (const delay of [800, 500, 500, 800, 500]) {
+      t.mock.timers.tick(delay);
+      await flush();
+    }
+    const result = await resultPromise;
+    assert.equal(result.success, true, result.error);
+    assert.deepEqual(result.data.rows, rows(targetOrder));
+    assert.deepEqual(calls, expected);
+  });
+}
 
 test('首次搜索失败时先恢复页面，再且仅再搜一次', async () => {
   const calls = [];

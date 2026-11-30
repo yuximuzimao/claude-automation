@@ -2,7 +2,36 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { computeStatsFromData } = require('../../lib/server/data');
+const fs = require('node:fs');
+const path = require('node:path');
+const { computeStatsFromData, readCases } = require('../../lib/server/data');
+
+test('历史记录按处理时间跨页倒序，旧记录使用有效执行时间或归档时间', t => {
+  const stamp = day => `2026-11-${day}T00:00:00.000Z`;
+  const auto = { source: 'auto_executed', action: 'approve' };
+  const fixtures = [
+    { workOrderNum: 'manual', addedAt: stamp('24') },
+    { workOrderNum: 'legacy', addedAt: stamp('27'), groundTruth: auto },
+    { workOrderNum: 'missing', addedAt: stamp('23'), groundTruth: auto },
+    { workOrderNum: 'stored', addedAt: stamp('27'), processedAt: stamp('21'), groundTruth: auto },
+    { workOrderNum: 'active', addedAt: stamp('28'), groundTruth: auto },
+  ];
+  t.mock.method(fs, 'existsSync', file => path.basename(file) === 'cases.jsonl');
+  t.mock.method(fs, 'readFileSync', file => {
+    if (path.basename(file) === 'cases.jsonl') return fixtures.map(item => JSON.stringify(item)).join('\n');
+    assert.equal(path.basename(file), 'queue.json');
+    return JSON.stringify({ items: [{ workOrderNum: 'active', mode: 'live', status: 'waiting' }] });
+  });
+  const executionJournal = {
+    legacy: { status: 'auto_executed', decisionAction: 'approve', executedAt: stamp('22') },
+    missing: { status: 'auto_executed', decisionAction: 'approve', executedAt: stamp('28') },
+  };
+  const first = readCases({ executionJournal, limit: 2 });
+  const second = readCases({ executionJournal, limit: 2, offset: 2 });
+  assert.equal(first.total, 4);
+  assert.deepEqual(first.items.map(item => item.workOrderNum), ['manual', 'missing']);
+  assert.deepEqual(second.items.map(item => item.workOrderNum), ['legacy', 'stored']);
+});
 
 test('累计处理不受 simulation 裁剪影响，并按工单号去重', () => {
   const result = computeStatsFromData({

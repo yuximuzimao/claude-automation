@@ -24,7 +24,7 @@
 | 特殊悦希商品后再查普通商品时档案V2 `dataList 为空` | 上一轮「规格商家编码」残留，与本轮「主商家编码」叠加 | 查询前清空另一字段；固定例外和编码口径见 [erp-query.md](erp-query.md#查询字段选择与清场2026-09-10) |
 | 鲸灵备注弹窗关闭了但未保存 | 用了错误的按钮点击方式 | 必须用 MouseEvent dispatch（mousedown+mouseup+click），不能用 clickAt+button |
 | ERP 搜索后无结果 | 用了主订单号而非子订单号 | 永远用子订单号（纯数字） |
-| ERP 搜索返回其他订单 | 页面外观看似正常，但内部查询链路已失效，继续显示空搜索框默认待审核订单 | 定时扫描前无条件刷新；刷新后只检查登录和基础控件；首次不匹配时再次强制刷新后只重搜一次 |
+| ERP 搜索返回其他订单 | 搜索结果尚未替换旧列表，或查询链路仍在显示默认订单 | 按 [ERP 订单采集合约](collect-schema.md#erpsearches--gifterpsearches-字段erp-search-采集) 等待、逐行验单和恢复页面 |
 | 套件辨识错误 | 靠商品名猜套件 | 必须查档案V2 subItemNum 字段 |
 | 新增店铺登录后没有「确认保存」 | 新增入口没有进入统一登录确认态，或未返回新账号编号 | 检查 `/accounts/add` 是否返回 `num`，以及前端是否把该账号写入 `reloginConfirm` |
 | 店铺管理一直显示「确认保存」 | 一次性登录窗口已关闭或无待确认 port 文件 | 点「取消」并等「取消中...」结束；仍不恢复时再检查 `/relogin-cancel` 响应和 `.relogin-port-<num>` |
@@ -96,6 +96,6 @@ node -e "const db=require('./lib/server/data'); const ids=['fb-...']; db.markFee
 - `[∞/永久保留]` **#41 ERP 登录与扫描前刷新**：ERP 可能处于“页面能切标签、控件也可见，但查询链路已失效”的隐性异常，目前没有可靠 DOM 规律可以提前识别。每次定时扫描开始前必须无条件 reload 一次；刷新后再检测 `.inner-login-wrapper`、恢复登录、进入订单管理，并确认可见“系统单号”搜索框和 `mixKey` 已重新挂载。基础控件检查不代表深层健康，最终仍以搜索结果逐行验单为准。
 - `[∞/永久保留]` **#43 current-session 不能作为现役账号身份授权**：旧 `scan-all.js / collect.js / pipeline.js` 曾依赖该缓存判断是否跳过注入，因此出现缓存与真实 tab 不一致后读错/读空工单。现役 A1 必须通过 `openAccountFlow/readShopName` 读取真实页面确认店铺；`current-session.json` 只在确认成功后同步，缓存命中不得跳过页面校验。
 - `[∞/永久保留]` **#44 重新登录取消必须等后端收口**：点击取消后用 `reloginCancelling` 锁住确认/取消并显示「取消中...」；只有 `/relogin-cancel` 成功才清理 `reloginConfirm`、恢复「重新登录」，失败或请求抛错必须保留确认态。禁止先恢复按钮再异步取消，否则用户再次登录会让旧进程失去可追踪入口。`unknown + hasFile` 是保存但未验证，不等于登录失败。
-- `[∞/永久保留]` **#45 ERP 搜索结果逐行验单**：每行“平台交易号”必须包含本次搜索的子订单号；合并订单用 `；` 或 `;` 拆分。首次结果错误不能在原页面直接重复 Enter，必须强制 reload + 登录/订单页 readiness 恢复后再搜一次；总共 2 次，第二次仍失败立即报错，不继续采集或推理。
+- `[∞/永久保留]` **#45 ERP 搜索结果逐行验单**：每行“平台交易号”须归属于当前子订单。列表等待、补发排除及单次恢复以 [ERP 订单采集合约](collect-schema.md#erpsearches--gifterpsearches-字段erp-search-采集) 为准。
 
 ---

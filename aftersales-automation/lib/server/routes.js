@@ -51,6 +51,7 @@ function readAutoExecutionJournal() {
 // 构建归档 case 数据（archive-manual 和 batch-archive-auto 共用）
 function buildCasePayload(id, queueItem, sim, source) {
   const decision = sim && sim.decision;
+  const addedAt = new Date().toISOString();
   return {
     id,
     workOrderNum: queueItem.workOrderNum,
@@ -63,7 +64,8 @@ function buildCasePayload(id, queueItem, sim, source) {
     },
     decision: decision || null,
     collectedData: sim && sim.collectedData,
-    addedAt: new Date().toISOString(),
+    addedAt,
+    processedAt: source === 'auto_executed' ? sim?.autoExecutedAt || sim?.executedAt : addedAt,
   };
 }
 const SESSIONS_DIR = path.join(BASE, '../sessions');
@@ -437,7 +439,12 @@ router.delete('/action-dismiss/:tracking', (req, res) => {
 // ── Cases ─────────────────────────────────────────────────────────
 
 router.get('/cases', (req, res) => {
-  const filter = {};
+  const filter = { executionJournal: {} };
+  try {
+    filter.executionJournal = readAutoExecutionJournal() || {};
+  } catch (error) {
+    console.warn('[cases] 无法读取旧工单的自动执行时间:', error.message);
+  }
   if (req.query.limit) filter.limit = parseInt(req.query.limit);
   if (req.query.offset) filter.offset = parseInt(req.query.offset);
   res.json(db.readCases(filter));

@@ -220,6 +220,22 @@ function verifyReshipmentSearchSnapshot(before, after, subOrderId) {
   }
 }
 
+function validateSearchSnapshot(before, snapshot, subOrderId, recoveringReshipmentSearch) {
+  const { readiness, ...result } = snapshot;
+  const { originalRows, excludedReshipmentCount, excludedReshipmentTrackings } =
+    validatePlatformOrderRows(result.rows || [], subOrderId);
+  if (excludedReshipmentCount || recoveringReshipmentSearch) {
+    verifyReshipmentSearchSnapshot(before, snapshot, subOrderId);
+  }
+  if (excludedReshipmentCount) {
+    return {
+      ...result, totalCount: originalRows.length, rows: originalRows,
+      excludedReshipmentCount, excludedReshipmentTrackings,
+    };
+  }
+  return result;
+}
+
 async function ensureOrderPageReady(targetId, options = {}) {
   const signal = options.abortSignal;
   await retry(async () => {
@@ -289,12 +305,13 @@ async function performSearchAttempt(targetId, subOrderId, options, recoveringRes
   }
 
   let newFingerprint = '';
-  for (let w = 0; w < 20; w++) {
+  let polls = 0;
+  while (polls < 20) {
     await abortableSleep(500, signal);
+    polls++;
     newFingerprint = await cdp.eval(targetId, FINGERPRINT_JS);
     assertNotAborted(signal);
-    if (!prevFingerprint && newFingerprint) break;
-    if (prevFingerprint && newFingerprint && newFingerprint !== prevFingerprint) break;
+    if (newFingerprint && newFingerprint !== prevFingerprint) break;
   }
   if (newFingerprint === prevFingerprint) {
     const countText = await cdp.eval(targetId, `(document.body.innerText.match(/共\\d+条/) || [''])[0]`);
@@ -302,23 +319,22 @@ async function performSearchAttempt(targetId, subOrderId, options, recoveringRes
     if (!countText) throw new Error('搜索未执行（指纹未变且无共N条文字）');
   }
 
-  const snapshot = await cdp.eval(targetId, validateOrders ? READ_SEARCH_SNAPSHOT_JS : READ_ROWS_JS);
+  let snapshot = await cdp.eval(targetId, validateOrders ? READ_SEARCH_SNAPSHOT_JS : READ_ROWS_JS);
   assertNotAborted(signal);
-  const { readiness, ...rows } = snapshot;
-  if (validateOrders) {
-    const { originalRows, excludedReshipmentCount, excludedReshipmentTrackings } =
-      validatePlatformOrderRows(rows.rows || [], subOrderId);
-    if (excludedReshipmentCount || recoveringReshipmentSearch) {
-      verifyReshipmentSearchSnapshot(before, snapshot, subOrderId);
-    }
-    if (excludedReshipmentCount) {
-      return {
-        ...rows, totalCount: originalRows.length, rows: originalRows,
-        excludedReshipmentCount, excludedReshipmentTrackings,
-      };
+  if (!validateOrders) return snapshot;
+
+  if (polls === 1) {
+    try {
+      return validateSearchSnapshot(before, snapshot, subOrderId, recoveringReshipmentSearch);
+    } catch (error) {
+      if (error.code === RESHIPMENT_VERIFICATION_ERROR) throw error;
+      // 表格可能先重绘旧列表，再渲染本次搜索结果。再读一次，避免提前整页刷新。
+      await abortableSleep(500, signal);
+      snapshot = await cdp.eval(targetId, READ_SEARCH_SNAPSHOT_JS);
+      assertNotAborted(signal);
     }
   }
-  return rows;
+  return validateSearchSnapshot(before, snapshot, subOrderId, recoveringReshipmentSearch);
 }
 
 async function runSearchWithSingleRecovery(searchAttempt, recoverPage, onFirstFailure = () => {}) {

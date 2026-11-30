@@ -883,7 +883,13 @@ async function loadAllLiveTabs() {
     : '<div class="empty-state">当前店铺筛选下暂无待确认工单。</div>';
 
   // Tab 2: 已自动执行
-  const autoItems = items.filter(i => AUTO_STATUSES.includes(i.status));
+  function autoProcessingTime(item) {
+    const latestSim = simsByQueueItem[item.id]?.at(-1);
+    return Date.parse(latestSim?.autoExecutedAt) || Date.parse(latestSim?.executedAt)
+      || Date.parse(latestSim?.createdAt) || Date.parse(item.addedAt) || 0;
+  }
+  const autoItems = items.filter(i => AUTO_STATUSES.includes(i.status))
+    .sort((a, b) => autoProcessingTime(b) - autoProcessingTime(a));
   const autoTabBadge = document.getElementById('auto-tab-count');
   if (autoTabBadge) autoTabBadge.textContent = autoItems.length || '';
   const autoCountEl = document.getElementById('auto-count');

@@ -239,6 +239,20 @@ function revokeFeedback(simId) {
 
 // ── Cases ─────────────────────────────────────────────────────────
 
+function caseProcessingTime(item, executionJournal) {
+  const processedAt = Date.parse(item.processedAt);
+  if (Number.isFinite(processedAt)) return processedAt;
+
+  const archivedAt = Date.parse(item.addedAt);
+  if (item.groundTruth?.source === 'auto_executed') {
+    const execution = executionJournal[item.workOrderNum];
+    const executedAt = Date.parse(execution?.executedAt);
+    if (execution?.status === 'auto_executed' && execution.decisionAction === item.groundTruth.action
+        && executedAt <= archivedAt) return executedAt;
+  }
+  return Number.isFinite(archivedAt) ? archivedAt : 0;
+}
+
 function readCases(filter = {}) {
   if (!fs.existsSync(CASES_PATH)) return { items: [], total: 0 };
   const lines = fs.readFileSync(CASES_PATH, 'utf8').split('\n').filter(Boolean);
@@ -252,8 +266,11 @@ function readCases(filter = {}) {
   );
   cases = cases.filter(c => !activeNums.has(c.workOrderNum));
 
-  // 倒序（最新在前）
-  cases = cases.reverse();
+  // 相同时间时，后写入的归档排在前面。
+  cases.reverse();
+  if (filter.executionJournal) {
+    cases.sort((a, b) => caseProcessingTime(b, filter.executionJournal) - caseProcessingTime(a, filter.executionJournal));
+  }
   const total = cases.length;
 
   const offset = filter.offset || 0;
