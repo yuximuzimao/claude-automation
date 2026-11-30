@@ -4,7 +4,8 @@ from contextlib import contextmanager, nullcontext
 
 import pytest
 
-from order_review.split_response import SplitEvidenceError, SplitHttpResponse, save_split_response, verify_split_response
+from order_review.split_audit import build_split_package_expectations, verify_split_result_contents
+from order_review.split_response import SplitEvidenceError, SplitHttpResponse, read_split_result_ids, save_split_response
 
 from order_review.audit_probe import AuditExecutionLogStore, AuditExecutionState
 from order_review.models import OrderSnapshot, Product
@@ -32,6 +33,7 @@ def _source_and_plan():
                     merchant_code="A",
                     sku_id="SKU-A",
                     platform_order_number="T1",
+                    detail_lines=("系统单号：", "SOURCE-A", "平台单号：", "T1"),
                     raw_attributes={"data-id": "ID-A"},
                 ),
                 Product(
@@ -42,6 +44,7 @@ def _source_and_plan():
                     merchant_code="B",
                     sku_id="SKU-B",
                     platform_order_number="T2",
+                    detail_lines=("系统单号：", "SOURCE-B", "平台单号：", "T2"),
                     raw_attributes={"data-id": "ID-B"},
                 ),
                 Product(
@@ -52,6 +55,7 @@ def _source_and_plan():
                     merchant_code="C",
                     sku_id="SKU-C",
                     platform_order_number="T2",
+                    detail_lines=("系统单号：", "SOURCE-B", "平台单号：", "T2"),
                     raw_attributes={
                         "data-id": "PARENT-ID-B",
                         "data-orderid": "ID-C",
@@ -160,7 +164,19 @@ def split_payload():
     }}
 
 
-@pytest.mark.parametrize("scenario", ["success", "no_response", "http_error", "save_error", "orders_only", "field_conflict", "sku_missing", "wrong_package", "insert_conflict", "selection", "scope", "lost_receipt", "still_pending"])
+def result_page_packages():
+    payload = split_payload()
+    return {
+        trade["sid"]: [
+            {"sourceSid": "SOURCE-A" if line["tid"] == "T1" else "SOURCE-B",
+             "tid": line["tid"], "code": line["sysOuterId"], "sku": line["skuId"], "num": str(line["num"])}
+            for line in trade["orderList"]
+        ]
+        for trade in payload["data"]["list"]
+    }
+
+
+@pytest.mark.parametrize("scenario", ["success", "no_response", "http_error", "save_error", "no_receipt_details", "source_mismatch", "sku_missing", "wrong_package", "insert_conflict", "initial_selection", "selection", "scope", "lost_receipt", "still_pending"])
 def test_split_then_audit_only_verified_orders(tmp_path, scenario, monkeypatch):
     source, plan = _source_and_plan()
     log_store = AuditExecutionLogStore(tmp_path / "audit-executions.jsonl")
@@ -174,31 +190,31 @@ def test_split_then_audit_only_verified_orders(tmp_path, scenario, monkeypatch):
     receipt_dir = tmp_path / "split-responses"
     if scenario == "save_error":
         receipt_dir.touch()  # 不能创建预期的响应目录。
-    if scenario == "orders_only":
-        row = payload["data"]["list"][0]
-        row["orders"] = row.pop("orderList")
-    if scenario == "field_conflict":
-        row = payload["data"]["list"][0]
-        row["orders"] = [dict(row["orderList"][0], num=7)]
+    if scenario == "no_receipt_details":
+        del payload["data"]["list"]
+    if scenario == "insert_conflict":
+        payload["data"]["splitResult"]["insertSids"] = ["SYSTEM-1", "N2"]
+    page = result_page_packages()
+    if scenario == "source_mismatch":
+        page["N2"][0]["sourceSid"] = "SOURCE-B"
+    if scenario == "sku_missing":
+        del page["N2"][0]["sku"]
+    if scenario == "wrong_package":
+        page["N2"][0]["num"] = "5"
+        page["N3"][0]["num"] = "4"
+
     http_status = 503 if scenario == "http_error" else 200
     validation_calls = []
-    def verify_after_write(source, plan, body):
+
+    def read_ids_after_write(original_sid, package_count, body):
         validation_calls.append(True)
         path, = receipt_dir.glob("*.json")
         saved = json.loads(path.read_text(encoding="utf-8"))
         assert saved["splitResult"] == body["data"]["splitResult"]
-        assert [r["sid"] for r in saved["rows"]] == [r["sid"] for r in body["data"]["list"]]
-        return verify_split_response(source, plan, body)
+        assert [r["sid"] for r in saved.get("rows", [])] == [r["sid"] for r in body["data"].get("list", [])]
+        return read_split_result_ids(original_sid, package_count, body)
 
-    monkeypatch.setattr(split_runner, "verify_split_response", verify_after_write)
-    if scenario == "insert_conflict":
-        payload["data"]["splitResult"]["insertSids"] = ["SYSTEM-1", "N2"]
-    if scenario == "sku_missing":
-        del payload["data"]["list"][0]["orderList"][0]["skuId"]
-    if scenario == "wrong_package":
-        trades = payload["data"]["list"]
-        trades[0]["orderList"][0]["num"] = 5
-        trades[1]["orderList"][0]["num"] = 4
+    monkeypatch.setattr(split_runner, "read_split_result_ids", read_ids_after_write)
 
     @contextmanager
     def observer(target_id, origin):
@@ -228,6 +244,13 @@ def test_split_then_audit_only_verified_orders(tmp_path, scenario, monkeypatch):
             if stage == "confirm":
                 assert moves[-1] == ("target-1", 160, 220)
             return {"ok": True, "x": 70, "y": 80, "unaffectedId": "OTHER"}
+        if "ORDER_REVIEW_SPLIT_RESULT_DETAILS" in js:
+            assert clicks[-1] == ("target-1", 50, 60)
+            assert not stages
+            if scenario == "initial_selection":
+                return {"waiting": True, "error": "待审核列表尚未只勾选本次全部结果单"}
+            sid = json.loads(js.split("const resultId = ", 1)[1].split(";", 1)[0])
+            return {"ok": True, "resultId": sid, "products": page[sid]}
         assert ("target-1", 50.0, 60.0) not in clicks
         if "ORDER_REVIEW_ACTION:SELECT_TARGET" in js:
             return {
@@ -287,19 +310,20 @@ def test_split_then_audit_only_verified_orders(tmp_path, scenario, monkeypatch):
         assert any(saved_path.name in step.detail for step in report.steps)
     else:
         assert not saved_path.is_file()
-    verified = scenario not in ("no_response", "http_error", "save_error", "field_conflict", "sku_missing", "wrong_package", "insert_conflict")
+    verified = scenario not in ("no_response", "http_error", "save_error", "source_mismatch", "sku_missing", "wrong_package", "insert_conflict", "initial_selection")
     assert report.split_completed == verified
     if not verified:
         assert stages == []
         assert 2.0 not in sleeps
         reason = {"http_error": "HTTP 状态为 503", "save_error": "响应记录写入失败",
-                  "field_conflict": "两份明细不一致", "no_response": "超时", "sku_missing": "SKU", "wrong_package": "分包与方案不符",
+                  "source_mismatch": "SOURCE-B", "no_response": "超时", "sku_missing": "实际商品明细",
+                  "initial_selection": "尚未只勾选", "wrong_package": "分包与方案不符",
                   "insert_conflict": "实际 2 项（SYSTEM-1、N2）"}[scenario]
         assert reason in report.render_text()
     else:
         assert sleeps.count(2.0) == 1
         assert report.result_system_order_ids == ("SYSTEM-1", "N2", "N3")
-    if scenario in ("success", "orders_only"):
+    if scenario in ("success", "no_receipt_details"):
         assert stages == ["menu", "item", "dialog", "confirm", "result", "result"]
         assert report.successful
     elif scenario == "selection":
@@ -308,8 +332,8 @@ def test_split_then_audit_only_verified_orders(tmp_path, scenario, monkeypatch):
         assert stages == ["menu", "item", "dialog", "confirm"]
     elif scenario == "still_pending":
         assert stages.count("confirm") == 1
-    assert report.audit_submission_attempted == (scenario in ("success", "orders_only", "still_pending", "lost_receipt"))
-    assert report.state == (AuditExecutionState.SUCCESS if scenario in ("success", "orders_only") else
+    assert report.audit_submission_attempted == (scenario in ("success", "no_receipt_details", "still_pending", "lost_receipt"))
+    assert report.state == (AuditExecutionState.SUCCESS if scenario in ("success", "no_receipt_details") else
                             AuditExecutionState.STOPPED if scenario in ("selection", "scope") else AuditExecutionState.UNKNOWN)
     expected_moves = [("target-1", 10.0, 20.0)]
     if verified and scenario != "selection":
@@ -399,47 +423,33 @@ def test_split_runner_marks_secondary_confirmation_click_error_unknown(tmp_path)
     assert json.loads(log_store.path.read_text(encoding="utf-8")) == report.to_log_dict()
 
 
-@pytest.mark.parametrize(("field", "value"), [
-    ("skuId", None), ("tid", ""), ("sysOuterId", False), ("num", True), ("num", 1.5),
-])
-def test_cannot_audit_with_missing_or_invalid_product_fields(field, value):
+@pytest.mark.parametrize("field", ["sourceSid", "tid", "code", "sku", "num"])
+def test_cannot_audit_with_missing_page_product_fields(field):
     source, plan = _source_and_plan()
-    payload = split_payload()
-    payload["data"]["list"][0]["orderList"][0][field] = value
-    with pytest.raises(SplitEvidenceError):
-        verify_split_response(source, plan, payload)
+    page = result_page_packages()
+    del page["N2"][0][field]
+    with pytest.raises(SplitEvidenceError, match="缺少有效的实际商品明细"):
+        verify_split_result_contents(*build_split_package_expectations(source, plan), page)
 
 
-@pytest.mark.parametrize("failure", ["other_source", "duplicate_id", "missing_retained", "duplicate_trade", "missing_trade",
-                                     "insert_conflict", "other_origin_order", "changed_sku", "unsuccessful"])
-def test_cannot_audit_ambiguous_split_response(failure):
+@pytest.mark.parametrize("failure", ["other_source", "duplicate_id", "missing_retained", "unsuccessful"])
+def test_cannot_audit_ambiguous_result_id_mapping(failure):
     source, plan = _source_and_plan()
     payload = split_payload()
-    result = payload["data"]["splitResult"]
-    trades = payload["data"]["list"]
+    mapping = payload["data"]["splitResult"]["sidSplitSidsMap"]
     if failure == "other_source":
-        result["sidSplitSidsMap"]["OTHER"] = result["sidSplitSidsMap"].pop(source.system_order_id)
+        mapping["OTHER"] = mapping.pop(source.system_order_id)
     elif failure == "duplicate_id":
-        result["sidSplitSidsMap"][source.system_order_id][1] = "N3"
+        mapping[source.system_order_id][1] = "N3"
     elif failure == "missing_retained":
-        result["sidSplitSidsMap"][source.system_order_id][0] = "OTHER"
-    elif failure == "duplicate_trade":
-        trades.append(trades[0])
-    elif failure == "missing_trade":
-        trades.pop()
-    elif failure == "insert_conflict":
-        result["insertSids"] = ["N2", "N2"]
-    elif failure == "other_origin_order":
-        trades[0]["orderList"][0]["tid"] = "T2"
-    elif failure == "changed_sku":
-        trades[0]["orderList"][0]["skuId"] = "SKU-B"
+        mapping[source.system_order_id][0] = "OTHER"
     else:
         payload["result"] = 0
     with pytest.raises(SplitEvidenceError):
-        verify_split_response(source, plan, payload)
+        read_split_result_ids(source.system_order_id, len(plan.packages), payload)
 
 
-def test_identical_packages_and_reordered_response_are_counted_individually():
+def test_identical_packages_are_matched_individually_and_order_is_irrelevant():
     from dataclasses import replace
 
     source, _ = _source_and_plan()
@@ -447,14 +457,18 @@ def test_identical_packages_and_reordered_response_are_counted_individually():
     source = replace(source, products=(a,), platform_order_numbers=("T1",))
     plan = PackagePlan(tuple(Package(str(i), (PackageItem(a.source_product_id, "A", 4),)) for i in range(5)))
     ids = [source.system_order_id, "N1", "N2", "N3", "N4"]
-    line = {"tid": "T1", "sysOuterId": "A", "skuId": "SKU-A", "num": 4}
-    payload = {"result": 1, "data": {"splitResult": {"sidSplitSidsMap": {ids[0]: ids}},
-                                     "list": [{"sid": sid, "orderList": [line]} for sid in reversed(ids)]}}
-    assert verify_split_response(source, plan, payload) == tuple(ids)
+    line = {"sourceSid": "SOURCE-A", "tid": "T1", "code": "A", "sku": "SKU-A", "num": "4"}
+    page = {sid: [line] for sid in reversed(ids)}
+    original, expected = build_split_package_expectations(source, plan)
+    verify_split_result_contents(original, expected, page)
+    page.pop("N3")
+    with pytest.raises(SplitEvidenceError, match="未覆盖全部"):
+        verify_split_result_contents(original, expected, page)
 
 @pytest.mark.parametrize(("inserted", "explanation"), [
-    ([], "实际 0 项（空清单）"),
+    (["N2"], "实际 1 项（N2）"),
     (["N2", "N2"], "实际 2 项（N2 ×2）"),
+    (None, "字段类型为 NoneType"),
     ({"unexpected": "private"}, "字段类型为 dict"),
     ([{"unexpected": "private"}], "第 1 项不是有效单号（dict）"),
 ])
@@ -463,11 +477,25 @@ def test_insert_sid_discrepancy_reports_only_identifier_evidence(inserted, expla
     payload = split_payload()
     payload["data"]["splitResult"]["insertSids"] = inserted
     with pytest.raises(SplitEvidenceError) as exc:
-        verify_split_response(source, plan, payload)
+        read_split_result_ids(source.system_order_id, len(plan.packages), payload)
     message = str(exc.value)
     assert "按原单映射应新增 2 个（N2、N3）" in message
     assert explanation in message
     assert "private" not in message
+
+def test_empty_insert_sids_uses_mapping_and_only_page_evidence_can_verify_packages():
+    source, plan = _source_and_plan()
+    payload = split_payload()
+    payload["data"]["splitResult"]["insertSids"] = []
+    payload["data"]["list"] = "malformed receipt detail"
+    assert read_split_result_ids(source.system_order_id, len(plan.packages), payload) == ("SYSTEM-1", "N2", "N3")
+
+    page = result_page_packages()
+    verify_split_result_contents(*build_split_package_expectations(source, plan), page)
+    page["N2"][0]["num"] = "5"
+    page["N3"][0]["num"] = "4"
+    with pytest.raises(SplitEvidenceError, match="分包与方案不符"):
+        verify_split_result_contents(*build_split_package_expectations(source, plan), page)
 
 @pytest.mark.parametrize("variant", ["missing", "null", "empty", "mixed_types", "object"])
 def test_split_evidence_keeps_received_fields_and_duplicate_rows(tmp_path, variant):
@@ -490,20 +518,3 @@ def test_split_evidence_keeps_received_fields_and_duplicate_rows(tmp_path, varia
                              {"listIndex": 2, "sid": "00123", "orderList": detail, "orders": {"unexpected": []}},
                              {"listIndex": 3, "sid": "orig"}]
     assert "omit" not in path.read_text()
-
-def test_both_detail_fields_compare_business_contents_before_checking_plan():
-    source, plan = _source_and_plan()
-    payload = split_payload()
-    trade = payload["data"]["list"][-1]
-    trade["orders"] = [dict(line, num=str(line["num"]), sid=trade["sid"])
-                       for line in reversed(trade["orderList"])]
-    assert verify_split_response(source, plan, payload) == ("SYSTEM-1", "N2", "N3")
-    for field, bad in (("skuId", "another"), ("tid", "another"), ("sysOuterId", "another"), ("num", 1)):
-        broken = dict(trade["orders"][0], **{field: bad})
-        with pytest.raises(SplitEvidenceError, match="两份明细不一致"):
-            verify_split_response(source, plan, {**payload, "data": {**payload["data"], "list": [
-                *payload["data"]["list"][:-1], {**trade, "orders": [broken, *trade["orders"][1:]]}]}})
-    for bad in (None, [], {}, [{"num": 2}]):
-        trade["orders"] = bad
-        with pytest.raises(SplitEvidenceError):
-            verify_split_response(source, plan, payload)

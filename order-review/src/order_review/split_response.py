@@ -1,4 +1,4 @@
-"""本次混合拆分响应与拆前方案的逐包核验。"""
+"""监听混合拆分响应，并从回执定位本次生成的系统订单号。"""
 from collections import Counter
 from contextlib import contextmanager
 from dataclasses import dataclass
@@ -12,7 +12,6 @@ from urllib.parse import urlsplit
 
 from . import cdp
 from .case_backup import atomic_write_bytes
-from .package_plan import PackagePlan, SourceSnapshot
 
 
 class SplitEvidenceError(ValueError):
@@ -139,16 +138,14 @@ def _identity(value, field):
     return str(value).strip()
 
 
-def _key(tid, code, sku, label):
-    return (_identity(tid, f"{label}来源子单号"), _identity(code, f"{label} ERP 商品编码"),
-            _identity(sku, f"{label}平台 SKU"))
-
-
 def _check_inserted_ids(inserted, expected):
     expected_text = "、".join(expected)
     prefix = f"新增系统单号与结果清单不一致。按原单映射应新增 {len(expected)} 个（{expected_text}）"
     if not isinstance(inserted, list):
         raise SplitEvidenceError(f"{prefix}，insertSids 字段类型为 {type(inserted).__name__}，需要列表")
+    if not inserted:
+        # ERP 可在拆出结果单时返回空数组，后续用原单映射定位待审核列表中的结果单。
+        return
     actual = []
     for index, value in enumerate(inserted, 1):
         if type(value) not in (str, int) or not str(value).strip():
@@ -165,106 +162,24 @@ def _check_inserted_ids(inserted, expected):
             labels.append(f"{label} ×{count}" if count > 1 else label)
         if len(counts) > 12:
             labels.append("…")
-        actual_text = "、".join(labels) or "空清单"
+        actual_text = "、".join(labels)
         raise SplitEvidenceError(f"{prefix}，insertSids 实际 {len(actual)} 项（{actual_text}）")
 
 
-def _detail_shape(row: dict, field: str) -> str:
-    if field not in row:
-        return "缺失"
-    value = row[field]
-    if isinstance(value, list):
-        return f"有 {len(value)} 行"
-    return "为 null" if value is None else f"类型为 {type(value).__name__}"
-
-
-def _detail_counts(trade: dict, sid: str, field: str) -> Counter:
-    lines = trade[field]
-    if not isinstance(lines, list) or not lines:
-        raise SplitEvidenceError(f"结果单 {sid} 的 {field} {_detail_shape(trade, field)}")
-    counts = Counter()
-    for index, line in enumerate(lines, 1):
-        label = f"结果单 {sid} {field} 第 {index} 行"
-        if not isinstance(line, dict):
-            raise SplitEvidenceError(f"{label} 缺少商品明细")
-        if line.get("sid") is not None and _identity(line["sid"], f"{label}系统单号") != sid:
-            raise SplitEvidenceError(f"{label} 商品行所属系统单号与结果单不符")
-        key = _key(line.get("tid"), line.get("sysOuterId"), line.get("skuId"), label)
-        quantity = line.get("num")
-        if type(quantity) not in (str, int) or not str(quantity).isascii() or not str(quantity).isdecimal() or int(quantity) < 1:
-            raise SplitEvidenceError(f"{label} 件数无效")
-        counts[key] += int(quantity)
-    return counts
-
-
-def _result_counts(trade: dict, sid: str) -> Counter:
-    fields = [field for field in ("orderList", "orders") if field in trade]
-    if not fields:
-        raise SplitEvidenceError(f"结果单 {sid} 同时缺少 orderList 和 orders")
-    counts = _detail_counts(trade, sid, fields[0])
-    if len(fields) == 2:
-        other = _detail_counts(trade, sid, fields[1])
-        if counts != other:
-            key = next(key for key in counts | other if counts[key] != other[key])
-            raise SplitEvidenceError(f"结果单 {sid} 的两份明细不一致：子单 {key[0]} 商品 {key[1]} "
-                                     f"SKU {key[2]} 在 orderList 中有 {counts[key]} 件，orders 中有 {other[key]} 件")
-    return counts
-
-
-def verify_split_response(source: SourceSnapshot, plan: PackagePlan, payload: dict) -> tuple[str, ...]:
+def read_split_result_ids(original_sid: str, package_count: int, payload: dict) -> tuple[str, ...]:
     if not isinstance(payload, dict) or type(payload.get("result")) is not int or payload["result"] != 1:
         raise SplitEvidenceError("ERP 未返回拆分成功标记")
     data = payload.get("data")
     split = data.get("splitResult") if isinstance(data, dict) else None
     mapping = split.get("sidSplitSidsMap") if isinstance(split, dict) else None
-    if not isinstance(mapping, dict) or set(mapping) != {source.system_order_id}:
+    if not isinstance(mapping, dict) or set(mapping) != {original_sid}:
         raise SplitEvidenceError("本次响应无法唯一关联当前原单")
-    values = mapping[source.system_order_id]
+    values = mapping[original_sid]
     if not isinstance(values, list):
         raise SplitEvidenceError("缺少结果系统订单号清单")
     ids = tuple(_identity(value, "结果系统订单号") for value in values)
-    if len(set(ids)) != len(ids) or source.system_order_id not in ids or len(ids) != len(plan.packages):
+    if len(set(ids)) != len(ids) or original_sid not in ids or len(ids) != package_count:
         raise SplitEvidenceError("结果系统单号重复、缺少保留号或包数与方案不符")
     if "insertSids" in split:
-        _check_inserted_ids(split["insertSids"], [sid for sid in ids if sid != source.system_order_id])
-
-    keys = {}
-    original = Counter()
-    for product in source.products:
-        key = _key(product.platform_order_number, product.merchant_code, product.platform_sku_id, "拆前")
-        keys[product.source_product_id] = key
-        original[key] += product.quantity
-    expected = []
-    for package in plan.packages:
-        counts = Counter()
-        for item in package.items:
-            counts[keys[item.source_product_id]] += item.quantity
-        expected.append(counts)
-
-    trades = data.get("list")
-    if not isinstance(trades, list):
-        raise SplitEvidenceError("拆分响应缺少结果订单列表")
-    actual = {}
-    for trade in trades:
-        if not isinstance(trade, dict):
-            raise SplitEvidenceError("结果订单列表格式无法识别")
-        sid = _identity(trade.get("sid"), "结果行系统订单号")
-        if sid not in ids:
-            continue
-        if sid in actual:
-            raise SplitEvidenceError(f"拆分响应 data.list 重复出现结果单 {sid}")
-        actual[sid] = _result_counts(trade, sid)
-    missing = [sid for sid in ids if sid not in actual]
-    if missing:
-        raise SplitEvidenceError(f"缺少结果单明细：{'、'.join(missing)}")
-    total = sum(actual.values(), Counter())
-    if total != original:
-        key = next(key for key in (original | total) if original[key] != total[key])
-        raise SplitEvidenceError(f"子单 {key[0]} 商品 {key[1]} SKU {key[2]} 合计不符，"
-                                 f"拆前 {original[key]} 件、拆后 {total[key]} 件")
-    for sid, counts in actual.items():
-        if counts not in expected:
-            detail = "、".join(f"{tid}/{code}/{sku} ×{n}" for (tid, code, sku), n in counts.items())
-            raise SplitEvidenceError(f"结果单 {sid} 的分包与方案不符（子单/编码/SKU）：{detail}")
-        expected.remove(counts)
+        _check_inserted_ids(split["insertSids"], [sid for sid in ids if sid != original_sid])
     return ids

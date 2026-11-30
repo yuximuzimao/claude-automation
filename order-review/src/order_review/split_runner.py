@@ -24,8 +24,11 @@ from .audit_runner import (
 from .erp_reader import find_erp_toaudit_target
 from .file_lock import FileLock
 from .package_plan import PackagePlan, SourceSnapshot
-from .split_audit import SplitAuditBlocked, run_split_audit_step, split_page_helpers_js
-from .split_response import SplitEvidenceError, observe_split_response, save_split_response, verify_split_response
+from .split_audit import (
+    SplitAuditBlocked, build_split_package_expectations, read_split_result_packages,
+    run_split_audit_step, split_page_helpers_js, split_source_product_keys, verify_split_result_contents,
+)
+from .split_response import SplitEvidenceError, observe_split_response, read_split_result_ids, save_split_response
 from .split_dry_run import build_split_dry_run
 
 
@@ -33,6 +36,7 @@ SPLIT_DIALOG_WAIT_SECONDS = 5.0
 SPLIT_POLL_INTERVAL_SECONDS = 0.1
 SPLIT_ACTION_PAUSE_SECONDS = 0.3
 SPLIT_SECONDARY_CONFIRM_SETTLE_SECONDS = 1.0
+SPLIT_RESULT_ROW_WAIT_SECONDS = 15.0
 
 
 @dataclass(frozen=True)
@@ -169,6 +173,7 @@ def run_mixed_order_split(
     operation_lock = _operation_lock_path(log_store)
 
     try:
+        original, expected = build_split_package_expectations(expected_source, plan)
         with FileLock(operation_lock, timeout=0.0):
             target_id = target_id or target_finder()
             if not target_id:
@@ -188,6 +193,7 @@ def run_mixed_order_split(
                 target_id=target_id,
                 evaluator=evaluator,
                 log_store=None,
+                split_source_check=lambda fresh_source: split_source_product_keys(fresh_source)[1] == original,
             )
             if not preflight.preflight_ready:
                 stop(
@@ -444,7 +450,16 @@ def run_mixed_order_split(
                        f"拆分响应已保存至 split-responses/{receipt_path.name}，正在核验")
                 if response.status != 200:
                     raise SplitEvidenceError(f"拆分响应 HTTP 状态为 {response.status}")
-                verified_ids = verify_split_response(expected_source, plan, response.payload)
+                result_ids = read_split_result_ids(target_system_order_id, len(plan.packages), response.payload)
+
+            record(AuditExecutionState.RESULT_VERIFYING,
+                   f"回执确认 {len(result_ids)} 张结果单，正在从 ERP 列表核对勾选及逐包明细")
+            results = read_split_result_packages(
+                result_ids, page_url, time_origin, target_id=target_id, evaluator=evaluator,
+                sleeper=sleeper, monotonic=monotonic, timeout=SPLIT_RESULT_ROW_WAIT_SECONDS,
+            )
+            verify_split_result_contents(original, expected, results)
+            verified_ids = result_ids
 
             record(AuditExecutionState.RESULT_VERIFYING,
                    f"{len(verified_ids)} 个结果单逐包核对一致，2 秒后开始普通审核")

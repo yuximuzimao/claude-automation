@@ -4,6 +4,10 @@
 
 当前状态：`../CURRENT.md`；使用入口：`../../README.md`。长期业务约束：`../2026-07-23-package-rule-foundation.md`。
 
+## 2026-11-30 ERP 拆后来源核验与试用
+
+- [阶段归档](2026-11-30-split-source-verification/neat-handoff.md)记录展开明细的来源号纠正、同款不同子单的回归、三笔正式浮窗实单及耗时。现行流程见[执行关卡](../rules/erp-execution.md#拆后核验与普通审核)。
+
 ## 2026-11-29 拆分后普通审核与历史组合筛选
 
 - [阶段归档](2026-11-29-split-audit/neat-handoff.md)记录单 SKU 两包审核的实单回执、提交后菜单收起的隔离复验、保留完整子单的候选筛选与取消编辑。

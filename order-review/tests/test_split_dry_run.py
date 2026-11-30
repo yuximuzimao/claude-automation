@@ -73,7 +73,8 @@ def test_valid_multi_package_plan_produces_blocked_information_dry_run():
     rendered = report.to_text()
     assert "ERP 执行：由界面的受保护拆分按钮单独触发" in rendered
     assert "首个结果样本已经验证" in rendered
-    assert "按本次响应逐包核对" in rendered
+    assert "从回执定位结果单" in rendered
+    assert "逐张读回 ERP 的来源、商品、SKU 和件数" in rendered
     assert "核对一致后等待 2 秒" in rendered
     assert "本报告只验证本地方案，不会自行操作 ERP。" in rendered
 

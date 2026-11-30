@@ -9,7 +9,7 @@ from order_review.audit_runner import (
     build_prepare_confirm_js,
     build_select_target_order_js,
 )
-from order_review.split_audit import build_split_audit_js
+from order_review.split_audit import build_split_audit_js, build_split_result_read_js
 from order_review.split_runner import (
     build_prepare_mixed_split_item_js,
     build_prepare_secondary_confirm_js,
@@ -22,8 +22,8 @@ OTHER = "SYSTEM-2"
 JS_FIXTURE = r"""
 const fs = require('node:fs');
 const {code, setup} = JSON.parse(fs.readFileSync(0, 'utf8'));
-const target = 'SYSTEM-1';
-const page = [target, 'SYSTEM-2', 'SYSTEM-3'];
+const page = setup.page ?? ['SYSTEM-1', 'SYSTEM-2', 'SYSTEM-3'];
+const [target, otherId] = page;
 const proxy = {_tradeCollection:{id_list:page}, _selected_item_ids:[...setup.selected]};
 const clicks = [];
 Object.defineProperty(global, 'performance', {value:{timeOrigin:100}});
@@ -78,6 +78,34 @@ header.click = () => {
 };
 const first = {...node({uniqueid:target, sid:target}), innerText:'1\n待审核'};
 first.querySelectorAll = () => [targetBox];
+const resultButton = {...node(), getBoundingClientRect:()=>({top:10,left:10,width:10,height:10}),
+  contains: el => el === resultButton, click: () => clicks.push('expand-result')};
+const scroller = {...node(), scrollTop:0, clientHeight:100,
+  getBoundingClientRect:()=>({top:0,bottom:100,width:100,height:100})};
+global.window = {innerHeight:100};
+const resultRow = {...node({uniqueid:otherId,sid:otherId}),
+  classList:{contains:()=>!setup.collapsed}};
+const resultBox = {...node(), checked:setup.selected.includes(otherId)};
+function resultGroup(group) {
+  const left = {...node(), matches:()=>true, querySelectorAll: selector => {
+    if (selector === '.sid-content-container' && !group.sourceSid) return [];
+    const innerText = selector === '.sid-content-container' ?
+      '系统单号：\n' + group.sourceSid + '\n复制' : '平台单号：\n' + group.tid + '\n主\n复制';
+    return [{...node(), innerText}];
+  }};
+  const itemNodes = group.items.map(item => ({...node(),
+    innerText: '主商家编码： NOT-THE-CODE\n商家编码：'+item.code+'\n平台ID（skuId）： product （'+item.sku+'）',
+    querySelectorAll: selector => selector.includes('needNum') ? [{...node(), innerText:item.num}] : [],
+  }));
+  return {...node({'data-sid':'SYSTEM-2','data-tid':'NOT-THE-SOURCE'}), children:[left],
+    querySelectorAll:selector => selector === '.item-snapshot-itemname' ? itemNodes : []};
+}
+resultRow.querySelectorAll = selector => {
+  if (selector.includes('J_Checkbox')) return [resultBox];
+  if (selector.includes('trigger_show_orders')) return [resultButton];
+  if (selector === 'tr.order-temp') return setup.resultGroups.map(resultGroup);
+  return [];
+};
 const footer = node();
 if (!setup.missingModel) {
   footer.__vue__ = {$options:{methods:{refreshCheckedData(){}}}, proxy};
@@ -104,6 +132,7 @@ global.document = {
   title:'快麦ERP--待审核订单',
   visibilityState:'visible',
   elementFromPoint(x,y) {
+    if (setup.resultGroups) return resultButton;
     if (setup.auditDialog) return auditConfirm;
     if (y === 25) return trigger;
     if (y === 75) return setup.coveredItem ? other : mixed;
@@ -111,7 +140,9 @@ global.document = {
   },
   querySelectorAll(selector){
     if (setup.auditDialog && selector.startsWith('[role="dialog"]')) return [dialog];
-    if (selector === '.module-trade-list-item') return [first];
+    if (selector === '.module-trade-list-item')
+      return setup.resultGroups && !setup.unmounted ? [first, resultRow] : [first];
+    if (selector === '.module-trade-list.J_TradeList_Body') return [scroller];
     if (selector === '.trade-footer-bar-vue-wrap') return [footer];
     if (selector === '.module-trade-taskbar-inner.J_Taskbar' && setup.mixedAction) return [taskbar];
     if (selector.startsWith('#module-trade-list-header')) {
@@ -124,7 +155,7 @@ global.document = {
 };
 (async () => {
   const result = JSON.parse(await eval(code));
-  process.stdout.write(JSON.stringify({result, clicks, selected:proxy._selected_item_ids}));
+  process.stdout.write(JSON.stringify({result, clicks, selected:proxy._selected_item_ids, scroll:scroller.scrollTop}));
 })().catch(err => { console.error(err); process.exit(1); });
 """
 
@@ -146,6 +177,36 @@ def run_action(setup, code):
 
 def run_selection(setup, *, guard_footer=True):
     return run_action(setup, build_select_target_order_js(TARGET, guard_footer_multiple=guard_footer))
+
+
+@pytest.mark.parametrize("case", ["read", "not_selected", "missing_source", "expand", "already_clicked", "unmounted"])
+def test_split_reads_source_only_inside_the_expected_result_row(case):
+    group = {"sourceSid": TARGET, "tid": "PLATFORM-1",
+             "items": [{"code": "coffee", "sku": "1234", "num": "5"}]}
+    setup = {"selected": [TARGET, OTHER], "resultGroups": [group]}
+    if case == "not_selected":
+        setup["selected"] = [TARGET, "SYSTEM-3"]
+    if case == "missing_source":
+        del group["sourceSid"]
+    if case in ("expand", "already_clicked"):
+        setup["collapsed"] = True
+    if case == "unmounted":
+        setup["unmounted"] = True
+    report = run_action(setup, build_split_result_read_js(
+        [TARGET, OTHER], OTHER, "https://erp.test/#/trade/toaudit/test", 100,
+        expanded_once=case == "already_clicked",
+    ))
+    result = report["result"]
+    assert report["selected"] == setup["selected"]
+    assert report["clicks"] == (["expand-result"] if case == "expand" else [])
+    if case == "read":
+        assert result == {"ok": True, "resultId": OTHER,
+                          "products": [{"sourceSid": TARGET, "tid": "PLATFORM-1", **group["items"][0]}]}
+    elif case == "missing_source":
+        assert result["ok"] is False and "缺少左侧" in result["error"]
+    else:
+        assert result["waiting"]
+        assert report["scroll"] == (75 if case == "unmounted" else 0)
 
 
 @pytest.mark.parametrize(("setup", "clicks", "mode"), [

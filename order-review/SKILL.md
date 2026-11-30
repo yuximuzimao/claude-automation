@@ -26,7 +26,7 @@ description: 审单项目导航：装箱辅助、日常浮窗、活动资料核�
 | 接手装箱实验/算法 | `docs/OPERATING-SOP.md` → `docs/CURRENT.md` → 按需读 `docs/2026-09-12-packing-algorithm-research.md` / `docs/2026-09-08-packing-simulator-plan.md` |
 | 包裹业务规则 | `docs/rules/README.md` → `docs/2026-07-23-package-rule-foundation.md` |
 | ERP审核/拆分与读取 | `docs/rules/erp-execution.md`；`src/order_review/audit_runner.py`、`split_runner.py`、`split_response.py`、`split_audit.py`、`erp_reader.py` |
-| 拆后核验与现场验收 | [执行关卡](docs/rules/erp-execution.md#拆后核验与普通审核) · [实单证据](docs/archive/2026-11-29-split-audit/neat-handoff.md) · [待复验场景](tasks/todo.md#拆后核验与审核现场验收) |
+| 拆后核验与现场验收 | [执行关卡](docs/rules/erp-execution.md#拆后核验与普通审核) · [实单证据](docs/archive/2026-11-30-split-source-verification/neat-handoff.md) · [待复验场景](tasks/todo.md#拆后核验与审核现场验收) |
 | 原单、草稿和推荐 | `package_plan.py`、`package_workflow.py`、`recommendations.py`（均在`src/order_review/`） |
 | 尺寸与单箱求解 | 纸箱/规则 `data/packing-dimensions.json`；单品尺寸 `data/packing-product-dimensions.json`；`dimension_catalog.py`、`carton_packing.py` |
 | 正式案例、恢复与工作区归档 | [数据与维护命令](docs/usage.md#本地案例数据)；`sqlite_case_repository.py`、`sqlite_maintenance.py`、`case_audit.py`、`case_restore.py` |
@@ -38,7 +38,7 @@ description: 审单项目导航：装箱辅助、日常浮窗、活动资料核�
 
 ## CORE FLOWS
 
-- 日常审单：读取原订单 → 恢复/编辑本地方案 → 用户逐单点击。单包按受保护审核链执行；多包按本次拆分响应逐包核验，一致后等待 2 秒并审核结果单。
+- 日常审单：读取原订单 → 恢复/编辑本地方案 → 用户逐单点击。单包按受保护审核链执行；多包按本次回执定位结果单，从 ERP 待审核列表逐张展开核对来源与商品，一致后等待 2 秒并审核结果单。
 - 装箱实验：只读快照/实验副本 → 标准ERP身份与装箱资料 → 指定箱型与约束 → 计算/独立校验 → 展示；历史人工方案只在求解完成后对照。
 - 活动批量：进入`docs/rules/activity-batch.md`，先区分历史资料核对、活动前置准备和活动中执行；不能混成一个数据流。
 - 商品身份：进入 `docs/rules/packing-assistance.md` 的“商品目录与身份来源”，按现役加载契约区分当前确认身份、历史快照和尺寸关联。
@@ -76,13 +76,14 @@ description: 审单项目导航：装箱辅助、日常浮窗、活动资料核�
 - `docs/archive/2026-11-24-offline-parcel-review/README.md`
 - `docs/archive/2026-11-25-package-recommendation-review/neat-handoff.md`
 - `docs/archive/2026-11-29-split-audit/neat-handoff.md`
+- `docs/archive/2026-11-30-split-source-verification/neat-handoff.md`
 - `docs/archive/2026-11-26-parcel-recommendation-trial/neat-handoff.md`
 - `docs/archive/2026-11-25-split-result-read-only-verification/neat-handoff.md`
 - `src/order_review/`、`tests/`、`pyproject.toml`
 - `src/order_review/parcel_preview.py`、`src/order_review/parcel_preview_runtime.py`、`tests/test_parcel_preview.py`
 - `src/order_review/source_packing.py` 处理已确认数量约束内的子单分配。
 - `src/order_review/preferred_trial.py` 读取真实展示和用户选择的首选试用记录。
-- `src/order_review/split_response.py` 核对拆分响应，`src/order_review/split_audit.py` 执行结果单审核。
+- `src/order_review/split_response.py` 从拆分回执定位结果单，`src/order_review/split_audit.py` 读回 ERP 结果单逐包核验并审核。
 - `tests/test_order_selection.py` 验证审核与拆单共用的 ERP 勾选关卡。
 - `docs/archive/2026-11-23-package-quantity-input/neat-handoff.md`
 - `docs/archive/2026-11-23-packing-experiment-inputs/neat-handoff.md`

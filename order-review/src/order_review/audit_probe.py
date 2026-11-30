@@ -398,6 +398,7 @@ def run_audit_preflight(
     target_id: str | None = None,
     evaluator: Callable[[str, str], Any] = cdp.eval_js,
     log_store: AuditExecutionLogStore | None = None,
+    split_source_check: Callable[[SourceSnapshot], bool] | None = None,
 ) -> AuditPreflightReport:
     execution_id = f"audit-{uuid4()}"
     started_at = _utc_now()
@@ -421,6 +422,7 @@ def run_audit_preflight(
         target_system_order_id=target_system_order_id,
         expected_source=expected_source,
         evaluator=evaluator,
+        split_source_check=split_source_check,
     )
     preflight_ready = not any(check.status == "blocked" for check in checks)
     report = AuditPreflightReport(
@@ -457,6 +459,7 @@ def _build_probe_checks(
     target_system_order_id: str,
     expected_source: SourceSnapshot,
     evaluator: Callable[[str, str], Any],
+    split_source_check: Callable[[SourceSnapshot], bool] | None = None,
 ) -> tuple[ProbeCheck, ...]:
     checks: list[ProbeCheck] = []
     target_rows = probe.get("targetRows") if isinstance(probe.get("targetRows"), list) else []
@@ -570,6 +573,9 @@ def _build_probe_checks(
                 f"系统订单号一致={identity_matches}，商品数量一致={signature_matches}"
             )
         )
+        if snapshot_matches and split_source_check is not None and not split_source_check(fresh_source):
+            snapshot_matches = False
+            detail = "展开明细左侧的来源系统单号、平台单号或商品与拆前方案不符"
     checks.append(
         _binary_check(
             "SOURCE_SNAPSHOT_MATCH",

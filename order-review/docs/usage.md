@@ -104,7 +104,7 @@ PYTHONPATH=src python3.13 -m order_review.audit_dry_run
 
 正式浮窗把每次收到的拆分 JSON 响应单独记录在 `~/Library/Application Support/Order Review/split-responses/<执行ID>.json`。文件在核验前写入；同一次操作在 `audit-executions.jsonl` 中使用相同的 `executionId`，并在步骤中记录文件名。没有收到可解析响应时没有对应文件。
 
-查看 `splitResult.sidSplitSidsMap` 中本次原单对应的清单，去掉保留的原单号即可得到预期新增号。`splitResult.insertSids` 保留返回值、类型和顺序；缺字段时文件也省略该键，`null` 和空数组均原样保留。`rows` 依照 `data.list` 的原始顺序记录每一次出现的 `sid`、`orders` 和 `orderList`，`listIndex` 从 0 起算。`duplicateSidIndexes` 列出重复单号出现的各行位置。两个明细字段分别记录，实际审核仍按[拆后执行规则](rules/erp-execution.md#拆后核验与普通审核)核验。
+查看 `splitResult.sidSplitSidsMap` 中本次原单对应的清单，去掉保留的原单号即可得到预期新增号。`splitResult.insertSids` 保留返回值、类型和顺序；缺字段时文件也省略该键，`null` 和空数组均原样保留。`rows` 依照 `data.list` 的原始顺序记录每一次出现的 `sid`、`orders` 和 `orderList`，`listIndex` 从 0 起算。`duplicateSidIndexes` 列出重复单号出现的各行位置。两个明细字段分别留作追溯。正式核验从回执拿结果单号，再按[拆后执行规则](rules/erp-execution.md#拆后核验与普通审核)从 ERP 待审核列表读回实际分包。
 
 ## 测试
 
