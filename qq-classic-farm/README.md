@@ -2,7 +2,7 @@
 
 用于维护 QQ / 微信《QQ经典农场》的玩法事实、种子资料、土地坐标和独立操作脚本。当前以 QQ PC 操作为现役范围；微信真机操作封存。
 
-当前状态和唯一种植计划见 [CURRENT](docs/CURRENT.md) 与 `data/operation-plan.json`；未完成的 QQ 功能见 [Todo](tasks/todo.md)。
+当前状态和唯一种植计划见 [CURRENT](docs/CURRENT.md) 与 `data/operation-plan.json`；用户明确要求或同意、尚未完成的事项见 [Todo](tasks/todo.md)。
 
 ## 当前范围
 

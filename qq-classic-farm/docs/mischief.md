@@ -1,6 +1,6 @@
 # QQ好友种草与放虫
 
-本页维护用户2026-11-10指定的操作流程；当前验收进度见CURRENT/Todo。独立入口为 `scripts/farm_mischief_once.py`；由操作SOP按日常授权显式接续，`farm_qq_round.py`不会自动包含它。
+本页维护用户2026-11-10指定的操作流程；当日执行记录见 CURRENT。独立入口为 `scripts/farm_mischief_once.py`；由操作SOP按日常授权显式接续，`farm_qq_round.py`不会自动包含它。
 
 ## 判定与次数
 

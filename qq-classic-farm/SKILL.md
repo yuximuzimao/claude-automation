@@ -65,7 +65,7 @@
 | `docs/automation-trial.md` | 收种单次续排与接种后补日常 |
 | `docs/CURRENT.md` | 当前平台状态、最近现场与现行计划 |
 | `data/wechat-live-status.txt` | 微信真机封存开关 |
-| `tasks/todo.md` | QQ 可按需开发的功能与条件性补采 |
+| `tasks/todo.md` | 用户明确要求或同意、尚未完成的事项 |
 | 工作区根 `_sandbox/farm-coordinate-review.html` | QQ / 微信统一坐标核对页 |
 | `data/ui-layout.json` | 土地中心、四格映射、土地等级与坐标层 |
 | `data/ui-anchors.json` | 固定 UI、场景点位与待确认候选 |

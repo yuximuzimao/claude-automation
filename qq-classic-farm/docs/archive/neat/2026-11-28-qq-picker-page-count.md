@@ -17,6 +17,6 @@ QQ 搜索框左边界放宽至 x=288，继续使用同一前缀模板和 0.90 �
 
 23:45 用户授权从空田手动接续。牧草完成五轮，每轮 24 格、普通肥和有机肥各一次，均收净；消耗 120 颗，复盘仓库实读余 177。第三轮施肥后切窗，恢复标准窗口并确认成熟后从收获接续。第五轮切窗发生在仓库，未发种子点击；用户确认桌面可用后从已打开的种子页完成仓库恢复，验证空田并做完第五轮。 [首轮种植](../../../../_sandbox/qq-farm-20261128-picker-resume/grass-1-plant.json) · [末轮收获](../../../../_sandbox/qq-farm-20261128-picker-resume/grass-5-completed-harvest.json) · [牧草库存读回](../../../../_sandbox/qq-farm-20261128-picker-resume/event-stock/apply.json)
 
-23:57:25 前按活动入口种满红薯 8 格和森野可可豆 16 格，使用 24→23 两个入口，红薯耗尽后重读仓库再补种。实种、库存、关窗均通过；当天日常已在早轮完成。原任务单次续排读回为 11 月 29 日 09:34，窗口至 09:54。此次覆盖有人监管的选种修复及红薯不足补种，定时整轮边界见 [Todo](../../../tasks/todo.md#下一次真机验收)。 [实种校验](../../../../_sandbox/qq-farm-20261128-picker-resume/planted-check.json) · [接种回执](../../../../_sandbox/qq-farm-20261128-picker-resume/event-plant.json) · [关窗回执](../../../../_sandbox/qq-farm-20261128-picker-resume/close.json) · [排期读回](../../../../_sandbox/qq-farm-20261128-picker-resume/schedule.json)
+23:57:25 前按活动入口种满红薯 8 格和森野可可豆 16 格，使用 24→23 两个入口，红薯耗尽后重读仓库再补种。实种、库存、关窗均通过；当天日常已在早轮完成。原任务单次续排读回为 11 月 29 日 09:34，窗口至 09:54。此次覆盖有人监管的选种修复及红薯不足补种，定时整轮后续事项见 [Todo](../../../tasks/todo.md)。 [实种校验](../../../../_sandbox/qq-farm-20261128-picker-resume/planted-check.json) · [接种回执](../../../../_sandbox/qq-farm-20261128-picker-resume/event-plant.json) · [关窗回执](../../../../_sandbox/qq-farm-20261128-picker-resume/close.json) · [排期读回](../../../../_sandbox/qq-farm-20261128-picker-resume/schedule.json)
 
 原始截图和运行回执保存在工作区 `_sandbox/`，按项目数据边界留在本机。

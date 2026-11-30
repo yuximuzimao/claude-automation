@@ -64,7 +64,7 @@ osascript -e 'if application "/Applications/QQ.app" is not running then error "Q
 | 操作 | 具体调用 | 完成判定与失败边界 |
 | --- | --- | --- |
 | 免费化肥 | `python3.13 scripts/farm_daily_fertilizer_reward.py --platform qq --execute` | `daily_clicks_sent_unverified`、`clicks_sent`。正常回执的 5 次是整条点击链：打开商城、切礼品页、点一次免费领取、关闭奖励弹窗、返回农场。脚本没有独立验证到账或回到首页 |
-| 首次分享并领奖 | `python3.13 scripts/farm_share_once.py --execute` | `share_actions_sent_unverified`、completed_steps；脚本含领取文字/奖励识别。正常流程是否自然验收完成见Todo |
+| 首次分享并领奖 | `python3.13 scripts/farm_share_once.py --execute` | `share_actions_sent_unverified`、completed_steps；脚本含领取文字/奖励识别。是否执行及当天是否已完成以 CURRENT 和当前授权为准 |
 | 已发送只补领取 | `python3.13 scripts/farm_share_once.py --claim-only --execute` | 只限已确认发送、领取中断的情况，从正常首页开始；检查completed_steps，不能把仅领取当新发送 |
 | 分享面板已打开，只补领取 | `python3.13 scripts/farm_share_once.py --claim-open-panel --execute` | 只限已确认发送且仍停在分享面板；验证面板和「领取」后直接领取。成功的 `completed_steps` 为 `claim`、`dismiss_reward`、`close_share` |
 | 好友全扫 | `python3.13 scripts/farm_friend_sweep.py --platform qq --execute` | 返回0、`return_home_click_sent`、reason=no_action；`stopped_return_home_click_sent`或非0不是扫完，不重放已完成交互 |
@@ -110,7 +110,7 @@ print(out.resolve())
 PY
 ```
 
-截图失败记录具体错误，不以历史图片代替当前画面。看图只是证据，不代表已有对应恢复动作。通用遮罩关闭、任意弹窗取消、移动窗口到空白区域目前没有统一已验收脚本；见Todo，不能把“先关闭/先移动”当作已有自动步骤，更不能猜坐标点空白。
+截图失败记录具体错误，不以历史图片代替当前画面。看图只是证据，不代表已有对应恢复动作。通用遮罩关闭、任意弹窗取消、移动窗口到空白区域目前没有统一已验收脚本；遇到时按本节停止、取证并报告，不能把“先关闭/先移动”当作已有自动步骤，更不能猜坐标点空白。
 
 安全退出：核实后不满足 [automation-trial 的接续条件](automation-trial.md#异常时的现场接续)时关闭农场。若registry显示没有农场，记录已关闭；若仍存在且能确认标准窗口和标题栏关闭控件可用，使用第2节close一次，以farm_closed收尾。缩略窗原因已核清时先用已有prepare恢复，再关闭。身份不明、登录/安全提示、遮挡、关闭失败时不再试点，报告“窗口仍开/关闭未核实”。不能因为只读工具失败就直接宣称窗口关闭，也不为关闭而重跑开场/业务链。
 

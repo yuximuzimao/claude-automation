@@ -8,7 +8,7 @@
 - ../CLAUDE.md：稳定工作约束与安全边界。
 - CURRENT.md：平台运行状态、最近现场与当前种植计划。
 - ../data/wechat-live-status.txt：微信真机封存开关。
-- ../tasks/todo.md：QQ 可按需开发的功能与条件性补采。
+- ../tasks/todo.md：用户明确要求或同意、尚未完成的事项。
 - ../README.md：项目概览与独立脚本用法。
 - 工作区根 _sandbox/farm-coordinate-review.html：QQ / 微信统一坐标核对页。
 - 工作区根 docs/reminders.md：共享 Mac 提醒事项接入与排查。
