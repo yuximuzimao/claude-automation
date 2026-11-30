@@ -133,6 +133,7 @@ def main() -> int:
         spec = anchors["anchors"]["onekey_harvest"]
         scales = anchors["matching"]["default_scales"]
         recognition = spec["platforms"][platform]
+        spec = {**spec, "template": recognition.get("template", spec["template"])}
         if args.check_plan and not args.planted_plan:
             raise ValueError("CHECK_PLAN_REQUIRES_PLANTED_RECORD")
         if args.check_plan and args.execute:

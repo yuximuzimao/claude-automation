@@ -10,7 +10,9 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 
 from anchor_locator import load_gray
+from farm_geometry import WindowFrame
 from farm_friend_sweep import interaction_target, sweep
+import farm_harvest_once as harvest
 from farm_harvest_once import special_points
 
 
@@ -61,6 +63,44 @@ def test_special_harvest_uses_confirmed_point_without_images():
     assert special_points([], config) == []
     with pytest.raises(ValueError, match="SPECIAL_HARVEST_POINT_NOT_VALIDATED_13"):
         special_points([1, 13], config)
+
+
+@pytest.mark.parametrize("harvest_x,show_farm", [(204, True), (252, False), (None, True)])
+def test_qq_harvest_clicks_hand_across_button_slots(harvest_x, show_farm, monkeypatch, capsys):
+    screenshot = np.zeros((1111, 603), dtype=np.float32)
+    if harvest_x is not None:
+        template = load_gray(ROOT / "assets/ui/onekey-harvest.png")
+        height, width = template.shape
+        screenshot[765:765+height, harvest_x:harvest_x+width] = template
+    if show_farm:
+        template = load_gray(ROOT / "assets/ui/onekey-farm.png")
+        height, width = template.shape
+        screenshot[727:727+height, 296:296+width] = template
+
+    frame = WindowFrame("QQ小程序", "QQ经典农场", 979, 165, 603, 1111)
+    monkeypatch.setattr(sys, "argv", ["harvest", "--platform", "qq", "--ordinary-only", "--execute"])
+    monkeypatch.setattr(harvest, "farm_target", lambda *_: (frame, {"frame": {}}))
+
+    def capture_region(_canvas, rect):
+        x0, y0, x1, y1 = rect
+        return screenshot[y0:y1, x0:x1]
+
+    monkeypatch.setattr(harvest, "capture_region", capture_region)
+    monkeypatch.setattr(harvest, "sleep", lambda _: None)
+    monkeypatch.setattr(harvest, "wait_for_level_up", lambda _: False)
+    clicks = []
+    monkeypatch.setattr(harvest, "click_batch", lambda *args: clicks.extend(args[-1]))
+
+    result = harvest.main()
+    reply = json.loads(capsys.readouterr().out)
+    if harvest_x is None:
+        assert result == 2
+        assert reply["reason"] == "HARVEST_BUTTON_NOT_FOUND"
+        assert clicks == []
+    else:
+        assert result == 0
+        assert len(clicks) == 1
+        assert (clicks[0]["x"], clicks[0]["y"]) == pytest.approx((harvest_x + 44.5, 824))
 
 
 def test_daily_task_resolves_same_dual_button_target(monkeypatch, capsys):

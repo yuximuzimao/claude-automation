@@ -71,7 +71,7 @@ osascript -e 'if application "/Applications/QQ.app" is not running then error "Q
 | 每日任务独立请求 | `python3.13 scripts/farm_daily_task_once.py --platform qq --execute` | `daily_clicks_sent_unverified`；仅用户单独请求且前置已满足。固定好友互动与领取点击，不是动态任务书OCR读取工具，不用于确认全部任务状态 |
 | 本轮末尾仓鼠 | `python3.13 scripts/farm_hamster_once.py --platform qq --execute` | `hamster_not_detected`表示未买；连续三帧未命中时输出采样 RGB 和末帧路径，可直接核对画面。只复检可省略 `--execute`，命中返回 `hamster_detected_no_click`。`merchant_reward_seen_dismiss_clicked`且inventory_refresh_required=true必须转库存核对。脚本不识别所获商品/数量、不更新seed-catalog |
 
-分享失败先看send_attempted与completed_steps；send_attempted=true表示已尝试发送，不能因后续失败重发。以上失败均停止后续业务动作，按第4节处理退出；不得把所有失败一律等同于“完全没操作”。
+分享失败先看send_attempted与completed_steps；send_attempted=true表示已尝试发送，不能因后续失败重发。以上失败均先暂停后续业务动作。定时轮按[现场接续](automation-trial.md#异常时的现场接续)核实能否继续，需退出时按第4节处理。根据回执和现场核对已完成动作。
 
 ## 4. 异常看图与安全退出
 
@@ -111,7 +111,7 @@ PY
 
 截图失败记录具体错误，不以历史图片代替当前画面。看图只是证据，不代表已有对应恢复动作。通用遮罩关闭、任意弹窗取消、移动窗口到空白区域目前没有统一已验收脚本；见Todo，不能把“先关闭/先移动”当作已有自动步骤，更不能猜坐标点空白。
 
-安全退出：核实后不满足 [automation-trial 的接续条件](automation-trial.md#定时提示词范围)时关闭农场。若registry显示没有农场，记录已关闭；若仍存在且能确认标准窗口和标题栏关闭控件可用，使用第2节close一次，以farm_closed收尾。缩略窗原因已核清时先用已有prepare恢复，再关闭。身份不明、登录/安全提示、遮挡、关闭失败时不再试点，报告“窗口仍开/关闭未核实”。不能因为只读工具失败就直接宣称窗口关闭，也不为关闭而重跑开场/业务链。
+安全退出：核实后不满足 [automation-trial 的接续条件](automation-trial.md#异常时的现场接续)时关闭农场。若registry显示没有农场，记录已关闭；若仍存在且能确认标准窗口和标题栏关闭控件可用，使用第2节close一次，以farm_closed收尾。缩略窗原因已核清时先用已有prepare恢复，再关闭。身份不明、登录/安全提示、遮挡、关闭失败时不再试点，报告“窗口仍开/关闭未核实”。不能因为只读工具失败就直接宣称窗口关闭，也不为关闭而重跑开场/业务链。
 
 ## 5. 库存核对入口
 

@@ -53,11 +53,23 @@ def shifted(point, offset):
     return tuple(a + b for a, b in zip(point, offset))
 
 
-def checkbox_state(image, point, templates):
+def checkbox_state(image, point, templates, platform=None):
     x, y = point
     box = (x - 20, y - 21, x + 20, y + 21)
-    states = [state for state in ("on", "off")
-              if match(image, templates[state], box)[1] >= MATCH_THRESHOLD]
+    on_template = templates["on"]
+    on_box = box
+    if platform == "qq":
+        # Keep the checkmark and button face when a bubble changes the surrounding pixels.
+        left, top, right, bottom = 4, 5, 4, 6
+        on_template = on_template[top:-bottom, left:-right]
+        on_box = (box[0] + left, box[1] + top, box[2] - right, box[3] - bottom)
+    states = [
+        state for state, template, search_box in (
+            ("on", on_template, on_box),
+            ("off", templates["off"], box),
+        )
+        if match(image, template, search_box)[1] >= MATCH_THRESHOLD
+    ]
     if len(states) != 1:
         raise ValueError("ONE_KEY_STATE_UNKNOWN")
     return states[0]
@@ -112,7 +124,7 @@ def resolve_qq_seed_position(order, remaining_seeds, exhausted_seed=None):
 
 
 def plant(click, capture, steps, lands, picker, prompt, confirm, templates, page_sizes=None,
-          *, resolve_position=None, on_planted=None):
+          *, platform=None, resolve_position=None, on_planted=None):
     for index, (plot, page, slot, group) in enumerate(steps):
         page_items = page_sizes[index] if page_sizes else 5
         if resolve_position is not None:
@@ -124,7 +136,7 @@ def plant(click, capture, steps, lands, picker, prompt, confirm, templates, page
             checkbox = shifted(anchor, picker["checkbox_offset"])
             prompt_rect = prompt["prompt_search_rect"]
             prompt_template = templates["enable-prompt"]
-            if checkbox_state(image, checkbox, templates) == "off":
+            if checkbox_state(image, checkbox, templates, platform) == "off":
                 click(checkbox, PICKER_DELAY_MS)
                 if match(capture(), prompt_template, prompt_rect)[1] < MATCH_THRESHOLD:
                     raise ValueError("ONE_KEY_ENABLE_PROMPT_NOT_FOUND")
@@ -132,7 +144,7 @@ def plant(click, capture, steps, lands, picker, prompt, confirm, templates, page
                 image = capture()
                 anchor = picker_anchor(image, templates["page-prefix"], picker)
                 checkbox = shifted(anchor, picker["checkbox_offset"])
-                if checkbox_state(image, checkbox, templates) != "on":
+                if checkbox_state(image, checkbox, templates, platform) != "on":
                     raise ValueError("ONE_KEY_ENABLE_NOT_CONFIRMED")
             if match(image, prompt_template, prompt_rect)[1] >= MATCH_THRESHOLD:
                 raise ValueError("ONE_KEY_ENABLE_PROMPT_STILL_OPEN")
@@ -369,7 +381,7 @@ def main():
                     seed_selections[index]["actions_sent"] = True
 
                 plant(click, capture, steps, lands, picker, prompt, confirm, templates, page_sizes,
-                      resolve_position=resolve_position, on_planted=on_planted)
+                      platform=platform, resolve_position=resolve_position, on_planted=on_planted)
                 result["seed_selections"] = seed_selections
                 result["steps"] = [[entry["plot"], entry["page"], entry["slot"]]
                                    for entry in seed_selections]

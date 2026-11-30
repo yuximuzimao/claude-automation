@@ -24,7 +24,9 @@
       "click": "template_center",
       "platforms": {
         "qq": {
-          "hand_rect": [226, 741, 369, 900],
+          "hand_rect": [200, 741, 400, 900],
+          "template": "assets/ui/harvest/qq-onekey-harvest.png",
+          "template_source": "从 assets/ui/onekey-harvest.png 裁取手形及一键收获文字 (12,23)-(77,95)。范围按 2026-11-28 04:38 QQ 标准窗双按钮截图核对。",
           "special_click_points": {"01": [338, 535], "07": [422, 577]},
           "special_click_points_source": "标准603x1111 QQ首页。01：2026-11-10 17:45实时截图定位，随后CGEvent点击并完成收获。07：2026-11-07 QQ六组成熟原图 _sandbox/qq-six-special-mature-20261107.png，原核对页标记(422,577)，2026-11-23对照成熟星标原图复核；待本组真机收获验收。"
         },
