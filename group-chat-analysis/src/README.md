@@ -18,7 +18,7 @@ src/
 
 - `app/run_capture.py`：唯一正式运行入口；承载固定页数诊断、`--full` 首次全量、`--incremental` 每日增量和 `--history-date YYYY-MM-DD` 单日历史补采，独占 state 推进、pending/raw reconcile、normalize/finalize 编排；history-date 可加 `--background` detached 启动同一 runner，并检查已登记的后台 PID。history-date 遇到 `pending scroll + raw 缺失` 时由同一 runner 自动重锚定，不存在第二个 recovery CLI。
 - `app/swift_sources.py`：所有正式 Swift target 与 Swift 纯测试共用的唯一 source manifest；生产编译和测试不得各自手写依赖列表。
-- `app/full_capture.py`：复用同一状态机编排双群首次全量和单群按日期历史补采；单日模式在首个 durable page 前调用日期定位，已有 durable 页恢复时不重新选日期；pending-scroll 自动重锚定也不重选日期/开窗。
+- `app/full_capture.py`：复用同一状态机编排双群首次全量和单群按日期历史补采；新日包在首个正式页前定位日期；已有日包默认从当前视口恢复，同日起点恢复会重新核验日期。
 - `app/pending_scroll_recovery.py`：比对连续两张恢复探测图与已存页的正文重叠及纵向位置；仅有 OCR 的批次匹配 dHash 和同位置正文。PNG 由采集 Python 环境的 Pillow 在本机读取。
 - `app/incremental_capture.py`：复用 full runner 的串行/恢复能力；新增量 batch 每群先重开历史窗口刷新快照，命中上一 completed `start_anchor` 后停止；已有 durable 页的同批次恢复不重开。若存在与上一 completed batch 精确绑定的一次性 checkpoint，会在任何 QQ UI 动作前先校验来源 state/messages hash 与 canonical tail，并只对指定群覆盖**新 batch 创建时**的 start_anchor。
 - `app/manage_incremental_checkpoint.py`：独立 history runtime 已推进到比主运行链更新边界时，创建/查看下一批 incremental 的一次性逐群 checkpoint；只写本地 runtime，不触碰 QQ，也不改写旧 completed state。
@@ -92,7 +92,7 @@ v1 的错误成本不对称：**漏真实消息 > 多保留重复消息**。
 
 1. 所有正式采集只使用 `run_capture.py`；内部 Swift 适配器不得直接维护 batch/state；
 2. 普通 full/incremental 到页预算时只在 `pending_capture=null` 的安全点返回 incomplete；
-3. 单日历史模式第一份 durable page 前必须完成日期双重 OCR 验证，已有 durable page 的恢复不得重新选日期；
+3. 单日历史模式第一份 durable page 前必须完成日期双重 OCR 验证，局部恢复使用原窗口；同日起点恢复按[运行 SOP](../docs/OPERATING-SOP.md#连续日期与限时运行)核验原断点；
 4. 同一 incomplete batch 恢复时沿用原 batch_id/runtime，不新建批次绕过恢复状态；
 5. full 只有全部目标群 capture_complete 后才能 finalize；history-date 还必须在 finalization 前通过目标日期一致性审计。
 

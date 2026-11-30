@@ -46,6 +46,7 @@ class FullCaptureConfig:
     history_date: str | None = None
     short_step_page: int | None = None
     short_step_pixels: int | None = None
+    origin_pending_page: int | None = None
 
 
 HistoryOpener = Callable[[GroupTarget], None]
@@ -150,6 +151,15 @@ class FullCaptureRunner:
             raise RecoveryRequired(
                 "history-date capture requires exactly one configured group"
             )
+        if self.config.origin_pending_page is not None:
+            index = self.config.origin_pending_page
+            pending = (state or {}).get("pending_capture") or {}
+            if (self.config.history_date is None or len(expected_groups) != 1 or self.config.short_step_page is not None
+                    or not state or state["batch_id"] != self.config.batch_id or state["status"] != "incomplete"
+                    or index != state["next_page_index"] or pending.get("mode") != "scroll"
+                    or pending.get("page_index") != index or pending.get("group_key") not in expected_groups
+                    or has_page(self._pending_raw_path(pending))):
+                raise RecoveryRequired("date-origin request does not match the current pending scroll")
         if state is not None:
             if state["status"] == "incomplete" and state["batch_id"] != self.config.batch_id:
                 raise RecoveryRequired(
@@ -221,6 +231,10 @@ class FullCaptureRunner:
         )
 
     def _runner_for(self, target: GroupTarget) -> CaptureRunner:
+        def reopen_origin():
+            self.history_opener(target)
+            self.history_date_selector(target, self.config.history_date)
+
         return CaptureRunner(
             self.project_root,
             CaptureRunConfig(
@@ -244,6 +258,7 @@ class FullCaptureRunner:
             ),
             step_executor=self.step_executor,
             now=self.now,
+            reselect_origin=reopen_origin if self.config.origin_pending_page is not None else None,
         )
 
     def _execute_select_history_date(self, target: GroupTarget, target_date: str) -> None:

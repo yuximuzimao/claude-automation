@@ -5,6 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass, replace
 from datetime import datetime, timezone
 import argparse
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -15,7 +16,8 @@ import tempfile
 import time
 from typing import Callable
 
-from src.app.saved_frames import FrameSession, capture_owner, has_page, read_receipt
+from src.app.saved_frames import (FrameSession, candidate_attempt, capture_owner, has_page,
+                                  publish_candidate, read_receipt, remove_processed_candidates, retain_seam)
 from src.app.runtime_deadline import Deadline, check_environment_deadline
 
 from src.app.pending_scroll_recovery import (
@@ -25,7 +27,7 @@ from src.app.pending_scroll_recovery import (
 from src.app.swift_sources import CAPTURE_STEP_SOURCES
 from src.normalize.assemble import assemble_capture_pages
 from src.normalize.incremental import find_anchor_end, reindex_new_records_after_anchor
-from src.normalize.page_reconstruct import validate_capture_page
+from src.normalize.page_reconstruct import page_text_signature, validate_capture_page, visible_history_date
 from src.store import BatchStateStore, MessageStore, StateError
 from src.store.finalize import finalize_batch, finalize_incremental_batch
 
@@ -38,12 +40,31 @@ class RecoveryRequired(CaptureRunError):
     """Raised when viewport state is uncertain and automatic scrolling must stop."""
 
 
+COVERAGE_UNRESOLVED_EXIT = 21
+
+
+class CoverageUnresolved(RecoveryRequired):
+    """The target is safe but the available observations cannot establish a continuous path."""
+
+
 class CaptureNoChange(CaptureRunError):
     """Raised when a verified scroll attempt produced no viewport change."""
 
 
+class NeedFullBoundaryWheel(CaptureNoChange):
+    """A shortened wheel was quiet; end-of-day needs independent normal-size attempts."""
+
+
 class PostScrollUncertain(CaptureRunError):
     """The worker posted the wheel but could not establish its final position."""
+
+
+class UnprovenPageOverlap(PostScrollUncertain):
+    """A post-wheel candidate could not prove continuous forward coverage."""
+
+    def __init__(self, message: str, attempted_pixels: int):
+        super().__init__(message)
+        self.attempted_pixels = attempted_pixels
 
 
 class CaptureRangeExtended(CaptureNoChange):
@@ -84,6 +105,7 @@ class CaptureRunResult:
     messages: int
     current_path: Path
     new_pages: int | None = None
+    resume_normal_step: bool = False
 
 
 StepExecutor = Callable[[CaptureRunConfig, str, int, Path, Path | None], None]
@@ -102,6 +124,7 @@ class CaptureRunner:
         *,
         step_executor: StepExecutor | None = None,
         now: Now = utc_now,
+        reselect_origin: Callable[[], None] | None = None,
     ) -> None:
         self.project_root = project_root.resolve()
         self.config = config
@@ -124,6 +147,8 @@ class CaptureRunner:
         self.now = now
         self._capture_step_binary: Path | None = None
         self._frame_session: FrameSession | None = None
+        self._reselect_origin = reselect_origin
+        self._confirm_end_page = None
 
     def _release_desktop(self) -> None:
         if self._frame_session is not None:
@@ -138,6 +163,7 @@ class CaptureRunner:
 
     def _run(self) -> CaptureRunResult:
         self._validate_config()
+        self._confirm_end_page = None
         state = self.state_store.load()
 
         if (
@@ -165,6 +191,7 @@ class CaptureRunner:
         range_extensions = 0
         new_pages = 0
         last_recovered_page: int | None = None
+        retry_stride = None
 
         while True:
             check_environment_deadline()
@@ -214,7 +241,7 @@ class CaptureRunner:
                     raise RecoveryRequired("pending capture belongs to another group")
                 if mode == "scroll":
                     if last_recovered_page == page_index:
-                        raise RecoveryRequired(
+                        raise CoverageUnresolved(
                             f"page {page_index} is still uncertain after recovery and re-read; pending scroll preserved"
                         )
                     # A terminal frame worker cannot take another request. Keep the batch lock
@@ -223,6 +250,7 @@ class CaptureRunner:
                     print(f"SCROLL_RECOVERY_START page={page_index}", flush=True)
                     state = self.recover_pending_scroll_by_reanchor()
                     last_recovered_page = page_index
+                    self._confirm_end_page = None
                     no_change_streak = 0
                     range_extensions = 0
                     print(f"SCROLL_RECOVERY_VERIFIED reread_page={page_index}", flush=True)
@@ -234,11 +262,16 @@ class CaptureRunner:
             step_config = self.config
             if short_step:
                 step_config = replace(self.config, scroll_pixels=self.config.short_step_pixels)
+            elif last_recovered_page == page_index and retry_stride is not None:
+                step_config = replace(self.config, scroll_pixels=retry_stride)
+                retry_stride = None  # This adaptive wheel is authorized once for this missing page.
             try:
                 self.step_executor(step_config, mode, page_index, output, previous)
-            except PostScrollUncertain:
+            except PostScrollUncertain as exc:
+                if isinstance(exc, UnprovenPageOverlap):
+                    retry_stride = max(1, exc.attempted_pixels // 2)
                 if short_step:
-                    raise RecoveryRequired(f"one-page short step remains uncertain at {page_index}; pending preserved")
+                    raise CoverageUnresolved(f"one-page short step remains uncertain at {page_index}; pending preserved")
                 if mode != "scroll" or self.config.expected_message_date is None:
                     raise
                 print(f"PENDING_SCROLL page={page_index} source=capture_loop", flush=True)
@@ -267,8 +300,17 @@ class CaptureRunner:
                     updated_at=self.now(),
                 )
                 if short_step:
-                    raise RecoveryRequired(f"one-page short step did not produce page {page_index}; normal boundary not declared")
+                    # The single repair wheel was spent. Neither a verified range
+                    # extension nor a quiet short wheel is an end-of-day confirmation.
+                    print(f"RESTORE_NORMAL_STEP page={page_index} extended={isinstance(unchanged, CaptureRangeExtended)}", flush=True)
+                    return CaptureRunResult(self.config.batch_id, "incomplete", self._captured_pages(state),
+                                            0, self.current_path, new_pages=0, resume_normal_step=True)
+                if isinstance(unchanged, NeedFullBoundaryWheel):
+                    self._confirm_end_page = page_index
+                    no_change_streak = 0
+                    continue
                 if isinstance(unchanged, CaptureRangeExtended):
+                    self._confirm_end_page = None
                     no_change_streak = 0
                     range_extensions += 1
                     if range_extensions > 3:
@@ -296,6 +338,7 @@ class CaptureRunner:
                 updated_at=captured_at,
             )
             new_pages += 1
+            self._confirm_end_page = None
             range_extensions = 0
             no_change_streak = 0
             state, anchor_found = self._mark_incremental_anchor_if_found(state)
@@ -336,13 +379,22 @@ class CaptureRunner:
         if last_page_index is None or pending_index != int(last_page_index) + 1:
             raise RecoveryRequired("pending scroll is not immediately after the last durable page")
         last_page_index = int(last_page_index)
-        if last_page_index < 1:
-            raise RecoveryRequired("pending-scroll re-anchor needs at least two durable pages")
+        origin = self._reselect_origin
+        self._reselect_origin = None
+        if origin:
+            if self.config.batch_id != "history-" + (self.config.expected_message_date or "").replace("-", "") + "-full":
+                raise RecoveryRequired("date-origin replay requires the canonical batch for the selected date")
+            # A replay from the date selector is useful only if the whole saved prefix
+            # can be checked. Inspect its identities before disturbing the current window.
+            for i in range(last_page_index + 1):
+                read_receipt(self._page_path(i), self.config.batch_id, self.config.group_key, i, self.config.expected_title)
+        if last_page_index < 1 and origin is None:
+            raise CoverageUnresolved("pending-scroll re-anchor needs at least two durable pages")
         if has_page(self._page_path(pending_index)):
             raise RecoveryRequired("pending target raw already exists; use normal pending reconciliation")
 
         lookback_start = max(0, last_page_index - 12)
-        self._process_saved_frames(range(lookback_start, last_page_index + 1))
+        self._process_saved_frames(range(0 if origin else lookback_start, last_page_index + 1))
         durable_pages = {
             index: self._load_expected_raw(self._page_path(index), index)
             for index in range(lookback_start, last_page_index + 1)
@@ -350,12 +402,12 @@ class CaptureRunner:
         probe_dir = (
             self.runtime_root
             / "diagnostics"
-            / "pending-scroll-recovery"
+            / ("date-origin-recovery" if origin else "pending-scroll-recovery")
             / self.config.batch_id
             / self.config.group_key
         )
         prior_pair = []
-        if self.config.defer_ocr and (probe_dir / f"probe-current-{pending_index:06d}.json").is_file():
+        if origin is None and self.config.defer_ocr and (probe_dir / f"probe-current-{pending_index:06d}.json").is_file():
             rewinds = sorted(probe_dir.glob("probe-rewind-*.json"))
             history = [probe_dir / f"probe-current-{pending_index:06d}.json", *rewinds]
             if len(history) >= 2:
@@ -363,7 +415,7 @@ class CaptureRunner:
                     if not path.with_suffix(".png").is_file():
                         break
                     try:
-                        probe = self._load_expected_raw(path, int(path.stem.rsplit("-", 1)[1]))
+                        probe = self._load_recovery_probe(path, int(path.stem.rsplit("-", 1)[1]))
                         columns = SavedPagePositions.columns(durable_pages[last_page_index])
                         image = RecoveryViewport.read(path.with_suffix(".png"), probe, columns)
                     except (OSError, ValueError, CaptureRunError):
@@ -377,9 +429,12 @@ class CaptureRunner:
 
         recovered = False
         try:
-            if (self.config.defer_ocr and all(self._page_path(i).with_suffix(".frame").is_dir()
-                                              for i in (last_page_index-1, last_page_index))):
-                self._recover_from_saved_images(durable_pages, probe_dir, pending_index, prior_pair)
+            have_images = self.config.defer_ocr and all(self._page_path(i).with_suffix(".frame").is_dir()
+                for i in range(max(0, last_page_index-1), last_page_index+1))
+            if origin and not have_images:
+                raise CoverageUnresolved("date-origin search requires verified saved tail images")
+            if have_images:
+                self._recover_from_saved_images(durable_pages, probe_dir, pending_index, prior_pair, origin)
             else:
                 self._recover_from_raw_pages(durable_pages, probe_dir, pending_index)
             state = self.state_store.abort_pending_capture(
@@ -389,7 +444,12 @@ class CaptureRunner:
                 updated_at=self.now(),
             )
             recovered = True
+            if origin:
+                local = self.runtime_root / "diagnostics/pending-scroll-recovery" / self.config.batch_id / self.config.group_key
+                shutil.rmtree(local, ignore_errors=True)
             return state
+        except PostScrollUncertain as exc:
+            raise CoverageUnresolved("recovery wheel could not establish its position; pending preserved") from exc
         finally:
             if recovered or not self.config.defer_ocr:
                 shutil.rmtree(probe_dir, ignore_errors=True)
@@ -401,7 +461,16 @@ class CaptureRunner:
             else:
                 print(f"RECOVERY_EVIDENCE {probe_dir}", flush=True)
 
-    def _recover_from_saved_images(self, durable_pages: dict, probe_dir: Path, pending_index: int, prior_pair=()) -> None:
+    def _load_recovery_probe(self, path: Path, index: int) -> dict:
+        raw = self._load_expected_raw(path, index)
+        if raw["window"]["title"] != self.config.expected_title:
+            raise RecoveryRequired("probe window title does not match the target; pending preserved")
+        expected = self.config.expected_message_date
+        if expected and str(visible_history_date(raw)) != expected:
+            raise RecoveryRequired("live probe could not verify the selected history date; pending preserved")
+        return raw
+
+    def _recover_from_saved_images(self, durable_pages: dict, probe_dir: Path, pending_index: int, prior_pair=(), origin=None) -> None:
         last = pending_index - 1
         columns = SavedPagePositions.columns(durable_pages[last])
         frames = {}
@@ -413,40 +482,8 @@ class CaptureRunner:
         track = SavedPagePositions(frames)
 
         def read_probe(path: Path, index: int):
-            raw = self._load_expected_raw(path, index)
-            view = RecoveryViewport.read(path.with_suffix(".png"), raw, columns)
-            track.verify_suffix_edge(view)
-            return view
-
-        def near_pair(first_raw, first_view, second_raw, second_view):
-            # Two different observations must independently identify consecutive pages using
-            # the original same-view OCR + fingerprint rule AND a near-zero image offset.
-            def offsets(raw, observed):
-                found = {}
-                for idx, frame in frames.items():
-                    if not raw_pages_same_view(raw, durable_pages[idx]):
-                        continue
-                    shifts = frame.shifts_to(observed, minimum_span=100)
-                    if len(shifts) == 1:
-                        shift, = shifts
-                        if abs(shift) <= .025 * observed.size[1]:
-                            found[idx] = shift
-                return found
-            first = offsets(first_raw, first_view)
-            second = offsets(second_raw, second_view)
-            direct = first_view.shifts_to(second_view)
-            pairs = []
-            for i, right in second.items():
-                if i+1 not in first:
-                    continue
-                saved = frames[i].shifts_to(frames[i+1])
-                motion = {right-first[i+1]-s for s in saved} if saved else direct
-                if len(motion) != 1 or (direct and direct != motion):
-                    continue
-                movement, = motion
-                if 0 < movement <= min(first_view.pixels.height, second_view.pixels.height) - 64:
-                    pairs.append(i)
-            return pairs[0] if len(pairs) == 1 else None
+            raw = self._load_recovery_probe(path, index)
+            return RecoveryViewport.read(path.with_suffix(".png"), raw, columns)
 
         def exact_page(observed, record, target):
             matches = []
@@ -457,44 +494,85 @@ class CaptureRunner:
                     matches.append(idx)
             return matches == [target]
 
+        def saved_page(i):
+            if i in frames:
+                return frames[i], durable_pages[i]["visual_fingerprint"]
+            # The origin path streams the older prefix rather than treating a tail-bank
+            # match as globally unique or keeping an entire day's images in memory.
+            meta = read_receipt(self._page_path(i), self.config.batch_id, self.config.group_key, i, self.config.expected_title)
+            frame = self._admission_view(self._page_path(i).with_suffix(".frame"), meta, columns)
+            return frame, meta["fingerprint"]
+
+        def bound_to(observation, record, reference, fingerprint):
+            distance = fingerprint_distance(record, {"visual_fingerprint": fingerprint})
+            return (distance is not None and distance <= SAME_VIEW_MAX_DISTANCE
+                    and reference.shifts_to(observation, minimum_span=100) == {0})
+
         index = pending_index
+        if origin:
+            # A new date snapshot may have changed. Check the old date and then the
+            # previously saved first viewport after the selector verifies its fields.
+            for i in (0, last):
+                source = self._load_expected_raw(self._page_path(i), i)
+                if (str(visible_history_date(source)) != self.config.expected_message_date
+                        or source["window"]["title"] != self.config.expected_title):
+                    raise RecoveryRequired("saved prefix does not identify the selected group and date")
+            origin()
         path = probe_dir / f"probe-current-{index:06d}.json"
         self.step_executor(self.config, "current", index, path, None)
         view = read_probe(path, index)
-        raw = self._load_expected_raw(path, index)
+        raw = self._load_recovery_probe(path, index)
         anchor = None
-        if len(prior_pair) == 2:
+        if origin:
+            if not bound_to(view, raw, *saved_page(0)):
+                raise CoverageUnresolved("reselected day does not match saved page 0; pending preserved")
+            anchor = 0
+            print("DATE_ORIGIN_VERIFIED page=0", flush=True)
+        elif len(prior_pair) == 2:
             (a, va), (b, vb) = prior_pair
             if (a["page_index"] == b["page_index"]+1 and raw_pages_same_view(raw, b)
                     and vb.shifts_to(view, minimum_span=100) == {0}):
-                anchor = near_pair(a, va, raw, view)
-        for n in range(1, min(6, pending_index) + 1):
+                match = track.rewind_pair(va, view)
+                anchor = match.page if match is not None else None
+        for n in range(1, min(6, pending_index)+1):
             if anchor is not None:
                 break
+            check_environment_deadline()
             next_path = probe_dir / f"probe-rewind-{n:02d}-{index-1:06d}.json"
             try:
                 self.step_executor(self.config, "rewind", index-1, next_path, path)
             except CaptureNoChange:
                 break
             next_view = read_probe(next_path, index-1)
-            next_raw = self._load_expected_raw(next_path, index-1)
             position = track.rewind_pair(view, next_view)
-            anchor = position.page if position is not None else near_pair(raw, view, next_raw, next_view)
-            index, path, view, raw = index-1, next_path, next_view, next_raw
+            anchor = position.page if position is not None else None
+            index, path, view = index-1, next_path, next_view
         if anchor is None:
-            raise RecoveryRequired("could not uniquely register two consecutive recovery views; pending preserved")
-        print(f"REANCHOR_PAIR page={anchor}", flush=True)
+            raise CoverageUnresolved("could not uniquely register two consecutive recovery views; pending preserved")
+        if not origin:
+            print(f"REANCHOR_PAIR page={anchor}", flush=True)
 
-        for target in range(anchor, last + 1):
-            shifts = frames[target].shifts_to(view, minimum_span=100)
-            if len(shifts) > 1 or (not shifts and target == anchor):
-                raise RecoveryRequired(f"ambiguous starting position for saved page {target}")
-            # From a verified exact predecessor, an ordinary wheel is allowed to find the
-            # next already-saved page. It cannot commit a page or advance the checkpoint.
-            delta = next(iter(shifts)) if shifts else self.config.scroll_pixels
-            for attempt in range(3):
-                if delta == 0:
+        for target in range(anchor, last+1):
+            ref, fingerprint = saved_page(target)
+            raw = self._load_recovery_probe(path, index)
+            net_forward = 0
+            at_target = bound_to(view, raw, ref, fingerprint)
+            if target > anchor and at_target:
+                raise CoverageUnresolved(f"two adjacent saved pages look like the same position at {target}; pending preserved")
+            if at_target and not origin:
+                at_target = exact_page(view, raw, target)
+            for attempt in range(6 if origin else 3):
+                if at_target:
                     break
+                shifts = ref.shifts_to(view, minimum_span=100)
+                if len(shifts) > 1 or (not shifts and target == anchor) or shifts == {0}:
+                    raise CoverageUnresolved(f"ambiguous location relative to saved page {target}; pending preserved")
+                # If the old seam has too few shared landmarks, a source replay
+                # approaches inside the already stored interval in smaller verified steps.
+                cap = self.config.scroll_pixels
+                delta = max(1, cap//2) if origin else cap
+                if shifts:
+                    delta, = shifts
                 mode = "scroll" if delta > 0 else "rewind"
                 next_index = index + (1 if delta > 0 else -1)
                 if next_index < 0:
@@ -503,41 +581,68 @@ class CaptureRunner:
                     self.step_executor(self.config, "current", index, path, None)
                     refreshed = read_probe(path, index)
                     if view.shifts_to(refreshed, minimum_span=100) != {0}:
-                        raise RecoveryRequired("recovery reference moved before correction")
+                        raise CoverageUnresolved("recovery reference moved before correction")
                     view = refreshed
-                    next_index = index - 1
-                window = durable_pages[target]["window"]
-                scale = window["frame_points"]["height"] / window["capture_size_pixels"]["height"]
-                amount = min(self.config.scroll_pixels, max(1, round(abs(delta)*scale)))
+                    next_index = index-1
+                # Live frames are native pixels, Quartz wheel geometry is in points.
+                scale = raw["window"]["frame_points"]["height"] / raw["window"]["capture_size_pixels"]["height"]
+                amount = min(cap, max(1, round(abs(delta)*scale)))
                 next_path = probe_dir / f"align-{target:06d}-{attempt}-{next_index:06d}.json"
+                check_environment_deadline()
                 try:
                     self.step_executor(replace(self.config, scroll_pixels=amount), mode, next_index, next_path, path)
                 except (CaptureNoChange, PostScrollUncertain):
                     self.step_executor(self.config, "current", next_index, next_path, None)
                 observed = read_probe(next_path, next_index)
-                offsets = frames[target].shifts_to(observed, minimum_span=100)
-                if len(offsets) != 1:
-                    raise RecoveryRequired(f"recovery did not uniquely identify saved page {target}; pending preserved")
-                offset, = offsets
-                if shifts and abs(offset) >= abs(delta):
-                    raise RecoveryRequired(f"recovery did not verify progress to saved page {target}; pending preserved")
-                shifts, delta, view, index, path = offsets, offset, observed, next_index, next_path
-            if delta or not exact_page(view, self._load_expected_raw(path, index), target):
-                raise RecoveryRequired(f"recovery did not align with saved page {target}; pending preserved")
+                next_raw = self._load_recovery_probe(next_path, next_index)
+                offsets = ref.shifts_to(observed, minimum_span=100)
+                if len(offsets) > 1 or (shifts and (not offsets or abs(next(iter(offsets))) >= abs(delta))):
+                    raise CoverageUnresolved(f"recovery did not verify progress to saved page {target}; pending preserved")
+                if origin:
+                    # Every relocalization from date start crosses a witnessed interval.
+                    # Prior pages can never be skipped merely by encountering a repeated tail.
+                    measured = view.shifts_to(observed)
+                    derived = {b-a for a in shifts for b in offsets}
+                    motion = measured or derived
+                    if len(motion) != 1 or (measured and derived and measured != derived):
+                        raise CoverageUnresolved(f"origin replay cannot prove movement to saved page {target}; pending preserved")
+                    image_shift, = motion
+                    if image_shift * delta >= 0:
+                        raise CoverageUnresolved(f"origin replay did not move in the intended direction at {target}")
+                    net_forward -= image_shift
+                    if net_forward > ref.pixels.height - 64:
+                        raise CoverageUnresolved(f"origin replay exceeded the possible shared interval at page {target}")
+                elif not offsets:
+                    raise CoverageUnresolved(f"recovery did not uniquely identify saved page {target}; pending preserved")
+                # Only the latest two movements are useful diagnostics during a long
+                # non-committing origin traversal; original formal PNGs are untouched.
+                if origin and path.name.startswith("align-"):
+                    path.unlink(missing_ok=True)
+                    path.with_suffix(".png").unlink(missing_ok=True)
+                index, path, view, raw = next_index, next_path, observed, next_raw
+                at_target = bound_to(view, raw, ref, fingerprint) if origin else exact_page(view, raw, target)
+            if not at_target or (origin and target > anchor and net_forward <= 0):
+                raise CoverageUnresolved(f"recovery did not align with saved page {target}; pending preserved")
+            if origin:
+                source_raw = self._load_expected_raw(self._page_path(target), target)
+                if page_text_signature(raw) != page_text_signature(source_raw):
+                    raise RecoveryRequired(f"reselected date has different visible text at saved page {target}; prefix preserved")
             print(f"REPLAY_VERIFIED page={target} offset_px=0", flush=True)
 
         final = probe_dir / f"final-{last:06d}.json"
         self.step_executor(self.config, "current", last, final, None)
-        final_raw = self._load_expected_raw(final, last)
+        final_raw = self._load_recovery_probe(final, last)
+        if origin and page_text_signature(final_raw) != page_text_signature(durable_pages[last]):
+            raise RecoveryRequired("final date-origin probe has different visible text; prefix preserved")
         if not exact_page(read_probe(final, last), final_raw, last):
-            raise RecoveryRequired("final probe does not verify the original saved scroll origin; pending preserved")
+            raise CoverageUnresolved("final probe does not verify the original saved scroll origin; pending preserved")
 
     def _recover_from_raw_pages(self, durable_pages: dict, probe_dir: Path, pending_index: int) -> None:
         last_page_index = pending_index - 1
         probes: list[tuple[int, dict, Path]] = []
         current_path = probe_dir / f"probe-current-{pending_index:06d}.json"
         self.step_executor(self.config, "current", pending_index, current_path, None)
-        current_probe = self._load_expected_raw(current_path, pending_index)
+        current_probe = self._load_recovery_probe(current_path, pending_index)
         probes.append((pending_index, current_probe, current_path))
 
         anchor_index: int | None = None
@@ -557,7 +662,7 @@ class CaptureRunner:
                 )
             except CaptureNoChange:
                 break
-            probe = self._load_expected_raw(output, probe_index)
+            probe = self._load_recovery_probe(output, probe_index)
             probes.append((probe_index, probe, output))
             if len(probes) >= 2:
                 anchor_index = unique_rewind_anchor(
@@ -569,7 +674,7 @@ class CaptureRunner:
                     break
 
         if anchor_index is None:
-            raise RecoveryRequired(
+            raise CoverageUnresolved(
                 "could not re-anchor on two consecutive durable pages after rewinding; pending scroll preserved"
             )
 
@@ -592,7 +697,7 @@ class CaptureRunner:
                 raise RecoveryRequired(
                     f"re-anchor replay stopped before durable page {target_index}"
                 ) from exc
-            replay = self._load_expected_raw(output, target_index)
+            replay = self._load_recovery_probe(output, target_index)
             if not raw_pages_same_view(replay, durable_pages[target_index]):
                 raise RecoveryRequired(
                     f"re-anchor replay did not match durable page {target_index}; pending scroll preserved"
@@ -606,7 +711,7 @@ class CaptureRunner:
             final_probe_path,
             None,
         )
-        final_probe = self._load_expected_raw(final_probe_path, last_page_index)
+        final_probe = self._load_recovery_probe(final_probe_path, last_page_index)
         if not raw_pages_same_view(final_probe, durable_pages[last_page_index]):
             raise RecoveryRequired(
                 "final recovery viewport does not match the last durable page; pending scroll preserved"
@@ -751,10 +856,12 @@ class CaptureRunner:
         return records, page_count
 
     def _capture_time(self, raw: Path, index: int) -> str:
-        if raw.exists():
-            return str(self._load_expected_raw(raw, index)["captured_at"])
-        return read_receipt(raw, self.config.batch_id, self.config.group_key, index,
-                            self.config.expected_title)["capturedAt"]
+        if raw.with_suffix(".frame").is_dir():
+            meta = read_receipt(raw, self.config.batch_id, self.config.group_key, index, self.config.expected_title)
+            if raw.exists():
+                self._verify_converted(raw, index, self.config.group_key, meta)
+            return meta["capturedAt"]
+        return str(self._load_expected_raw(raw, index)["captured_at"])
 
     def _process_saved_frames(self, recovery_indices: range | None = None) -> None:
         groups = (self.config.group_key,) if recovery_indices is not None else self.batch_group_keys
@@ -819,10 +926,16 @@ class CaptureRunner:
             for frame in directory.glob("page-*.frame"):
                 meta = json.loads((frame / "meta.json").read_text())
                 self._verify_converted(frame.with_suffix(".json"), self._index_from_path(frame), key, meta)
+                retain_seam(frame, meta)
                 # One atomic rename removes the pair from recovery enumeration.
                 retired = frame.with_name("." + frame.name + ".processed")
                 frame.rename(retired)
                 shutil.rmtree(retired)
+            remove_processed_candidates(directory)
+            for kind in ("pending-scroll-recovery", "date-origin-recovery"):
+                diagnostic = self.runtime_root / "diagnostics" / kind / self.config.batch_id / key
+                if diagnostic.is_dir() and not diagnostic.is_symlink():
+                    shutil.rmtree(diagnostic)
             failures = directory / "scroll-failures"
             if failures.is_symlink():
                 continue
@@ -991,6 +1104,121 @@ class CaptureRunner:
         if self.config.scroll_pixels <= 0:
             raise CaptureRunError("scroll_pixels must be positive")
 
+    @staticmethod
+    def _admission_view(path: Path, meta: dict, columns: tuple[int, int]) -> RecoveryViewport:
+        record = {"content_region": meta["region"], "window": meta["window"]}
+        return RecoveryViewport.read(path / "frame.png", record, columns)
+
+    @staticmethod
+    def _supported_scroll_pixels(view: RecoveryViewport, window: dict, requested: int) -> int:
+        # Forecast the still-visible rows. Self-registration against a crop selects
+        # the wheel size; only independent observations can certify the actual seam.
+        scale = view.size[1] / window["frame_points"]["height"]
+        amount = requested
+        while amount > 1:
+            movement = round(amount * scale)
+            remaining = view.pixels.height - movement
+            if remaining >= 64:
+                top = view.top + movement
+                tail = replace(view, pixels=view.pixels.crop((0, movement, view.pixels.width, view.pixels.height)),
+                               top=top, rows={row: y for row, y in view.rows.items() if y >= top})
+                if view.shifts_to(tail) == {0}:
+                    return amount
+            amount //= 2
+        # With no landmarks, retain more of the previous pane on this observation.
+        # Even an entirely unchanged result must pass a normal-size end check.
+        return max(1, requested // 2)
+
+    def _bind_raw_baseline(self, session: FrameSession, args: list[str], previous: Path,
+                           source: Path, config: CaptureRunConfig, index: int) -> None:
+        # Some older data has only OCR. Capture and bind a read-only baseline
+        # to that durable record before posting any wheel.
+        opts = dict(zip(args[::2], args[1::2]))
+        opts.update({"--mode": "current", "--page-index": str(index), "--output": str(source)})
+        opts.pop("--previous-raw", None)
+        code, detail = session.request([v for pair in opts.items() for v in pair])
+        if code:
+            raise CapturePreScrollRejected(f"could not capture a baseline for the prior OCR page: {detail}")
+        read_receipt(source, config.batch_id, config.group_key, index, config.expected_title)
+        bound = Deadline.from_environment()
+        check_environment_deadline()
+        subprocess.run([str(self._capture_step_binary), "--ocr-frames"], cwd=self.project_root,
+                       input=json.dumps([str(source)]), text=True, check=True,
+                       timeout=bound.remaining() if bound else None)
+        observed = self._load_expected_raw(source.with_suffix(".json"), index)
+        if (observed["window"]["title"] != config.expected_title
+                or str(visible_history_date(observed)) != config.expected_message_date):
+            raise CapturePreScrollRejected("current baseline cannot verify the prior OCR group/date")
+        durable = self._load_expected_raw(previous, index)
+        stored_date = visible_history_date(durable)
+        if (durable["window"]["title"] != config.expected_title
+                or (stored_date is not None and str(stored_date) != config.expected_message_date)
+                or not raw_pages_same_view(observed, durable)
+                or page_text_signature(observed) != page_text_signature(durable)):
+            raise CapturePreScrollRejected("current baseline does not match the prior durable OCR page")
+
+    def _capture_admitted_frame(self, command: list[str], config: CaptureRunConfig, index: int,
+                                raw: Path, previous: Path) -> tuple[int, str]:
+        if previous is None or has_page(raw):
+            raise RecoveryRequired("scroll candidate requires a known predecessor and an empty target slot")
+        if self._frame_session is None:
+            self._frame_session = FrameSession(self._capture_step_binary, self.project_root)
+        with candidate_attempt(raw) as candidate:
+            args = command[1:].copy()
+            args[args.index("--output") + 1] = str(candidate)
+            source = previous
+            if previous.suffix != ".frame":
+                source = candidate.parent / "baseline.frame"
+                self._bind_raw_baseline(self._frame_session, args, previous, source, config, index-1)
+                args[args.index("--previous-raw") + 1] = str(source)
+
+            meta = read_receipt(source, config.batch_id, config.group_key, index-1, config.expected_title)
+            columns = SavedPagePositions.columns({"content_region": meta["region"], "window": meta["window"]})
+            prior = self._admission_view(source, meta, columns)
+            amount = config.scroll_pixels
+            if config.short_step_page != index and self._confirm_end_page != index:
+                amount = self._supported_scroll_pixels(prior, meta["window"], amount)
+            if amount != config.scroll_pixels:
+                print(f"OVERLAP_STEP page={index} pixels={amount}", flush=True)
+                args[args.index("--scroll-pixels") + 1] = str(amount)
+            check_environment_deadline()
+            code, detail = self._frame_session.request(args)
+            if code == 10 and config.short_step_page != index and amount < self.config.scroll_pixels:
+                print(f"VERIFY_BOUNDARY_AT_NORMAL_STEP page={index}", flush=True)
+                raise NeedFullBoundaryWheel("shortened wheel stayed still")
+            if code:
+                return code, detail
+            saved = read_receipt(candidate, config.batch_id, config.group_key, index, config.expected_title)
+            a, b = meta["window"]["frame_points"], saved["window"]["frame_points"]
+            if any(abs(a[k] - b[k]) > tolerance for k, tolerance in
+                   (("x", 1), ("y", 1), ("width", 3), ("height", 3))):
+                raise UnprovenPageOverlap(f"page {index}: window geometry changed; candidate retained", amount)
+            if saved["region"] != meta["region"]:
+                raise UnprovenPageOverlap(f"page {index}: calibrated pane changed; candidate retained", amount)
+            current = self._admission_view(candidate, saved, columns)
+            shifts = prior.shifts_to(current)
+            # Bind the decision to the actual receipts before the formal slot can exist.
+            seam = {"fromPage": index-1, "toPage": index, "fromPNG": meta["pngSHA256"],
+                    "toPNG": saved["pngSHA256"], "shifts": sorted(shifts), "scrollPixels": amount}
+            forward = len(shifts) == 1 and next(iter(shifts)) < 0
+            if forward:
+                seam["fullWidthOverlapRGBAEqual"] = prior.equal_full_body_overlap(current, next(iter(shifts)))
+            if not shifts or shifts == {0}:
+                seam["identicalNativePixels"] = prior.identical_pixels(current)
+            if previous.suffix != ".frame":
+                seam["fromRawSHA256"] = hashlib.sha256(previous.read_bytes()).hexdigest()
+            with (candidate / "seam.json").open("x") as report:
+                json.dump(seam, report, sort_keys=True, separators=(",", ":"))
+                report.flush()
+                os.fsync(report.fileno())
+            if not forward:
+                raise UnprovenPageOverlap(f"page {index}: no unique forward overlap; candidate retained", amount)
+            if not seam["fullWidthOverlapRGBAEqual"]:
+                raise UnprovenPageOverlap(f"page {index}: full-width content differs in the aligned overlap; candidate retained", amount)
+            publish_candidate(candidate, raw)
+            print(f"SEAM_VERIFIED page={index} shift={next(iter(shifts))}", flush=True)
+            return 0, f"FRAME page={index}"
+
     def _execute_swift_step(
         self,
         config: CaptureRunConfig,
@@ -1024,9 +1252,12 @@ class CaptureRunner:
             command.extend(["--save-recovery-evidence", "true"])
         check_environment_deadline()
         if photo:
-            if self._frame_session is None:
-                self._frame_session = FrameSession(binary, self.project_root)
-            code, detail = self._frame_session.request(command[1:])
+            if mode == "scroll" and config.expected_message_date:
+                code, detail = self._capture_admitted_frame(command, config, page_index, output, previous)
+            else:
+                if self._frame_session is None:
+                    self._frame_session = FrameSession(binary, self.project_root)
+                code, detail = self._frame_session.request(command[1:])
             print(detail or f"FRAME page={page_index}", flush=True)
         else:
             bound = Deadline.from_environment()
@@ -1065,6 +1296,7 @@ def parse_args() -> argparse.Namespace:
     mode.add_argument("--incremental", action="store_true", help="capture only messages newer than the previous completed anchors")
     parser.add_argument("--config", type=Path, default=Path("config/local.json"))
     parser.add_argument("--max-new-pages", type=int)
+    parser.add_argument("--reacquire-date-origin", type=int, help="bounded search from the verified history date for this missing scroll page")
     parser.add_argument("--expect-pending-page", type=int, help="bind a one-page adjusted scroll to this durable checkpoint")
     parser.add_argument("--group-key")
     parser.add_argument("--expected-title")
@@ -1081,6 +1313,9 @@ def parse_args() -> argparse.Namespace:
     args = parser.parse_args()
     if args.defer_ocr and (args.full or args.incremental):
         parser.error("--defer-ocr is for bounded diagnostics; history-date already saves frames")
+    if args.reacquire_date_origin is not None and (not args.history_date or args.reacquire_date_origin < 1
+            or args.expect_pending_page is not None or args.background):
+        parser.error("--reacquire-date-origin requires a direct history-date run without a short-step override")
     if args.background and args.expect_pending_page is not None:
         parser.error("one-page checkpoint binding must run directly under the window owner")
     if args.background and args.history_date is None:
@@ -1181,19 +1416,21 @@ def main() -> None:
             print(f"STARTED history_date={args.history_date} pid={pid} log={log_path}")
             return
         with capture_owner(project_root / args.runtime_root):
-            if args.expect_pending_page is not None:
-                if args.history_date is None or args.max_new_pages != 1 or args.expect_pending_page < 1:
+            bound_page = args.expect_pending_page if args.reacquire_date_origin is None else args.reacquire_date_origin
+            if bound_page is not None:
+                if args.expect_pending_page is not None and (args.history_date is None or args.max_new_pages != 1 or args.expect_pending_page < 1):
                     raise ValueError("--expect-pending-page requires a one-page history-date recovery")
                 root = project_root / args.runtime_root
                 state = BatchStateStore(root / "state/batch-state.json").load() or {}
-                idx = args.expect_pending_page
+                idx = bound_page
                 pending = state.get("pending_capture") or {}
                 path = root / "raw" / args.batch_id / args.group_key / f"page-{idx:06d}.json"
                 if (state.get("status") != "incomplete" or state.get("batch_id") != args.batch_id
                         or state.get("next_page_index") != idx or has_page(path)
+                        or (args.reacquire_date_origin is not None and args.batch_id != "history-"+args.history_date.replace("-", "")+"-full")
                         or pending.get("mode") != "scroll" or pending.get("page_index") != idx
                         or pending.get("group_key") != args.group_key):
-                    raise RecoveryRequired("one-page adjustment no longer matches the missing pending scroll")
+                    raise RecoveryRequired("requested recovery no longer matches the missing pending scroll")
             if args.full or args.incremental:
                 from .full_capture import FullCaptureRunner, load_local_full_capture_config
 
@@ -1214,6 +1451,8 @@ def main() -> None:
                             or not 0 < config.scroll_pixels < default_config.scroll_pixels):
                         raise ValueError("bound short step may only reduce scroll distance")
                     config = replace(default_config, short_step_page=args.expect_pending_page, short_step_pixels=config.scroll_pixels)
+                if args.reacquire_date_origin is not None:
+                    config = replace(config, origin_pending_page=args.reacquire_date_origin)
                 if args.incremental:
                     from .incremental_capture import IncrementalCaptureRunner
 
@@ -1236,6 +1475,9 @@ def main() -> None:
                     runtime_root=args.runtime_root,
                 )
                 result = CaptureRunner(project_root, config).run()
+    except CoverageUnresolved as exc:
+        print(f"COVERAGE_UNRESOLVED {exc}", file=sys.stderr, flush=True)
+        raise SystemExit(COVERAGE_UNRESOLVED_EXIT) from exc
     except (
         CaptureRunError,
         RecoveryRequired,
@@ -1249,6 +1491,7 @@ def main() -> None:
         f"DONE batch={result.batch_id} status={result.status} "
         f"pages={result.pages} messages={result.messages} current={result.current_path}"
         + (f" new_pages={result.new_pages}" if result.new_pages is not None else "")
+        + (" resume_normal_step=true" if result.resume_normal_step else "")
     )
 
 

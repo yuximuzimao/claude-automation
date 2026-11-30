@@ -167,9 +167,7 @@ extension SavedFrame {
                 let delta = min(args.scrollPixels, max(1, Int(target.frame.height * 0.75)))
                 try QQHistoryCapture.postScroll(pixels: delta, direction: .towardHistory, at: anchor)
                 sentWheel = true
-                let stability = try await ScrollChangeDetector.waitForStableChange(
-                    baseline: baseline, region: region, hasTextAnchor: false, imageOnly: true
-                ) {
+                func liveSample() async throws -> CGImage {
                     let live = try await QQHistoryCapture.validatedHistoryWindow(expectedTitle: args.expectedTitle)
                     guard live.windowID == target.windowID,
                           abs(live.frame.minX - target.frame.minX) <= 1,
@@ -180,6 +178,9 @@ extension SavedFrame {
                     }
                     return try await QQHistoryCapture.captureImage(live)
                 }
+                let stability = try await ScrollChangeDetector.waitForStableChange(
+                    baseline: baseline, region: region, hasTextAnchor: false, imageOnly: true,
+                    capture: liveSample)
                 switch stability {
                 case let .changedAndStable(final, _, _): image = final
                 case let .noChange(mad): throw CaptureStepCLIError.scrollNoChange(mad)
@@ -197,17 +198,18 @@ extension SavedFrame {
                             }
                         }
                     }
-                    if previousURL.pathExtension == "frame", mad <= 0.12, let adjacent, adjacent <= 0.12 {
+                    do {
                         try await Task.sleep(nanoseconds: 180_000_000)
-                        let live = try await QQHistoryCapture.validatedHistoryWindow(expectedTitle: args.expectedTitle)
-                        guard live.windowID == target.windowID else { throw QQHistoryCaptureError.historyWindowChanged }
-                        let confirmed = try await QQHistoryCapture.captureImage(live)
-                        let saved = try read(previousURL).image(at: previousURL)
+                        let confirmed = try await liveSample()
+                        // Raw-only resumed batches have no private predecessor PNG; their
+                        // verified pre-wheel baseline cannot establish a pre-existing animation.
+                        let saved = previousURL.pathExtension == "frame" ? try read(previousURL).image(at: previousURL) : baseline
                         switch try ScrollChangeDetector.stationaryEndpoint(saved: saved, baseline: baseline, final: final,
                                                                           confirmed: confirmed, region: region) {
-                        case .extendedRange:
+                        case .extendedRange where previousURL.pathExtension == "frame":
                             endpointConfirmed = true
                             throw SavedFrameError.historyRangeExtended
+                        case .extendedRange: break
                         case .sameEnd:
                             endpointConfirmed = true
                             throw CaptureStepCLIError.scrollNoChange(mad)

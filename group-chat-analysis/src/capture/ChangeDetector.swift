@@ -37,12 +37,21 @@ private extension CaptureBBox {
 }
 
 struct SparseRGBMAD {
-    static func measure(
+    struct Sample {
+        let mean: Double
+        let distributedChange: Bool
+    }
+
+    static func measure(_ lhs: CGImage, _ rhs: CGImage, region: CaptureBBox, step: Int = 8) throws -> Double {
+        try sample(lhs, rhs, region: region, step: step).mean
+    }
+
+    static func sample(
         _ lhs: CGImage,
         _ rhs: CGImage,
         region: CaptureBBox,
         step: Int = 8
-    ) throws -> Double {
+    ) throws -> Sample {
         let widthDrift = abs(lhs.width - rhs.width)
         let heightDrift = abs(lhs.height - rhs.height)
         guard widthDrift <= 3, heightDrift <= 3 else {
@@ -57,19 +66,27 @@ struct SparseRGBMAD {
 
         var total = 0.0
         var channels = 0
+        var firstChangedRow = bounds.y.upperBound, lastChangedRow = -1
         for y in stride(from: bounds.y.lowerBound, to: bounds.y.upperBound, by: max(1, step)) {
+            var changedOnRow = 0
             for x in stride(from: bounds.x.lowerBound, to: bounds.x.upperBound, by: max(1, step)) {
                 let offset = (y * width + x) * 4
-                total += Double(abs(Int(left[offset]) - Int(right[offset])))
-                total += Double(abs(Int(left[offset + 1]) - Int(right[offset + 1])))
-                total += Double(abs(Int(left[offset + 2]) - Int(right[offset + 2])))
+                let dr = abs(Int(left[offset]) - Int(right[offset]))
+                let dg = abs(Int(left[offset + 1]) - Int(right[offset + 1]))
+                let db = abs(Int(left[offset + 2]) - Int(right[offset + 2]))
+                total += Double(dr + dg + db)
                 channels += 3
+                if max(dr, dg, db) >= 24 { changedOnRow += 1 }
+            }
+            if changedOnRow >= 2 {
+                firstChangedRow = min(firstChangedRow, y)
+                lastChangedRow = max(lastChangedRow, y)
             }
         }
         guard channels > 0 else {
             throw PixelDiffError.invalidRegion
         }
-        return total / Double(channels)
+        return Sample(mean: total / Double(channels), distributedChange: lastChangedRow-firstChangedRow > bounds.y.count/3)
     }
 
     fileprivate static func rgbaBytes(
@@ -144,14 +161,23 @@ struct HistoryScrollThumb: Equatable {
     let rows: Range<Int>
     let windowSize: CGSize
 
+    enum Detection: Equatable {
+        case absent, ambiguous, present(HistoryScrollThumb)
+    }
+
     static func locate(in image: CGImage, region: CaptureBBox) -> Self? {
+        guard case let .present(thumb) = detect(in: image, region: region) else { return nil }
+        return thumb
+    }
+
+    static func detect(in image: CGImage, region: CaptureBBox) -> Detection {
         let stripWidth = 12
         let firstRow = max(0, Int((1 - region.maxY) * Double(image.height)))
         guard image.width > stripWidth, firstRow < image.height,
               let strip = image.cropping(to: CGRect(x: image.width - stripWidth, y: 0,
-                                                    width: stripWidth, height: image.height)) else { return nil }
+                                                    width: stripWidth, height: image.height)) else { return .ambiguous }
         guard let pixels = try? SparseRGBMAD.rgbaBytes(strip, width: stripWidth, height: strip.height) else {
-            return nil
+            return .ambiguous
         }
         func insideThumb(_ row: Int) -> Bool {
             let start = row * stripWidth * 4
@@ -175,13 +201,13 @@ struct HistoryScrollThumb: Equatable {
             let start = row
             while row < strip.height && insideThumb(row) { row += 1 }
             if row - start >= 12 {
-                guard match == nil else { return nil }
+                guard match == nil else { return .ambiguous }
                 match = start..<row
             }
             row += 1
         }
-        guard let match else { return nil }
-        return Self(rows: match, windowSize: CGSize(width: image.width, height: image.height))
+        guard let match else { return .absent }
+        return .present(Self(rows: match, windowSize: CGSize(width: image.width, height: image.height)))
     }
 
     func displacement(from other: Self, direction: HistoryScrollDirection) -> Int? {
@@ -231,27 +257,172 @@ struct ScrollChangeDetector {
         case sameEnd, extendedRange
     }
 
-    // At a lazy-load boundary QQ can move/resize only the scrollbar. The
-    // last two live frames and the pre-wheel baseline must all match the
-    // durable PNG's actual message pixels before another wheel is safe.
+    // Test the same native pixels in all observations. A changing media tile is
+    // admissible only when it was already changing in place BEFORE the wheel.
+    // Stationary landmarks are counted outside that tile, away from avatar/UI rails.
+    private static func bodyStayedInPlace(_ images: [CGImage], region: CaptureBBox,
+                                          extended: Bool, allowDynamic: Bool) throws -> Bool {
+        let saved = images[0]
+        guard images.allSatisfy({ $0.width == saved.width && $0.height == saved.height }) else { return false }
+        let body = CaptureBBox(x: region.x, y: region.y, width: region.width, height: region.height * 0.90)
+        let bounds = try body.bitmapRanges(width: saved.width, height: saved.height)
+        let w = bounds.x.count, h = bounds.y.count
+        let rect = CGRect(x: bounds.x.lowerBound, y: bounds.y.lowerBound, width: w, height: h)
+        let rasters: [Data] = try images.map { image in
+            guard let crop = image.cropping(to: rect) else { throw PixelDiffError.invalidRegion }
+            return try Data(SparseRGBMAD.rgbaBytes(crop, width: w, height: h))
+        }
+        return rasters[0].withUnsafeBytes { a in
+            rasters[1].withUnsafeBytes { b in
+                rasters[2].withUnsafeBytes { c in
+                    rasters[3].withUnsafeBytes { d in
+                        stationaryPixels(a.bindMemory(to: UInt32.self), b.bindMemory(to: UInt32.self),
+                                         c.bindMemory(to: UInt32.self), d.bindMemory(to: UInt32.self),
+                                         width: w, height: h, extended: extended, allowDynamic: allowDynamic)
+                    }
+                }
+            }
+        }
+    }
+
+    // With no physical thumb, an identical second viewport can represent a wheel
+    // by one full period. A proper prefix/suffix of at least the minimum provable
+    // overlap admits that second interpretation, even when interior rows are unique.
+    private static func hasPeriodAlias(_ pixels: UnsafeBufferPointer<UInt32>, width: Int, height: Int) -> Bool {
+        let minimumOverlap = 64
+        guard height > minimumOverlap, let base = pixels.baseAddress else { return false }
+        func sameRow(_ a: Int, _ b: Int) -> Bool {
+            memcmp(base+a*width, base+b*width, width*MemoryLayout<UInt32>.stride) == 0
+        }
+        // Prefix function over native rows. Equal rows are compared byte-for-byte.
+        var prefix = [Int](repeating: 0, count: height)
+        for y in 1..<height {
+            var length = prefix[y-1]
+            while length > 0 && !sameRow(y, length) { length = prefix[length-1] }
+            if sameRow(y, length) { length += 1 }
+            prefix[y] = length
+        }
+        return prefix[height-1] >= minimumOverlap
+    }
+
+    private static func stationaryPixels(_ saved: UnsafeBufferPointer<UInt32>, _ before: UnsafeBufferPointer<UInt32>,
+                                         _ after: UnsafeBufferPointer<UInt32>, _ confirm: UnsafeBufferPointer<UInt32>,
+                                         width: Int, height: Int, extended: Bool, allowDynamic: Bool) -> Bool {
+        var left = width, right = -1, top = height, bottom = -1
+        // Neighbouring pixels can anti-alias across a boundary. A 2x2 native
+        // cell may vary only if it independently varies in BOTH temporal pairs.
+        let cellColumns = (width+1)/2
+        var temporal = [UInt8](repeating: 0, count: cellColumns*((height+1)/2))
+        for y in 0..<height {
+            for x in 0..<width {
+                let i = y*width + x
+                let cell = (y/2)*cellColumns + x/2
+                if after[i] != confirm[i] { temporal[cell] |= 2 }
+                if saved[i] != before[i] {
+                    temporal[cell] |= 1
+                    guard allowDynamic else { return false }
+                    left = min(left,x); right = max(right,x)
+                    top = min(top,y); bottom = max(bottom,y)
+                }
+            }
+        }
+        let dynamic = right >= left
+        if dynamic && (right-left+1 > width/3 || bottom-top+1 > height/3 ||
+                       top == 0 || bottom == height-1) { return false }
+
+        var seen: [Data: Int] = [:]
+        var repeated = Set<Data>()
+        var activePixels = 0
+        var separatorRowSeen = false
+        for y in 0..<height {
+            let start = y*width, movingRow = dynamic && (top...bottom).contains(y)
+            var differencesOutside = 0, flatSeparator = true
+            var firstChanged = width, lastChanged = -1
+            var oldColor: UInt32?, newColor: UInt32?
+            for x in 0..<width {
+                let i = start+x
+                if movingRow && temporal[(y/2)*cellColumns + x/2] == 3 {
+                    if after[i] != confirm[i] { activePixels += 1 }
+                    continue
+                }
+                if saved[i] == after[i] && saved[i] == confirm[i] { continue }
+                differencesOutside += 1
+                firstChanged = min(firstChanged, x); lastChanged = x
+                // A new history range may add/remove one horizontal divider connected
+                // to a pane edge. Real glyphs or an occluding widget cannot be masked
+                // merely because their colours are close to the background.
+                if extended && after[i] == confirm[i] {
+                    if let oldColor, let newColor {
+                        if oldColor != saved[i] || newColor != after[i] { flatSeparator = false }
+                    } else {
+                        oldColor = saved[i]; newColor = after[i]
+                    }
+                } else { flatSeparator = false }
+            }
+            if differencesOutside > 0 {
+                guard !separatorRowSeen, flatSeparator, differencesOutside >= width/2,
+                      lastChanged-firstChanged+1 == differencesOutside,
+                      firstChanged == 0 || lastChanged == width-1,
+                      y > 0, y+1 < height,
+                      let oldColor, let newColor else { return false }
+                // Both adjoining rows must be untouched, uniform canvas across
+                // the entire run. One observed colour must be that canvas colour;
+                // this is addition/removal of a line, not one drawn across text.
+                let canvas = saved[start-width+firstChanged]
+                guard oldColor == canvas || newColor == canvas else { return false }
+                for x in firstChanged...lastChanged {
+                    for i in [start-width+x, start+width+x] {
+                        if saved[i] != canvas || before[i] != canvas ||
+                            after[i] != canvas || confirm[i] != canvas { return false }
+                    }
+                }
+                separatorRowSeen = true
+                continue
+            }
+            // Different vertical motifs must remain in place, spread over the
+            // viewport. Repeated rows at separate positions cannot identify it.
+            if movingRow { continue }
+            let firstX = width/20
+            var edges = 0
+            for x in (firstX+1)..<width {
+                let current = Int(saved[start+x].littleEndian & 255)
+                let previous = Int(saved[start+x-1].littleEndian & 255)
+                if abs(current-previous) >= 24 { edges += 1; if edges >= 2 { break } }
+            }
+            if edges < 2 { continue }
+            let key = Data(bytes: saved.baseAddress! + start + firstX, count:(width-firstX)*4)
+            if let previous = seen[key], y-previous > 4 { repeated.insert(key) }
+            else if seen[key] == nil { seen[key] = y }
+        }
+        if dynamic && activePixels < 16 { return false }
+        if !allowDynamic && hasPeriodAlias(saved, width: width, height: height) { return false }
+        let bands = Set(seen.compactMap { repeated.contains($0.key) ? nil : 4*$0.value/height })
+        return bands.count >= 3
+    }
+
     static func stationaryEndpoint(saved: CGImage, baseline: CGImage, final: CGImage,
                                    confirmed: CGImage, region: CaptureBBox) throws -> StationaryEndpoint? {
-        guard let before = HistoryScrollThumb.locate(in: baseline, region: region),
-              let after = HistoryScrollThumb.locate(in: final, region: region),
-              HistoryScrollThumb.locate(in: confirmed, region: region) == after,
-              before.windowSize == after.windowSize, before.rows.upperBound >= baseline.height - 10,
-              hasVerticalDetail(saved, region: region) else { return nil }
-        // Keep the bottom edge in Vision coordinates and exclude the fixed date header.
-        let body = CaptureBBox(x: region.x, y: region.y,
-                               width: region.width, height: region.height * 0.90)
-        for frame in [baseline, final, confirmed] {
-            guard try SparseRGBMAD.measure(saved, frame, region: body, step: 2) <= 0.12 else { return nil }
+        let initial = HistoryScrollThumb.detect(in: baseline, region: region)
+        let finalThumb = HistoryScrollThumb.detect(in: final, region: region)
+        guard HistoryScrollThumb.detect(in: confirmed, region: region) == finalThumb else { return nil }
+        let extended: Bool
+        let allowDynamic: Bool
+        switch (initial, finalThumb) {
+        case let (.present(before), .present(after)):
+            guard before.windowSize == after.windowSize,
+                  before.rows.upperBound >= baseline.height - 10 else { return nil }
+            extended = after.rows.lowerBound <= before.rows.lowerBound-2 && after.rows.upperBound < before.rows.upperBound
+            guard extended || after.rows == before.rows else { return nil }
+            allowDynamic = true
+        case (.absent, .absent):
+            // Without an endpoint thumb, accept only a fully unchanged textured body.
+            // A changing tile may be discounted only with independent scrollbar evidence.
+            extended = false
+            allowDynamic = false
+        default: return nil
         }
-        if after.rows.lowerBound <= before.rows.lowerBound - 2 && after.rows.upperBound < before.rows.upperBound {
-            return .extendedRange
-        }
-        if after.rows == before.rows { return .sameEnd }
-        return nil
+        guard try bodyStayedInPlace([saved, baseline, final, confirmed], region: region, extended: extended, allowDynamic: allowDynamic) else { return nil }
+        return extended ? .extendedRange : .sameEnd
     }
 
     static func waitForStableChange(
@@ -285,11 +456,12 @@ struct ScrollChangeDetector {
 
             let current = try await capture()
             let currentFingerprint = try VisualFingerprint.make(current)
-            let baselineMAD = try SparseRGBMAD.measure(
+            let baselineSample = try SparseRGBMAD.sample(
                 baseline,
                 current,
                 region: region
             )
+            let baselineMAD = baselineSample.mean
             let adjacentMAD = try SparseRGBMAD.measure(
                 previous,
                 current,
@@ -318,7 +490,7 @@ struct ScrollChangeDetector {
             }
             let stableNow = adjacentMAD <= quietThreshold ||
                 (adjacentMAD <= dynamicNoiseThreshold && adjacentSameViewport)
-            if everChanged && baselineMAD >= changedThreshold && stableNow {
+            if everChanged && baselineMAD >= changedThreshold && stableNow && (!imageOnly || baselineSample.distributedChange) {
                 return .changedAndStable(
                     current,
                     baselineMAD: baselineMAD,
@@ -347,14 +519,16 @@ struct ScrollChangeDetector {
             // Moving through a uniform long image can look stationary.
             // Without a text anchor, quiet pixels alone cannot end history.
             if !thumbMoved && checkpoint >= 500 && allBaselineWithinDynamicNoise && allBaselineSameViewport {
-                if hasTextAnchor { return .noChange(maxBaselineMAD: maxBaselineMAD) }
+                if hasTextAnchor && !imageOnly { return .noChange(maxBaselineMAD: maxBaselineMAD) }
                 if imageOnly && adjacentMAD <= quietThreshold {
-                    let endThumb = HistoryScrollThumb.locate(in: current, region: region)
-                    if let thumb = baselineThumb, endThumb == thumb, thumb.rows.upperBound >= current.height - 10 {
-                        return .noChange(maxBaselineMAD: maxBaselineMAD)
-                    }
-                    if baselineThumb == nil && endThumb == nil && hasVerticalDetail(current, region: region) {
-                        return .noChange(maxBaselineMAD: maxBaselineMAD)
+                    // Native images, independent confirmation and scrollbar checks are
+                    // performed together by the saved-frame path, including quiet hints.
+                    let thumb = HistoryScrollThumb.detect(in: current, region: region)
+                    let atEnd = baselineThumb.map { $0.rows.upperBound >= current.height - 10 && thumb == .present($0) } ?? false
+                    if atEnd ||
+                        (thumb == .absent && baselineThumb == nil && hasVerticalDetail(current, region: region)) {
+                        return .uncertain(current, previousSample: previous,
+                                          lastBaselineMAD: baselineMAD, lastAdjacentMAD: adjacentMAD)
                     }
                 }
             }

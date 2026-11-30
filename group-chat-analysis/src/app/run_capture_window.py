@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 from contextlib import contextmanager
 from datetime import date, datetime, timedelta
 import fcntl
@@ -14,9 +15,10 @@ import sys
 import time
 import urllib.request
 
-from .runtime_deadline import Deadline, DeadlineExceeded, run_bounded
+from .runtime_deadline import ChildProcessFailure, Deadline, DeadlineExceeded, run_bounded
+from . import run_capture
 from .pending_scroll_recovery import RecoveryViewport, SavedPagePositions
-from .saved_frames import has_page, read_receipt
+from .saved_frames import has_page, read_receipt, read_retained_seam
 
 ROOT = Path(__file__).resolve().parents[2]
 DAYS = ROOT / "runtime/history-days"
@@ -39,8 +41,16 @@ def read(path):
 
 def write(path, data):
     tmp = path.with_suffix(".tmp")
-    tmp.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n")
+    with tmp.open("w") as stream:
+        stream.write(json.dumps(data, ensure_ascii=False, indent=2) + "\n")
+        stream.flush()
+        os.fsync(stream.fileno())
     os.replace(tmp, path)
+    directory = os.open(path.parent, os.O_RDONLY)
+    try:
+        os.fsync(directory)
+    finally:
+        os.close(directory)
 
 
 def state_for(day):
@@ -60,6 +70,19 @@ def verify_day(day, state):
     raw = bundle / "raw" / batch / GROUP
     if sorted(p.name for p in raw.glob("page-*.json")) != [f"page-{i:06d}.json" for i in range(n)]:
         raise ValueError(f"{day}: missing or unexpected page")
+    previous = None
+    for path in sorted((raw / "seams").glob("page-*.json")):
+        index = int(path.stem.removeprefix("page-"))
+        if not 0 < index < n or path.name != f"page-{index:06d}.json":
+            raise ValueError(f"{day}: retained seam outside saved range")
+        proof = read_retained_seam(path, batch, GROUP, index)
+        if "fromRawSHA256" in proof:
+            source = raw / f"page-{index-1:06d}.json"
+            if hashlib.sha256(source.read_bytes()).hexdigest() != proof["fromRawSHA256"]:
+                raise ValueError(f"{day}: retained seam predecessor OCR changed")
+        elif previous and previous["toPage"] == index-1 and previous["toPNG"] != proof["fromPNG"]:
+            raise ValueError(f"{day}: retained image seam hashes do not join at page {index}")
+        previous = proof
     count = 0
     with (bundle / "messages/messages.jsonl").open() as records:
         for line in records:
@@ -112,8 +135,16 @@ def write_timings(logdir, saved):
             t[3] += 1
             if item["desktop_s"] is None and item.get("page_before") == 0 and item.get("page_after", 0) > 0:
                 t[4] = False
-    lines = ["# 日包用时", "", "| 日期 | 已校验页数 | 消息数 | 尝试次数 | 桌面秒数（约） | 后台秒数 | 命令总秒数 |",
-             "| --- | ---: | ---: | ---: | ---: | ---: | ---: |"]
+    lines = ["# 日包用时", "", f"窗口状态：{saved.get('status','running')}。本窗口已校验完成 {len(saved['completed'])} 天。"]
+    if saved.get("reason"):
+        lines.append(f"停止原因：{saved['reason']}")
+    if saved.get("failure_kind") == "coverage_unresolved":
+        lines.append("正文覆盖仍无法确认，保留原日包和现场证据。")
+    checkpoint = saved.get("last_checkpoint") or {}
+    if checkpoint.get("status") == "incomplete":
+        lines.append(f"首份未完成日包：{checkpoint['date']}，下一页号 {checkpoint['next_page']}。")
+    lines.extend(["", "| 日期 | 已校验页数 | 消息数 | 尝试次数 | 桌面秒数（约） | 后台秒数 | 命令总秒数 |",
+                  "| --- | ---: | ---: | ---: | ---: | ---: | ---: |"])
     for day, (wall, desk, offline, n, known) in sorted(totals.items()):
         result = saved["completed"].get(day, {})
         front = f"{desk:.1f}" if known else "起点未单独观测"
@@ -124,15 +155,53 @@ def write_timings(logdir, saved):
     os.replace(tmp, path)
 
 
-def capture_day(day, logdir, deadline, one_page_config=None):
+def missing_scroll(day, state):
+    """The only checkpoint eligible for a positional repair in this window."""
+    index = state.get("next_page_index")
+    batch = f"history-{day:%Y%m%d}-full"
+    pending = state.get("pending_capture") or {}
+    groups = state.get("groups") or {}
+    if (type(index) is not int or index < 1 or state.get("status") != "incomplete"
+            or state.get("batch_id") != batch or state.get("batch_kind", "capture") != "capture" or set(groups) != {GROUP}
+            or groups[GROUP].get("last_page_index") != index - 1 or groups[GROUP].get("capture_complete") is not False
+            or pending.get("mode") != "scroll" or pending.get("group_key") != GROUP
+            or pending.get("page_index") != index):
+        return None
+    directory = DAYS / str(day) / "raw" / batch / GROUP
+    if has_page(directory / f"page-{index:06d}.json") or not has_page(directory / f"page-{index-1:06d}.json"):
+        return None
+    return index
+
+
+def origin_evidence_available(day, state, index):
+    """Check the two physical endpoints before dispatch; the child rechecks under the day lock."""
+    directory = DAYS / str(day) / "raw" / state["batch_id"] / GROUP
+    target = next((x for x in read(ROOT/"config/local.json")["groups"] if x["group_key"] == GROUP), None)
+    if target is None:
+        raise ValueError(f"configured target group is missing: {GROUP}")
+    for page in {0, index - 1}:
+        raw = directory / f"page-{page:06d}.json"
+        if not raw.with_suffix(".frame").is_dir():
+            return False
+        read_receipt(raw, state["batch_id"], GROUP, page, target["history_title"])
+    return True
+
+
+def capture_day(day, logdir, deadline, one_page_config=None, *, short_page=None, reacquire_page=None):
     initial = state_for(day)
     before = initial.get("next_page_index", 0)
     local_only = initial.get("status") in ("completed", "analyzed")
     seq = len(list(logdir.glob(f"{day}-*.log"))) + 1
     log = logdir / f"{day}-{seq:02d}.log"
     record = {"date": str(day), "start": now(), "page_before": before, "log": log.name}
+    if reacquire_page is not None:
+        if one_page_config or missing_scroll(day, initial) != reacquire_page:
+            raise ValueError("date-origin recovery checkpoint has changed")
+        record["reacquire_date_origin"] = reacquire_page
     if one_page_config:
-        record["one_page_config"] = str(one_page_config)
+        if short_page is None or missing_scroll(day, initial) != short_page:
+            raise ValueError("one-page recovery checkpoint has changed")
+        record.update(one_page_config=str(one_page_config), short_page=short_page)
     started = time.monotonic()
     last_progress = started
     last_check = 0.
@@ -144,8 +213,6 @@ def capture_day(day, logdir, deadline, one_page_config=None):
 
     def observe(pid=None):
         nonlocal last_progress, last_check, position, partial, progress, desk, released
-        if pid is not None:
-            check_cancelled()
         tick = time.monotonic()
         if pid and not local_only and desk is None and desktop_child(pid):
             desk = tick
@@ -176,9 +243,18 @@ def capture_day(day, logdir, deadline, one_page_config=None):
 
     argv = [sys.executable, "-u", "-m", "src.app.run_capture", "--history-date", str(day), "--group-key", GROUP]
     if one_page_config:
-        argv += ["--config", str(one_page_config), "--max-new-pages", "1", "--expect-pending-page", str(before)]
+        argv += ["--config", str(one_page_config), "--max-new-pages", "1", "--expect-pending-page", str(short_page)]
+    if reacquire_page is not None:
+        argv += ["--reacquire-date-origin", str(reacquire_page)]
     try:
-        run_bounded(argv, deadline=deadline, cwd=ROOT, log=log, preflight=observe)
+        def preflight(pid):
+            check_cancelled()
+            observe(pid)
+        run_bounded(argv, deadline=deadline, cwd=ROOT, log=log, preflight=preflight)
+        record["exit_code"] = 0
+    except ChildProcessFailure as exc:
+        record.update(error=str(exc), exit_code=exc.returncode)
+        raise
     except Exception as exc:
         record["error"] = str(exc)
         raise
@@ -196,6 +272,10 @@ def capture_day(day, logdir, deadline, one_page_config=None):
     if s.get("status") in ("completed", "analyzed"):
         pages, messages = verify_day(day, s)
         return {"date": str(day), "pages": pages, "messages": messages}
+    if (one_page_config and s.get("status") == "incomplete" and s.get("pending_capture") is None
+            and record["page_after"] == before and "new_pages=0" in record.get("done", "").split()
+            and "resume_normal_step=true" in record.get("done", "").split()):
+        return None
     budget = 1 if one_page_config else 1000
     if (s.get("status") != "incomplete" or s.get("pending_capture") or record["page_after"]-before < budget or f"new_pages={budget}" not in record.get("done", "").split()
             or "status=incomplete" not in record.get("done", "")):
@@ -205,13 +285,10 @@ def capture_day(day, logdir, deadline, one_page_config=None):
 
 def repair_from_evidence(day, state, logdir):
     """One shorter *fresh* read after a verified forward displacement; never promote a diagnostic."""
-    pending = state.get("pending_capture") or {}
-    index = state.get("next_page_index", 0)
-    if index < 2 or pending.get("mode") != "scroll" or pending.get("page_index") != index or pending.get("group_key") != GROUP:
+    index = missing_scroll(day, state)
+    if index is None or index < 2:
         return None
     root = DAYS / str(day) / "raw" / state["batch_id"] / GROUP
-    if has_page(root / f"page-{index:06d}.json"):
-        return None
     evidence = list((root/"scroll-failures").glob(f"page-{index:06d}-*/comparison.json"))
     if not evidence:
         return None
@@ -294,34 +371,41 @@ def run(after, through, until, logdir, repair=None, not_before=None):
         if repair:
             target, index, config = repair
             st = state_for(target)
-            pending = st.get("pending_capture") or {}
-            bid = f"history-{target:%Y%m%d}-full"
-            slot = DAYS / str(target) / "raw" / bid / GROUP / f"page-{index:06d}.json"
-            if (st.get("status") != "incomplete" or st.get("batch_id") != bid or st.get("next_page_index") != index
-                    or pending.get("page_index") != index or pending.get("group_key") != GROUP
-                    or pending.get("mode") != "scroll" or has_page(slot)):
+            if missing_scroll(target, st) != index:
                 raise ValueError("repair no longer matches the missing pending scroll; use normal resume")
             key = f"{target}/{index}/{read(config)['scroll_pixels']}"
             if key in saved.get("used_repairs", []):
                 raise ValueError("this one-page adjustment was already attempted")
         deadline.check()
         verify_day(after, state_for(after))
-        saved.update(status="running", updated=now(), pid=os.getpid())
+        # Rebuild completion from verified durable days on each invocation.
+        # A stale receipt must not make a missing or damaged prefix look complete.
+        reported_days = set(saved["completed"])
+        saved.update(status="running", updated=now(), pid=os.getpid(), completed={})
+        saved.pop("failure_kind", None)
+        saved.pop("child_exit_code", None)
         saved.pop("reason", None)
+        saved.pop("last_checkpoint", None)
         write(report_path, saved)
         try:
             day = after + timedelta(days=1)
+            origin_page = None
+            automatic_repair = None
             while day <= through:
                 check_cancelled()
                 deadline.check()
                 st = state_for(day)
+                saved["current"] = str(day)
                 if st.get("status") in ("completed", "analyzed"):
                     bundle = DAYS / str(day)
                     if not (bundle / "inbox/current.md").is_file() or any(bundle.rglob("*.png")):
                         capture_day(day, logdir, deadline)
                     pages, messages = verify_day(day, st)
-                    if any(logdir.glob(f"{day}-*.log")):
+                    if str(day) in reported_days or any(logdir.glob(f"{day}-*.log")):
                         saved["completed"][str(day)] = {"pages": pages, "messages": messages}
+                    if repair and repair[0] == day:
+                        repair = None
+                    automatic_repair = origin_page = None
                     day += timedelta(days=1)
                     continue
                 deadline.check(reserve=45)
@@ -330,37 +414,80 @@ def run(after, through, until, logdir, repair=None, not_before=None):
                 if queue_busy():
                     raise RuntimeError("aftersales queue is active; inspect actual queue progress before resuming")
                 cfg = None
-                if repair and day == repair[0]:
-                    cfg = repair[2]
-                    saved.setdefault("used_repairs", []).append(key)
+                short_page = None
+                origins = saved.setdefault("date_origin_attempts", {})
+                attempt = origins.get(str(day))
+                pending_page = missing_scroll(day, st)
+                if origin_page is not None:
+                    if attempt is not None or pending_page != origin_page:
+                        raise RuntimeError(f"{day}: date-origin recovery is already spent or its checkpoint changed")
+                    attempt = {"page": origin_page, "started": now(), "status": "reserved"}
+                    origins[str(day)] = attempt
+                    write(report_path, saved)  # Reserve before any opener can touch the desktop.
+                    print(f"DATE_ORIGIN_RECOVERY {day} page={origin_page}", flush=True)
+                elif pending_page is not None:
+                    if attempt and pending_page == attempt["page"]:
+                        saved["failure_kind"] = "coverage_unresolved"
+                        raise RuntimeError(f"{day}: date-origin recovery already attempted; pending page {pending_page} and evidence retained")
+                    if (not repair or repair[0] != day) and saved.get("exhausted_coverage") == [str(day), pending_page]:
+                        saved["failure_kind"] = "coverage_unresolved"
+                        raise RuntimeError(f"{day}: unchanged unresolved coverage at page {pending_page}; evidence retained")
+                short = automatic_repair or (repair if repair and day == repair[0] else None)
+                if short:
+                    if short[0] != day or pending_page != short[1] or origin_page is not None:
+                        raise ValueError("one-page recovery checkpoint has changed")
+                    _, short_page, cfg = short
+                    saved.setdefault("used_repairs", []).append(f"{day}/{short_page}/{read(cfg)['scroll_pixels']}")
                     write(report_path, saved)
-                    repair = None
+                    if short is repair:
+                        repair = None
+                    automatic_repair = None
+                using_origin = origin_page is not None
+                reported_days.add(str(day))
                 try:
-                    result = capture_day(day, logdir, deadline, cfg)
-                except RuntimeError as exc:
-                    # Only a finished, nonzero child can trigger a recovery; queue, inactivity,
-                    # cancellation and time limits go straight back to the supervising agent.
-                    if cfg or not str(exc).startswith("child failed ("):
-                        raise
+                    if using_origin:
+                        result = capture_day(day, logdir, deadline, reacquire_page=origin_page)
+                        attempt["status"] = "returned"
+                    elif cfg:
+                        result = capture_day(day, logdir, deadline, cfg, short_page=short_page)
+                    else:
+                        result = capture_day(day, logdir, deadline, None)
+                except ChildProcessFailure as exc:
+                    if using_origin:
+                        attempt.update(status="failed", exit_code=exc.returncode)
                     deadline.check(reserve=45)
                     st = state_for(day)
-                    tried = saved.get("used_repairs", [])
-                    prefix = f"{day}/{st.get('next_page_index')}/"
-                    if st.get("status") == "incomplete" and not any(k.startswith(prefix) for k in tried):
-                        last_log = max(logdir.glob(f"{day}-*.log"), key=lambda p:p.stat().st_mtime_ns)
-                        last_line = last_log.read_text(errors="replace").splitlines()[-1:]
-                        positional = any("pending preserved" in l or "pending scroll preserved" in l for l in last_line)
-                        if positional:
-                            repair = repair_from_evidence(day, st, logdir)
-                            if repair:
-                                key = f"{day}/{repair[1]}/{read(repair[2])['scroll_pixels']}"
+                    if exc.returncode == run_capture.COVERAGE_UNRESOLVED_EXIT:
+                        index = missing_scroll(day, st)
+                        if index is None:
+                            raise
+                        if using_origin and index <= origin_page:
+                            saved["exhausted_coverage"] = [str(day), index]
+                            raise
+                        # One evidence-bound short read per page, then at most one
+                        # independent date-origin acquisition per day/window.
+                        prefix = f"{day}/{index}/"
+                        if not cfg and not any(k.startswith(prefix) for k in saved.get("used_repairs", [])):
+                            automatic_repair = repair_from_evidence(day, st, logdir)
+                            if automatic_repair:
                                 continue
-                    if (not st and str(day) not in saved.get("opening_rechecks", [])
-                            and opening_now_safe(day, logdir, deadline)):
+                        if attempt is None and origin_evidence_available(day, st, index):
+                            origin_page = index
+                            continue
+                        saved["exhausted_coverage"] = [str(day), index]
+                    elif (exc.returncode == 1 and not st and str(day) not in saved.get("opening_rechecks", [])
+                          and opening_now_safe(day, logdir, deadline)):
                         saved.setdefault("opening_rechecks", []).append(str(day))
                         write(report_path, saved)
                         continue
                     raise
+                finally:
+                    if using_origin:
+                        if attempt["status"] == "reserved":
+                            attempt["status"] = "interrupted"
+                        attempt["ended"] = now()
+                        origin_page = None
+                        write(report_path, saved)
                 if result:
                     saved["completed"][str(day)] = {"pages": result["pages"], "messages": result["messages"]}
                     write(report_path, saved)
@@ -370,6 +497,10 @@ def run(after, through, until, logdir, repair=None, not_before=None):
             saved["status"] = "completed"
         except DeadlineExceeded as exc:
             saved.update(status="cutoff", reason=str(exc))
+        except ChildProcessFailure as exc:
+            kind = "coverage_unresolved" if exc.returncode == run_capture.COVERAGE_UNRESOLVED_EXIT else "child_failure"
+            saved.update(status="stopped", reason=str(exc), child_exit_code=exc.returncode, failure_kind=kind)
+            raise
         except Exception as exc:
             saved.update(status="stopped", reason=str(exc))
             raise
@@ -379,10 +510,13 @@ def run(after, through, until, logdir, repair=None, not_before=None):
             if current and current not in saved["completed"]:
                 last_day = date.fromisoformat(current)
                 st = state_for(last_day)
+                saved["last_checkpoint"] = {"date": current, "status": st.get("status", "not_started"),
+                                            "next_page": st.get("next_page_index"), "pending": st.get("pending_capture")}
                 if st.get("status") in ("completed", "analyzed"):
                     try:
                         pages, messages = verify_day(last_day, st)
-                        saved["completed"][current] = {"pages": pages, "messages": messages}
+                        if current in reported_days or any(logdir.glob(f"{current}-*.log")):
+                            saved["completed"][current] = {"pages": pages, "messages": messages}
                     except (KeyError, OSError, ValueError) as exc:
                         saved["verification_error"] = str(exc)
             saved["updated"] = now()

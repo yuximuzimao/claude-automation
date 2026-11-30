@@ -3,12 +3,12 @@
 ## 采集恢复点
 
 - `wow-infinite-time` 的 10-26 至 10-28 三个日包已逐日完成重建核验，共 1,087 页、7,074 条。阶段背景与验收记录见[连续采集归档](archive/neat/2026-11-29-bounded-history-capture.md)。
-- 扫描前追加完成 10-29（419 页、2,729 条）和 10-30（417 页、2,809 条），均已重建核验并清图。23:58:45 按时释放桌面。10-31 已存页号 0–172，下一页为 173，保留 pending scroll 和 173 张截图。夜间任务从该批次接续。[追加日包核验](../runtime/diagnostics/before-midnight-20261129/verified-days.json) · [每日日耗时](../runtime/diagnostics/before-midnight-20261129/每日用时.md)
+- 10-29、10-30 日包均已完成。10-31 的已保存范围为页号 0–275，待核的滚动为页号 276。276 个正式截图包仍在原日包，语义分析未开始。[10-31 断点](../runtime/history-days/2026-10-31/state/batch-state.json) · [追加日包核验](../runtime/diagnostics/before-midnight-20261129/verified-days.json)
 - 最近完成语义分析的是 10-21（804 页、5,296 条，已核验页面）。10-22 起的已采日包待分析，见 [Todo](../tasks/todo.md)。本次补采仅涉及这一群，第二群与主增量链独立。
 
-## 已预约的一次性采集
+## 最近一次夜间窗口
 
-- 上海时间 **2026-11-30 00:40 至 03:10**，任务 `11-30-00-40` 已读回为 ACTIVE、本机项目 `/Users/chat/claude`、`gpt-6.2-sol / high`。窗口在 03:09:50 硬截止，跳过已验证日包，只采集和本机整理。[排期读回](../runtime/diagnostics/scheduled-20261130-0040/schedule-readback.json)。运行后在同目录查看 `window.json` 和 `每日用时.md`。
+- 11 月 30 日 00:40 的单次任务已结束，当次新增 103 页，下一次触发为空。页号 276 的修复已通过离线验证，尚待真机续采核验。[窗口结果](../runtime/diagnostics/scheduled-20261130-0040/window.json) · [阶段归档](archive/neat/2026-11-30-capture-continuity.md)
 
 ## 正式页面
 

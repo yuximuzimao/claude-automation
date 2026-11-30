@@ -9,10 +9,19 @@ from pathlib import Path
 from unittest.mock import patch
 
 from src.app.run_analysis import AnalysisRunner
-from src.app.runtime_deadline import Deadline, DeadlineExceeded, run_bounded
+from src.app.runtime_deadline import ChildProcessFailure, Deadline, DeadlineExceeded, run_bounded
 
 
 class RuntimeDeadlineTests(unittest.TestCase):
+    def test_child_failure_preserves_exact_exit_code(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            end = (dt.datetime.now(dt.timezone.utc) + dt.timedelta(seconds=10)).isoformat()
+            with self.assertRaises(ChildProcessFailure) as caught:
+                run_bounded([sys.executable, "-c", "raise SystemExit(21)"], deadline=Deadline(end),
+                            cwd=root, log=root/"log")
+            self.assertEqual((caught.exception.returncode,caught.exception.log),(21,root/"log"))
+
     def test_clock_rollback_cannot_extend_deadline(self):
         wall = [100.0]
         monotonic = [10.0]

@@ -45,7 +45,7 @@
 - `../src/analysis/system_qa_decisions.py`：系统 QA 建议 overlay、指纹失效及独立撤回状态；人工优先。
 - `../src/analysis/page_builder.py` / `page_renderer.py`：正式页面构建/渲染 owner；旧 `runtime/analysis-work` 页面脚本不再作为正式代码入口。
 - `../src/app/swift_sources.py`：正式 Swift target / Swift 纯测试唯一 source manifest。
-- `../src/app/full_capture.py`：两群首次全量与单群按日期历史补采编排；单日 pending-scroll 会先自动重锚定，不重选日期/重开窗口。
+- `../src/app/full_capture.py`：两群首次全量与单日补采编排，包含局部恢复与绑定断点的同日起点恢复。
 - `../src/app/incremental_capture.py`：两群每日增量、历史窗口刷新与上一 completed anchor 停止。
 - `../src/app/capture-step.swift`：桌面截图会话、后台 OCR 与单步 current/scroll/rewind。
 - `../src/capture/SavedFrame.swift` / `../src/app/saved_frames.py`：暂存 PNG 及其收据、会话协议和完整性校验。
@@ -53,7 +53,7 @@
 - `../src/app/select-history-date.swift`：history-date 模式内部日期定位适配器。
 - `../src/capture/ConversationSwitcher.swift`：会话 OCR 定位、目标复核、`聊天记录` tooltip 与历史窗口标题门禁。
 - `../src/capture/QQWindowInputGuard.swift`：开历史与选日期共用的鼠标点位保护。
-- `../src/capture/`：AX/SCK/Vision、正文区、滚动/MAD、dhash 视口门禁与 raw 原子写入。
+- `../src/capture/`：AX/SCK/Vision、正文区域、滚动和末端检测、视口指纹与捕获文件写入。
 - `../src/normalize/page_reconstruct.py`：单页 bbox→视觉行→消息/fragment/media unknown。
 - `../src/normalize/assemble.py`：同群连续 capture pages → Schema message records。
 - `../src/normalize/overlap.py`：相邻页保守去重与 capture 页方向转换。
@@ -66,6 +66,8 @@
 - `../src/inbox/builder.py`：completed batch 的 current.md builder。
 - `../tests/README.md`：验证策略。
 - 现役代码入口与实现阶段以 `../src/README.md` 和 `CURRENT.md` 为准。
+
+- [单日候选页准入与接缝测试](../tests/test_frame_admission.py)。
 
 ## 运行时私密数据
 

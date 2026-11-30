@@ -1,6 +1,7 @@
 import hashlib
 import json
 import random
+import shutil
 import tempfile
 import unittest
 from contextlib import ExitStack
@@ -28,16 +29,41 @@ class CaptureWindowTests(unittest.TestCase):
         (self.root / "config/local.json").write_text('{"scroll_pixels":630,"groups":["fixture"]}')
         self.finish_day(self.after)
 
-    def finish_day(self, day):
+    def seed_pending(self, day, index=2):
+        from PIL import Image
+        batch = f"history-{day:%Y%m%d}-full"
+        root = self.days / str(day)
+        raw = root / "raw" / batch / window.GROUP
+        raw.mkdir(parents=True)
+        for i in range(index):
+            frame = raw / f"page-{i:06d}.frame"
+            frame.mkdir()
+            png = frame / "frame.png"
+            Image.new("RGB", (32,32), (i,28,91)).save(png)
+            window.write(frame/"meta.json", dict(batchID=batch,groupKey=window.GROUP,pageIndex=i,
+                capturedAt="2026-10-26T00:00:00Z",window={"title":"test","capture_size_pixels":{"width":32,"height":32}},
+                pngSHA256=hashlib.sha256(png.read_bytes()).hexdigest()))
+        state = dict(batch_id=batch, status="incomplete", next_page_index=index, batch_kind="capture",
+            groups={window.GROUP:dict(capture_complete=False,last_page_index=index-1)},
+            pending_capture=dict(group_key=window.GROUP,page_index=index,mode="scroll"))
+        (root/"state").mkdir()
+        window.write(root/"state/batch-state.json",state)
+        window.write(self.root/"config/local.json",{"groups":[{"group_key":window.GROUP,"history_title":"test"}],"scroll_pixels":630})
+        return state
+
+    def finish_day(self, day, pages=1):
         root = self.days / str(day)
         batch = f"history-{day:%Y%m%d}-full"
         raw = root / "raw" / batch / window.GROUP
-        raw.mkdir(parents=True)
-        (raw / "page-000000.json").write_text("{}")
+        raw.mkdir(parents=True, exist_ok=True)
+        for i in range(pages):
+            (raw / f"page-{i:06d}.json").write_text("{}")
+        for frame in raw.glob("page-*.frame"):
+            shutil.rmtree(frame)
         (root / "state").mkdir(exist_ok=True)
-        window.write(root / "state/batch-state.json", dict(batch_id=batch, next_page_index=1,
+        window.write(root / "state/batch-state.json", dict(batch_id=batch, next_page_index=pages,
                      status="completed", pending_capture=None,
-                     groups={window.GROUP: dict(capture_complete=True, last_page_index=0)}))
+                     groups={window.GROUP: dict(capture_complete=True, last_page_index=pages-1)}))
         (root / "messages").mkdir()
         (root / "messages/messages.jsonl").write_text(json.dumps(
             dict(batch_id=batch, group_key=window.GROUP, sequence=0, message_date=str(day)))+"\n")
@@ -119,7 +145,9 @@ class CaptureWindowTests(unittest.TestCase):
         meta = dict(beforeSize=size,afterSize=size,region=pane,lastTwoSamplesMAD=0,
                     lastTwoSamplesExact={"changedPanePixels":0,"panePixels":100000})
         window.write(pair/"comparison.json",meta)
-        state = dict(batch_id=bid,next_page_index=3,pending_capture={"group_key":window.GROUP,"page_index":3,"mode":"scroll"})
+        state = dict(batch_id=bid,status="incomplete", next_page_index=3,
+                     groups={window.GROUP:dict(capture_complete=False,last_page_index=2)},
+                     pending_capture={"group_key":window.GROUP,"page_index":3,"mode":"scroll"})
         result=window.repair_from_evidence(day,state,self.logdir)
         self.assertEqual(result[:2],(day,3))
         self.assertEqual(window.read(result[2]),dict(config,scroll_pixels=90))
@@ -136,13 +164,143 @@ class CaptureWindowTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "only shorten"):
             window.run(self.after, self.first, self.until, self.logdir, repair)
         config.write_text('{"scroll_pixels":350,"groups":["fixture"]}')
-        root = self.days / str(self.first) / "state"
-        root.mkdir(parents=True)
-        window.write(root/"batch-state.json", {"status": "incomplete", "batch_id":f"history-{self.first:%Y%m%d}-full", "next_page_index": 9,
-                            "pending_capture":{"mode":"scroll","page_index":9,"group_key":window.GROUP}})
+        self.seed_pending(self.first, index=9)
+        config.write_text(json.dumps(dict(window.read(self.root/"config/local.json"),scroll_pixels=350)))
         with patch.object(window, "queue_busy", return_value=False), patch.object(window, "capture_day", side_effect=RuntimeError("uncertain")) as child:
             with self.assertRaisesRegex(RuntimeError, "uncertain"):
                 window.run(self.after, self.first, self.until, self.logdir, repair)
             with self.assertRaisesRegex(ValueError, "already attempted"):
                 window.run(self.after, self.first, self.until, self.logdir, repair)
             self.assertEqual(child.call_count, 1)
+
+
+    def test_unresolved_child_escalates_to_one_bound_origin_and_then_advances_day(self):
+        self.seed_pending(self.first)
+        commands = []
+        def native(argv, *, log, **_):
+            commands.append(argv)
+            if len(commands) == 1:
+                log.write_text("arbitrary diagnostics; wording is not a control input")
+                raise window.ChildProcessFailure(window.run_capture.COVERAGE_UNRESOLVED_EXIT, log)
+            if len(commands) == 2:
+                self.assertEqual(argv[-2:], ["--reacquire-date-origin", "2"])
+                record = window.read(self.logdir/"window.json")["date_origin_attempts"][str(self.first)]
+                self.assertEqual((record["page"], record["status"]), (2, "reserved"))
+                self.finish_day(self.first, pages=3)
+            else:
+                self.assertEqual(argv[argv.index("--history-date")+1], str(self.last))
+                self.finish_day(self.last)
+        with patch.object(window,"queue_busy",return_value=False), patch.object(window,"run_bounded",side_effect=native):
+            window.run(self.after,self.last,self.until,self.logdir)
+        report = window.read(self.logdir/"window.json")
+        self.assertEqual(len(commands),3)
+        self.assertEqual(report["status"],"completed")
+        self.assertEqual(report["date_origin_attempts"][str(self.first)]["status"],"returned")
+        self.assertEqual(set(report["completed"]),{str(self.first),str(self.last)})
+        receipts=[json.loads(line) for line in (self.logdir/"attempts.jsonl").read_text().splitlines()]
+        self.assertEqual(receipts[0]["exit_code"],window.run_capture.COVERAGE_UNRESOLVED_EXIT)
+        self.assertEqual(receipts[1]["reacquire_date_origin"],2)
+
+    def test_failed_short_then_failed_origin_stays_on_same_day_even_after_window_restart(self):
+        original=self.seed_pending(self.first)
+        raw=(self.days/str(self.first)/"raw")
+        originals={p:p.read_bytes() for p in raw.rglob("frame.png")}
+        config=self.root/"short.json"
+        window.write(config,dict(window.read(self.root/"config/local.json"),scroll_pixels=315))
+        commands=[]
+        def native(argv, *, log, **_):
+            commands.append(argv)
+            log.write_text("incomplete")
+            raise window.ChildProcessFailure(window.run_capture.COVERAGE_UNRESOLVED_EXIT, log)
+        with patch.object(window,"queue_busy",return_value=False), patch.object(window,"run_bounded",side_effect=native), \
+             patch.object(window,"repair_from_evidence",return_value=(self.first,2,config)):
+            with self.assertRaises(window.ChildProcessFailure):
+                window.run(self.after,self.last,self.until,self.logdir)
+            with self.assertRaisesRegex(RuntimeError, "already attempted"):
+                window.run(self.after,self.last,self.until,self.logdir)
+        self.assertEqual(len(commands),3)
+        self.assertNotIn("--config",commands[0])
+        self.assertIn("--expect-pending-page",commands[1])
+        self.assertEqual(commands[2][-2:],["--reacquire-date-origin","2"])
+        self.assertNotIn("--config",commands[2])
+        report=window.read(self.logdir/"window.json")
+        self.assertEqual(report["completed"],{})
+        self.assertEqual(report["status"],"stopped")
+        self.assertEqual(report["last_checkpoint"]["pending"],original["pending_capture"])
+        self.assertEqual(report["date_origin_attempts"][str(self.first)]["exit_code"],21)
+        self.assertEqual(window.state_for(self.first),original)
+        self.assertFalse((self.days/str(self.last)).exists())
+        self.assertEqual({p:p.read_bytes() for p in raw.rglob("frame.png")},originals)
+
+    def test_general_failures_and_deadline_never_start_date_reacquisition(self):
+        self.seed_pending(self.first)
+        for tag,error,cutoff in (
+            ("ui",window.ChildProcessFailure(1,Path("error")),False),
+            ("signal",window.ChildProcessFailure(-9,Path("error")),False),
+            ("stagnant",RuntimeError("child failed (21); pending preserved"),False),
+            ("deadline",window.DeadlineExceeded("absolute cutoff"),True),
+        ):
+            with self.subTest(tag=tag), patch.object(window,"queue_busy",return_value=False), \
+                 patch.object(window,"capture_day",side_effect=error) as child, \
+                 patch.object(window,"repair_from_evidence",side_effect=AssertionError("unexpected repair")):
+                logdir=self.logdir/tag
+                if cutoff:
+                    window.run(self.after,self.last,self.until,logdir)
+                else:
+                    with self.assertRaises(type(error)):
+                        window.run(self.after,self.last,self.until,logdir)
+                self.assertEqual(child.call_count,1)
+                report=window.read(logdir/"window.json")
+                self.assertFalse(report["date_origin_attempts"])
+                self.assertEqual(report["status"],"cutoff" if cutoff else "stopped")
+
+    def test_queue_checked_again_before_origin_action(self):
+        self.seed_pending(self.first)
+        with patch.object(window,"queue_busy",side_effect=[False,True]), \
+             patch.object(window,"capture_day",side_effect=window.ChildProcessFailure(21,Path("log"))) as child:
+            with self.assertRaisesRegex(RuntimeError,"queue"):
+                window.run(self.after,self.last,self.until,self.logdir)
+        self.assertEqual(child.call_count,1)
+        self.assertFalse(window.read(self.logdir/"window.json")["date_origin_attempts"])
+
+
+    def test_global_error_during_short_step_cannot_escalate_to_origin(self):
+        self.seed_pending(self.first)
+        cfg=self.root/"short.json"
+        window.write(cfg,dict(window.read(self.root/"config/local.json"),scroll_pixels=315))
+        errors=[window.ChildProcessFailure(21,Path("normal")),window.ChildProcessFailure(1,Path("short"))]
+        with patch.object(window,"queue_busy",return_value=False), \
+             patch.object(window,"capture_day",side_effect=errors) as child, \
+             patch.object(window,"repair_from_evidence",return_value=(self.first,2,cfg)):
+            with self.assertRaises(window.ChildProcessFailure) as caught:
+                window.run(self.after,self.last,self.until,self.logdir)
+        self.assertEqual(caught.exception.returncode,1)
+        self.assertEqual(child.call_count,2)
+        self.assertEqual(child.call_args.kwargs,{"short_page":2})
+        self.assertFalse(window.read(self.logdir/"window.json")["date_origin_attempts"])
+
+    def test_proven_short_wheel_without_new_page_returns_control_to_normal_mode(self):
+        state = self.seed_pending(self.first)
+        self.logdir.mkdir(exist_ok=True, parents=True)
+        cfg = self.root/"short.json"
+        def native(argv, **kwargs):
+            self.assertEqual(argv[argv.index("--expect-pending-page")+1], "2")
+            kwargs["log"].write_text("DONE batch=test status=incomplete pages=2 messages=0 new_pages=0 resume_normal_step=true\n")
+            window.write(self.days/str(self.first)/"state/batch-state.json", dict(state, pending_capture=None))
+        with patch.object(window, "run_bounded", side_effect=native):
+            result = window.capture_day(self.first, self.logdir, window.Deadline(self.until.isoformat()),
+                                        cfg, short_page=2)
+        self.assertIsNone(result)
+        self.assertEqual(window.state_for(self.first)["next_page_index"], 2)
+
+    def test_checkpoint_changed_or_durable_slot_is_not_dispatched(self):
+        state=self.seed_pending(self.first)
+        raw=self.days/str(self.first)/"raw"/state["batch_id"]/window.GROUP
+        (raw/"page-000002.json").write_text("{}")
+        with self.assertRaisesRegex(ValueError,"checkpoint has changed"), patch.object(window,"run_bounded") as child:
+            window.capture_day(self.first,self.logdir,window.Deadline(self.until.isoformat()),reacquire_page=2)
+        child.assert_not_called()
+        (raw/"page-000002.json").unlink()
+        wrong=dict(state,batch_id="other-batch")
+        self.assertIsNone(window.missing_scroll(self.first,wrong))
+        self.assertIsNone(window.missing_scroll(self.first,dict(state,pending_capture=None)))

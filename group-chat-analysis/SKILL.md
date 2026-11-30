@@ -95,7 +95,7 @@
 | `docs/OPERATING-SOP.md` | 项目唯一任务分类与运行 SOP |
 | `docs/archive/README.md` | 历史方案及阶段归档索引，按需加载 |
 | `tasks/` | 当前待办（只保留 `todo.md`；临时教训不建空壳文件） |
-| `tests/` | 确定性逻辑、采集适配器与回归验证 |
+| `tests/` | 确定性逻辑、采集适配器与回归验证；[单日截图准入测试](tests/test_frame_admission.py) |
 | `runtime/` | 私密运行数据；整个目录不进 Git |
 | `runtime/inbox/current.md` | GPT 默认读取的当前分析输入 |
 | `runtime/reports/` | GPT分析结果，本地私密 |

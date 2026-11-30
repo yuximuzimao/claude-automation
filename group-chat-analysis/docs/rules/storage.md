@@ -92,6 +92,7 @@ batch-state 当前唯一支持 schema v4：保留 `pending_capture` / 每群 `ca
 ## 生命周期
 
 - 全量及单日的每份 `raw/<batch>/<group>/page-NNNNNN.frame/` 内含 `frame.png` 与 `meta.json`。仅采集目标 QQ 历史窗，临时目录权限 0700；PNG 与收据 fsync 后原子改名，按批次、群、页号、尺寸和 SHA-256 读回才能推进 state。桌面结束后本地 Vision 批量生成同名 raw JSON，沿用截图时间。OCR、消息提交或收件箱写入失败时保留截图；提交及收件箱校验成功后删除。下次从原批次重跑即可继续，已转好的页核验后复用。
+- 单日正式滚动的候选写入同群原始目录下的 `.scroll-candidates/`。该处不参与页枚举、pending 晋升或正式整理。接缝证明绑定前后两份图片的 SHA-256、页号、请求步长、测得位移及全宽重叠 RGBA 比较结果。候选与证明共同原子晋升后才允许 `record_page`。清理 PNG 前，按页在同群 `seams/page-NNNNNN.json` 留下已绑定的数字凭据；窗口会核验其身份、哈希及相邻凭据的连接。历史批次的旧页可读，不为其追补未取得的接缝证据。
 - 截图模式的滚动判断失败时，同群 raw 目录下的 `scroll-failures/page-NNNNNN-<UUID>/` 单独保存 `before.png`（发滚轮前）和 `after.png`（最后一次采样）。`comparison.json` 为「滚动前至最终帧」和「最后两次采样」各记一组采样 MAD 和逐像素差异。尺寸相同时分别统计整窗及聊天区内 RGBA 发生变化的像素数；尺寸不同则记录原始尺寸和无法逐点比较的原因。日志 `SCROLL_FAILURE_EVIDENCE` 给出路径，写入失败会打印 `SCROLL_FAILURE_EVIDENCE_WRITE_FAILED`。恢复与 OCR 只消费正式页。完成消息及收件箱校验后，清理本批诊断 PNG，保留数字记录。
 - raw OCR：按 `schemas/capture-page.schema.json` 保存单页 records，至少保留到对应 batch 完成并通过基本验证；后续保留周期可再决定。
 - normalized messages：长期本地保留，作为增量锚点与历史复查依据。

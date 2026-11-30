@@ -261,6 +261,28 @@ def _date_context(text: str, captured_at: str) -> date | None:
     return resolved
 
 
+def visible_history_date(page: dict) -> date | None:
+    """Read the fixed date strip of a live history probe, independently of its batch label."""
+    region = _bbox_from_dict(page["content_region"])
+    dates = set()
+    for block in _parse_blocks(page):
+        box = block.bbox
+        if (region.x <= box.x <= region.x + .03 * region.width
+                and region.max_y - .10 * region.height <= box.mid_y <= region.max_y):
+            parsed = _date_context(block.text, page["captured_at"])
+            if parsed is not None:
+                dates.add(parsed)
+    return dates.pop() if len(dates) == 1 else None
+
+
+def page_text_signature(page: dict) -> tuple:
+    """Ordered canonical text and fragments, independent of capture time, page ID and coordinates."""
+    view = reconstruct_page(page)
+    messages = tuple((m.sender_display, m.timestamp_text, m.message_type, m.content_text) for m in view.messages)
+    edges = tuple((f.kind, f.sender_display, f.timestamp_text, f.text) for f in view.fragments)
+    return messages, edges, view.ending_date
+
+
 def _absolute_timestamp(date_value: date | None, time_text: str | None) -> str | None:
     if date_value is None or not time_text:
         return None

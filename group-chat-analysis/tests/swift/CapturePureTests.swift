@@ -112,17 +112,47 @@ private func testScrollAnchorOnImagePage() throws {
 }
 
 private func imageWithScrollbar(_ runs: [Range<Int>], landmarkOffset: Int? = nil,
-                                changedPixel: (x: Int, y: Int)? = nil) throws -> CGImage {
+                                changedPixel: (x: Int, y: Int)? = nil, periodic: Bool = false,
+                                media: UInt8? = nil, cover: Bool = false, occludeMedia: Bool = false,
+                                background: UInt8 = 245,
+                                divider: (rows: Range<Int>, columns: Range<Int>, shade: UInt8)? = nil) throws -> CGImage {
     let width = 120, height = 180
     var pixels = [UInt8](repeating: 245, count: width * height * 4)
     for i in stride(from: 3, to: pixels.count, by: 4) { pixels[i] = 255 }
+    for y in 0..<height {
+        for x in 0..<(width-12) {
+            for ch in 0..<3 { pixels[(y*width+x)*4+ch] = background }
+        }
+    }
     if let shift = landmarkOffset {
         for row in stride(from: 28 + shift, through: 152 + shift, by: 14) {
             for y in row..<(row + 3) {
-                for x in 8..<54 {
+                let length = periodic ? 54 : 42 + (row - shift) / 14
+                for x in 8..<length {
                     let i = (y * width + x) * 4
                     for channel in 0..<3 { pixels[i + channel] = 70 }
                 }
+            }
+        }
+    }
+    if let media {
+        for y in 62..<84 {
+            for x in 22..<42 {
+                for ch in 0..<3 { pixels[(y*width+x)*4+ch] = occludeMedia && (68..<75).contains(y) ? 0 : media }
+            }
+        }
+    }
+    if cover {
+        for y in 110..<129 {
+            for x in 20..<49 {
+                for ch in 0..<3 { pixels[(y*width+x)*4+ch] = 145 }
+            }
+        }
+    }
+    if let divider {
+        for y in divider.rows {
+            for x in divider.columns {
+                for ch in 0..<3 { pixels[(y*width+x)*4+ch] = divider.shade }
             }
         }
     }
@@ -248,18 +278,162 @@ private func testLazyHistoryExtension() throws {
     }
 }
 
+private func testStationaryContentWithLocalDynamics() throws {
+    let region = CaptureBBox(x: 0, y: 0.05, width: 0.8, height: 0.9)
+    let saved = try imageWithScrollbar([157..<177], landmarkOffset: 0, media: 50)
+    let baseline = try imageWithScrollbar([157..<177], landmarkOffset: 0, media: 100)
+    let final = try imageWithScrollbar([151..<173], landmarkOffset: 0, media: 175)
+    let confirm = try imageWithScrollbar([151..<173], landmarkOffset: 0, media: 220)
+    func check(_ a: CGImage, _ b: CGImage, _ c: CGImage, _ d: CGImage) throws -> ScrollChangeDetector.StationaryEndpoint? {
+        try ScrollChangeDetector.stationaryEndpoint(saved: a, baseline: b, final: c, confirmed: d, region: region)
+    }
+    guard case .extendedRange = try check(saved, baseline, final, confirm) else {
+        throw TestFailure.failed("an independently observed localized animation may accompany a rebased thumb")
+    }
+    let sameEnd1 = try imageWithScrollbar([157..<177], landmarkOffset: 0, media: 175)
+    let sameEnd2 = try imageWithScrollbar([157..<177], landmarkOffset: 0, media: 220)
+    guard case .sameEnd = try check(saved, baseline, sameEnd1, sameEnd2) else { throw TestFailure.failed("unchanged bottom thumb and in-place animation") }
+    let masked1 = try imageWithScrollbar([151..<173], landmarkOffset: 0, media: 175, occludeMedia: true)
+    let masked2 = try imageWithScrollbar([151..<173], landmarkOffset: 0, media: 220, occludeMedia: true)
+    guard try check(saved,baseline,masked1,masked2) == nil else {
+        throw TestFailure.failed("continued animation around a new stationary obstruction cannot hide lost content")
+    }
+    let obstruction = try imageWithScrollbar([151..<173], landmarkOffset: 0, media: 220, cover: true)
+    let onePixel = try imageWithScrollbar([151..<173], landmarkOffset: 0, changedPixel: (55,116), media: 220)
+    let repeated = try imageWithScrollbar([157..<177], landmarkOffset: 0, periodic: true)
+    let dual = try imageWithScrollbar([30..<54,157..<177], landmarkOffset: 0)
+    guard try check(saved,baseline,final,obstruction) == nil, try check(saved,baseline,final,onePixel) == nil,
+          try check(saved,saved,final,confirm) == nil, try check(saved,baseline,final,final) == nil,
+          try check(repeated,repeated,repeated,repeated) == nil, try check(dual,dual,dual,dual) == nil else {
+        throw TestFailure.failed("unwitnessed changes, new obstructions, repetition and conflicting thumbs must remain uncertain")
+    }
+}
+
+private func testEdgeDividerTopology() throws {
+    let region = CaptureBBox(x: 0, y: 0.05, width: 0.8, height: 0.9)
+    for background: UInt8 in [245, 20] {
+        let shade: UInt8 = background == 245 ? 64 : 200
+        func fixture(_ extended: Bool, rows: Range<Int>? = nil, columns: Range<Int> = 16..<106) throws -> CGImage {
+            let divider = rows.map { (rows: $0, columns: columns, shade: shade) }
+            return try imageWithScrollbar(extended ? [151..<173] : [157..<177], landmarkOffset: 0,
+                                          background: background, divider: divider)
+        }
+        let original = try fixture(false)
+        func decision(_ a: CGImage, _ b: CGImage) throws -> ScrollChangeDetector.StationaryEndpoint? {
+            try ScrollChangeDetector.stationaryEndpoint(saved: a, baseline: a, final: b, confirmed: b, region: region)
+        }
+        guard case .extendedRange = try decision(original, fixture(true, rows: 90..<91)),
+              case .extendedRange = try decision(fixture(false, rows: 90..<91), fixture(true)) else {
+            throw TestFailure.failed("edge-connected single divider on flat canvas may appear/disappear with a verified extension")
+        }
+        // Row 55 is blank but its neighbour (56) contains part of a glyph.
+        guard try decision(original, fixture(true, rows: 55..<56)) == nil,
+              try decision(original, fixture(true, rows: 90..<92)) == nil,
+              try decision(original, fixture(true, rows: 90..<91, columns: 15..<80)) == nil,
+              try decision(original, fixture(false, rows: 90..<91)) == nil else {
+            throw TestFailure.failed("glyph-adjacent, thick, interior or unaccompanied lines are not extension evidence")
+        }
+    }
+}
+
+// Optional offline replay of existing private artifacts; the default test run uses fixtures only.
+private func replayEndpoint(_ args: [String]) throws {
+    guard args.count == 3 else { throw TestFailure.failed("expected saved .frame directory, failure directory, confirmation PNG") }
+    let urls = args.map { URL(fileURLWithPath: $0) }
+    let meta = try JSONDecoder().decode(ScrollFailureComparison.self, from: Data(contentsOf: urls[1].appendingPathComponent("comparison.json")))
+    let saved = try SavedFrame.read(urls[0]).image(at: urls[0])
+    func load(_ url: URL) throws -> CGImage {
+        guard let source = CGImageSourceCreateWithURL(url as CFURL, nil),
+              let image = CGImageSourceCreateImageAtIndex(source, 0, nil) else { throw TestFailure.failed("could not read endpoint replay") }
+        return image
+    }
+    let before = try load(urls[1].appendingPathComponent("before.png"))
+    let after = try load(urls[1].appendingPathComponent("after.png"))
+    let confirmed = try load(urls[2])
+    let result = try ScrollChangeDetector.stationaryEndpoint(saved: saved, baseline: before, final: after,
+                                                              confirmed: confirmed, region: meta.region)
+    switch result {
+    case .extendedRange: print("HISTORY_EXTENDED")
+    case .sameEnd: print("NO_CHANGE")
+    case nil: print("UNCERTAIN")
+    }
+}
+
+private func testPeriodicHiddenEndpoint() throws {
+    let width = 128, height = 600
+    let pane = CaptureBBox(x: 0, y: 0, width: 0.8, height: 1)
+    func viewport(scroll: Int, period: Int, visibleThumb: Bool = false) throws -> CGImage {
+        var bytes = [UInt8](repeating: 245, count: width*height*4)
+        for y in 0..<height {
+            // The two crops of this chat are a genuine wheel apart. Within a crop
+            // its long motif has distinctive middle rows and identical prefix/suffix.
+            let row = (y+scroll) % period
+            for x in 0..<width {
+                let index = (y*width+x)*4
+                bytes[index+3] = 255
+                if (7..<98).contains(x) {
+                    let shade = UInt8((x*37 + row*53 + (x/7)*(row/256+1)) % 181 + 24)
+                    for ch in 0..<3 { bytes[index+ch] = shade }
+                }
+                if visibleThumb && (575..<598).contains(y) && ((width-7)..<(width-1)).contains(x) {
+                    for ch in 0..<3 { bytes[index+ch] = 216 }
+                }
+            }
+        }
+        let info = CGBitmapInfo.byteOrder32Big.rawValue | CGImageAlphaInfo.premultipliedLast.rawValue
+        return try bytes.withUnsafeMutableBytes { buffer in
+            guard let ctx = CGContext(data: buffer.baseAddress, width: width, height: height,
+                    bitsPerComponent: 8, bytesPerRow: width*4, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: info),
+                  let image = ctx.makeImage() else { throw TestFailure.failed("creating periodic viewport") }
+            return image
+        }
+    }
+    func decision(_ initial: CGImage, _ sample: CGImage) throws -> ScrollChangeDetector.StationaryEndpoint? {
+        try ScrollChangeDetector.stationaryEndpoint(saved: initial, baseline: initial,
+                                                    final: sample, confirmed: sample, region: pane)
+    }
+    let period = 440
+    let before = try viewport(scroll: 0, period: period)
+    let moved = try viewport(scroll: period, period: period)
+    let difference = try ExactFrameDifference.measure(before, moved, region: pane)
+    try expect(difference.changedWindowPixels == 0, "one full period must be visually indistinguishable")
+    guard try decision(before, moved) == nil else {
+        throw TestFailure.failed("a hidden thumb cannot rule out an actual wheel through one long repeated motif")
+    }
+    let unique = try viewport(scroll: 0, period: 999)
+    let anchored = try viewport(scroll: 0, period: period, visibleThumb: true)
+    guard case .sameEnd = try decision(unique, unique), case .sameEnd = try decision(anchored, anchored) else {
+        throw TestFailure.failed("non-aliased hidden endpoint and independently visible end thumb must still confirm")
+    }
+}
+
+private func testLocalizedLargeChangeCannotAloneAdvanceSavedPage() async throws {
+    let region = CaptureBBox(x: 0, y: 0.05, width: 0.8, height: 0.9)
+    let before = try imageWithScrollbar([157..<177], landmarkOffset: 0, media: 245)
+    let after = try imageWithScrollbar([151..<173], landmarkOffset: 0, media: 0)
+    let mad = try SparseRGBMAD.measure(before, after, region: region)
+    try expect(mad >= ScrollChangeDetector.changedThreshold, "fixture needs a clear global MAD change")
+    let observation = try await ScrollChangeDetector.waitForStableChange(
+        baseline: before, region: region, hasTextAnchor: false, imageOnly: true
+    ) { after }
+    guard case .uncertain = observation else {
+        throw TestFailure.failed("a strong local refresh alone cannot establish progress or a history end")
+    }
+}
+
 private func testImageOnlyBoundary() async throws {
     let region = CaptureBBox(x: 0, y: 0.05, width: 0.8, height: 0.9)
-    for (image, atEnd) in [(try imageWithScrollbar([151..<177]), true),
-                           (try imageWithScrollbar([50..<76]), false), (try solidImage(245), false)] {
+    for (image, atEnd) in [(try imageWithScrollbar([151..<177], landmarkOffset: 0), true),
+                           (try imageWithScrollbar([50..<76], landmarkOffset: 0), false),
+                           (try imageWithScrollbar([], landmarkOffset: 0), true), (try solidImage(245), false)] {
         let result = try await ScrollChangeDetector.waitForStableChange(
             baseline: image, region: region, hasTextAnchor: false, imageOnly: true
         ) { image }
-        switch result {
-        case .noChange: try expect(atEnd, "blank interior cannot count as an endpoint")
-        case .uncertain: try expect(!atEnd, "a stationary visible endpoint should count")
-        case .changedAndStable: throw TestFailure.failed("stationary fixture cannot advance")
+        guard case .uncertain(let final, _, _, _) = result else {
+            throw TestFailure.failed("image-only quiet observations must undergo a separate endpoint confirmation")
         }
+        let endpoint = try ScrollChangeDetector.stationaryEndpoint(saved: image, baseline: image, final: final, confirmed: image, region: region)
+        try expect((endpoint != nil) == atEnd, "stationary textured pane requires consistent endpoint evidence")
     }
 }
 
@@ -735,12 +909,20 @@ private func testWindowPreparationReuse() async throws {
 struct CapturePureTestsMain {
     static func main() async {
         do {
+            if CommandLine.arguments.dropFirst().first == "--replay-endpoint" {
+                try replayEndpoint(Array(CommandLine.arguments.dropFirst(2)))
+                return
+            }
             try await testWindowPreparationReuse()
             try testContentRegion()
             try testContentRegionIgnoresToolbarWordsInsideMessages()
             try testScrollAnchorOnImagePage()
             try await testUniformImageDoesNotEndHistory()
             try testLazyHistoryExtension()
+            try testStationaryContentWithLocalDynamics()
+            try testEdgeDividerTopology()
+            try testPeriodicHiddenEndpoint()
+            try await testLocalizedLargeChangeCannotAloneAdvanceSavedPage()
             try testScrollFailureEvidence()
             try await testImageOnlyBoundary()
             try await testQuietPaneUsesDirectionalScrollbar()

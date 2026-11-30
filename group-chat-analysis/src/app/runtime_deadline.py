@@ -9,6 +9,14 @@ import time
 import threading
 from typing import Callable
 
+class ChildProcessFailure(RuntimeError):
+    """A child exited with a nonzero code; independent of timeout or preflight failures."""
+    def __init__(self, returncode: int, log: Path):
+        self.returncode = returncode
+        self.log = log
+        super().__init__(f"child failed ({returncode}); see {log}")
+
+
 class DeadlineExceeded(RuntimeError):
     pass
 
@@ -107,6 +115,6 @@ def run_bounded(argv: list[str], *, deadline: Deadline, cwd: Path, log: Path,
         if expired.is_set():
             raise DeadlineExceeded('child stage exceeded its time budget')
         if process.returncode:
-            raise RuntimeError(f'child failed ({process.returncode}); see {log}')
+            raise ChildProcessFailure(process.returncode, log)
     deadline.check()
     return time.monotonic()-started
