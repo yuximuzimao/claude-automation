@@ -26,6 +26,17 @@ struct HistoryDateSelectorPureTestsMain {
             try expect(septemberCell.row == 4 && septemberCell.column == 0, "2026-09-27 should be Sunday in row 4")
 
             try expect(HistoryDateSelector.parseTargetDate("2026-02-30") == nil, "impossible dates must be rejected")
+            func dateLabel(_ text: String, x: Double = 0.012, y: Double = 0.842) -> CaptureOCRBlock {
+                CaptureOCRBlock(blockIndex: 0, text: text,
+                                bbox: CaptureBBox(x: x, y: y, width: 0.07, height: 0.012),
+                                confidence: 0.95)
+            }
+            try expect(HistoryDateSelector.chatAreaContainsDate([dateLabel("2026/11/01.")], "2026/11/01"),
+                       "a trailing OCR period in the date strip does not alter the target date")
+            try expect(!HistoryDateSelector.chatAreaContainsDate([dateLabel("2026/11/02.")], "2026/11/01")
+                       && !HistoryDateSelector.chatAreaContainsDate([dateLabel("2026/11/01.", y: 0.40)], "2026/11/01")
+                       && !HistoryDateSelector.chatAreaContainsDate([dateLabel("2026/11/01..")], "2026/11/01"),
+                       "neighboring dates, body text and arbitrary suffixes must still fail")
             try expect(
                 HistoryDateSelector.monthsBetween(
                     .init(year: 2026, month: 9),

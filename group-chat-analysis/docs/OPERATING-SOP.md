@@ -9,6 +9,7 @@
 | `ROUTINE_INCREMENTAL` | 从上一 completed anchor 之后采集新增消息。 | `rules/capture.md` + `rules/storage.md`；正式入口 `python3 -m src.app.run_capture --incremental --batch-id <id>`。 |
 | `FIRST_FULL_CAPTURE` | 建立普通全量基线，按配置串行采集全部目标群到 QQ 历史边界。 | `rules/capture.md` + `rules/storage.md`；正式入口 `python3 -m src.app.run_capture --full --batch-id <id>`。 |
 | `HISTORY_DAY_BACKFILL` | 对一个目标群补采某个自然日的完整可见历史。 | `rules/capture.md` + `rules/storage.md`；只用 `run_capture --history-date`，见下文。 |
+| `HISTORY_ONE_LINE_EVALUATION` | 独立验证留一行采法，支持分片和整日真机对照。 | [留一行对照](#留一行对照)，按需进入采集、规范化与存储规则。 |
 | `BOUNDED_DIAGNOSTIC` | 固定少量页验证窗口、OCR、滚动或几何，不建立正式全量/增量语义。 | `rules/capture.md` + `tests/README.md`。 |
 | `CAPTURE_RECOVERY` | incomplete、pending/raw 冲突、视口不确定、completed 后派生物缺失。 | `rules/storage.md`；涉及 QQ 视口再读 `rules/capture.md`。 |
 | `NORMALIZATION_CONTRACT` | OCR block 如何重建消息、日期、顺序、fragment、媒体占位或跨页去重。 | `rules/normalization.md`。 |
@@ -36,7 +37,7 @@ python3 -m src.app.run_capture ...
 
 ## 3. 单日历史补采
 
-按日补采时，从连续已完成范围后的下一自然日顺序推进。单日命令为：
+按日补采时，从 [CURRENT](CURRENT.md#日包覆盖和下一补采日期) 的首个待补日期顺序推进。已选用独立来源的日期按[存储规则](rules/storage.md#按日期选用日包)读回。单日命令为：
 
 ```bash
 python3 -m src.app.run_capture \
@@ -62,6 +63,12 @@ python3 -m src.app.run_capture \
 一天是否完整不要求第一条必须恰好 `00:00`、最后一条必须恰好 `23:59`；当天凌晨或午夜附近本来可能没有发言。完整的机器证据是：目标日期选择已验证、页状态连续、连续五次 `NO_CHANGE`、finalization 日期审计通过、state 为 completed 且 `pending_capture=null`。
 
 补历史时按日期逐日推进；每一天都只由日期定位、durable raw、五次 `NO_CHANGE` 和 finalization 日期审计共同确定完成状态。
+
+### 留一行对照
+
+前台运行 `python3 -m src.app.run_capture --history-date YYYY-MM-DD --group-key wow-infinite-time --one-line`。每次默认最多采 20 页；验证整日时可加 `--max-new-pages 1000`，达到页数预算后用同一命令续采。同一日期复测可用 `--runtime-root runtime/experiments/history-one-line/YYYY-MM-DD-recheck` 指定新的独立目录。批次身份及文件位置见[存储规则](rules/storage.md#留一行对照)。
+
+达到预算时释放桌面，逐屏识字并更新预览，状态保持 incomplete。真正到头后须经过本节的五次边界确认和日期审计，再用该批的原始页、消息库与待核片段检查普通发言是否完整。完成核验的独立批次可按[存储规则](rules/storage.md#按日期选用日包)登记为该日来源。翻页与残片处理分别见[采集规则](rules/capture.md#滚动)和[规范化规则](rules/normalization.md#留一行对照)。
 
 ### 连续日期与限时运行
 
@@ -100,7 +107,7 @@ completed 后进入 `rules/analysis.md`。日常分析只读 `runtime/inbox/curr
 
 分析已经拆成“语义生产”和“确定性发布”两层。语义判断仍由 GPT/Codex 按 analysis owner 完成，任何相似度/召回 proposal 都不能自动晋升；确定性状态机统一从 `python3 -m src.app.run_analysis` 进入。一个 completed batch 先用 `--prepare-work` 冻结 `current.md + canonical + 当前 Question Registry/Silver/已阅/dossier` 起点 hash，语义审阅完成后用 `--prepare-review` 生成 draft receipt 并由审阅者显式改成 `reviewed_analysis_ready`，最后才允许正式发布。发布顺序固定为质量门禁 → staging render → immutable release → 原子 current 指针 → `mark_analyzed()`；任一步失败都不得重新采集或提前推进 analyzed。
 
-单日历史包恢复后也可走同一发布入口：`python3 -m src.app.run_analysis --capture-runtime runtime/history-days/YYYY-MM-DD --batch-id history-YYYYMMDD-full --prepare-work`，后续 `--prepare-review` 与正式发布均带相同 `--capture-runtime`。只把state、messages和current输入切到该日包；知识产物、工单和release仍在主runtime，禁止把日包消息反拼主canonical或手改旧batch。工单source绑定实际capture runtime及输入hash。成功仍以质量门禁、immutable release和该日包analyzed读回为准；任一步失败保留completed源数据，不重新采集。
+单日历史包用同一发布入口 `python3 -m src.app.run_analysis --capture-runtime <实际选用目录> --batch-id <来源批次ID> --prepare-work`。默认日包分别用 `runtime/history-days/YYYY-MM-DD` 和 `history-YYYYMMDD-full`；已选择独立来源时，按 [CURRENT](CURRENT.md#留一行对照) 指向的实际目录和其中 state 的批次 ID。后续 `--prepare-review` 与正式发布均带相同来源。知识产物、工单和 release 仍在主 runtime，日包和主增量各自保留消息库。工单绑定实际来源与输入 hash。成功以质量门禁、immutable release 和该来源的 analyzed 状态为准；失败保留 completed 源数据。
 
 单日 release 成功后，以发布 JSON 返回的 run ID 更新阅读批：
 

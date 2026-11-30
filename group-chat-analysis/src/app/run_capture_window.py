@@ -15,6 +15,8 @@ import sys
 import time
 import urllib.request
 
+from src.store.history_day_source import history_day_source
+
 from .runtime_deadline import ChildProcessFailure, Deadline, DeadlineExceeded, run_bounded
 from . import run_capture
 from .pending_scroll_recovery import RecoveryViewport, SavedPagePositions
@@ -54,13 +56,13 @@ def write(path, data):
 
 
 def state_for(day):
-    p = DAYS / str(day) / "state/batch-state.json"
+    bundle, _ = history_day_source(DAYS.parent, day)
+    p = bundle / "state/batch-state.json"
     return read(p) if p.is_file() else {}
 
 
 def verify_day(day, state):
-    bundle = DAYS / str(day)
-    batch = f"history-{day:%Y%m%d}-full"
+    bundle, batch = history_day_source(DAYS.parent, day)
     n = state["next_page_index"]
     group = state["groups"][GROUP]
     if (state["status"] not in ("completed", "analyzed") or state["batch_id"] != batch
@@ -397,8 +399,10 @@ def run(after, through, until, logdir, repair=None, not_before=None):
                 st = state_for(day)
                 saved["current"] = str(day)
                 if st.get("status") in ("completed", "analyzed"):
-                    bundle = DAYS / str(day)
-                    if not (bundle / "inbox/current.md").is_file() or any(bundle.rglob("*.png")):
+                    bundle, _ = history_day_source(DAYS.parent, day)
+                    if bundle == DAYS / str(day) and (
+                        not (bundle / "inbox/current.md").is_file() or any(bundle.rglob("*.png"))
+                    ):
                         capture_day(day, logdir, deadline)
                     pages, messages = verify_day(day, st)
                     if str(day) in reported_days or any(logdir.glob(f"{day}-*.log")):

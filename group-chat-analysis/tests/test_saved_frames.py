@@ -7,8 +7,10 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
+from PIL import Image, ImageDraw
+
 from src.app.run_capture import CaptureRunConfig, CaptureRunner, RecoveryRequired
-from src.app.saved_frames import capture_owner
+from src.app.saved_frames import capture_owner, one_line_bottom_is_complete
 from tests.test_full_capture import raw_page
 
 
@@ -32,6 +34,30 @@ class SavedFrameTests(unittest.TestCase):
             "window": page["window"], "pngSHA256": hashlib.sha256(png).hexdigest(),
             "fingerprint": page["visual_fingerprint"], "region": page["content_region"],
         }))
+
+    def test_one_line_edge_needs_a_real_overlap_and_blank_gap(self):
+        before = Image.new("RGBA", (320, 460), "#f8f8f8")
+        ImageDraw.Draw(before).line((0, 96, 294, 96), fill="#ebebeb")
+        following = before.copy()
+        draw = ImageDraw.Draw(before)
+        for row in range(410, 429):
+            draw.line((34, row, 95 + row - 410, row), fill="black")
+        following.paste(before.crop((0, 397, 295, 437)), (0, 97))
+        ImageDraw.Draw(following).line((35, 146, 160, 146), fill="black")
+        first, second = self.root / "first.frame", self.root / "second.frame"
+        first.mkdir()
+        second.mkdir()
+        before.save(first / "frame.png")
+        following.save(second / "frame.png")
+        region = {"x": 0, "y": 0.05, "width": 0.92, "height": 0.80}
+
+        def confirm():
+            return one_line_bottom_is_complete(first, second, region, 1 - 429/460, 1 - 146/460, 300)
+
+        self.assertTrue(confirm())
+        ImageDraw.Draw(following).line((35, 141, 160, 141), fill="black")
+        following.save(second / "frame.png")
+        self.assertFalse(confirm())
 
     def test_mixed_raw_and_frame_resume_after_capture_or_ocr_failure(self):
         def capture(config, mode, index, output, previous):

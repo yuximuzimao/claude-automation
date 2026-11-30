@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 import tempfile
+from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
@@ -154,6 +155,87 @@ class RuntimeRunnerTests(unittest.TestCase):
         with patch("sys.argv", ["run_capture", "--batch-id", "batch-1", "--full", "--background"]):
             with self.assertRaises(SystemExit):
                 parse_args()
+
+    def test_one_line_cli_uses_a_separate_bounded_foreground_batch(self) -> None:
+        argv = ["run_capture", "--history-date", "2026-09-24", "--group-key", "group-a", "--one-line"]
+        with patch("sys.argv", argv):
+            args = parse_args()
+        self.assertEqual(args.batch_id, "history-20260924-one-line")
+        self.assertEqual(args.runtime_root, Path("runtime/experiments/history-one-line/2026-09-24"))
+        self.assertEqual(args.max_new_pages, 20)
+        repeat = "runtime/experiments/history-one-line/2026-09-24-recheck"
+        with patch("sys.argv", argv + ["--runtime-root", repeat]):
+            self.assertEqual(parse_args().runtime_root, Path(repeat))
+        for flags in (["--background"], ["--runtime-root", "runtime/history-days/2026-09-24"]):
+            with self.subTest(flags=flags), patch("sys.argv", argv + flags):
+                with self.assertRaises(SystemExit):
+                    parse_args()
+
+    def test_one_line_budget_produces_preview_without_completing_the_day(self) -> None:
+        config = CaptureRunConfig(
+            **{**self.config.__dict__, "one_line": True, "expected_message_date": "2026-01-01",
+               "defer_ocr": True, "max_new_pages": 2, "page_count": None}
+        )
+        runner = CaptureRunner(self.root, config, step_executor=self.write_page, now=self.now)
+
+        result = runner.run()
+        preview = json.loads((self.runtime / "one-line-preview.json").read_text())
+
+        self.assertEqual((result.status, result.pages, result.messages), ("incomplete", 2, 4))
+        self.assertEqual(len(preview["messages"]), 4)
+        self.assertIsNone(runner.state_store.load()["pending_capture"])
+        self.assertFalse(result.current_path.exists())
+        self.assertTrue((runner.raw_dir / "unresolved-fragments.json").is_file())
+
+    def test_one_line_finalizes_only_after_history_boundary(self) -> None:
+        config = CaptureRunConfig(
+            **{**self.config.__dict__, "one_line": True, "expected_message_date": "2026-01-01",
+               "defer_ocr": True, "boundary_confirmations": 5, "page_count": None}
+        )
+        attempts = []
+
+        def capture(_config, mode, index, output, _previous):
+            if mode == "scroll":
+                attempts.append(index)
+                raise CaptureNoChange("boundary")
+            page = raw_page(config.batch_id, config.group_key, index)
+            page["blocks"].append({
+                "block_index": 4, "text": "2026/01/01", "confidence": 1.0,
+                "bbox": {"x": 0.01, "y": 0.82, "width": 0.06, "height": 0.014},
+            })
+            output.parent.mkdir(parents=True, exist_ok=True)
+            output.write_text(json.dumps(page), encoding="utf-8")
+
+        result = CaptureRunner(self.root, config, step_executor=capture, now=self.now).run()
+
+        self.assertEqual(attempts, [1] * 5)
+        self.assertEqual((result.status, result.messages), ("completed", 2))
+        self.assertTrue(result.current_path.is_file())
+
+    def test_one_line_rechecks_a_late_extension_at_the_same_page(self) -> None:
+        calls = []
+
+        def capture(_config, mode, page_index, _path, previous):
+            calls.append((mode, page_index, previous))
+
+        runner = CaptureRunner(self.root, self.config, step_executor=capture, now=self.now)
+        runner._capture_step_binary = Path("/offline/capture-step")
+        with patch.object(runner.state_store, "load", return_value={
+            "pending_capture": {"started_at": "2026-01-01T00:00:06Z"},
+        }):
+            older = runner.raw_dir / "scroll-failures/page-000002-old"
+            recent = runner.raw_dir / "scroll-failures/page-000002-current"
+            for path, observed in ((older, "2026-01-01T00:00:05Z"), (recent, "2026-01-01T00:00:10Z")):
+                path.mkdir(parents=True)
+                (path / "comparison.json").write_text(json.dumps({"observedAt": observed}))
+                (path / "before.png").touch()
+            first = self.root / "probe-current-000002.json"
+            with patch.object(runner, "_load_recovery_probe"), patch("time.sleep"), patch(
+                "subprocess.run", return_value=SimpleNamespace(stdout="HISTORY_EXTENDED\n")
+            ) as native:
+                self.assertTrue(runner._confirm_extension_before_rewind(first, 2))
+            self.assertEqual(calls, [("current", 2, None)])
+            self.assertEqual(native.call_args.args[0][3], str(recent / "before.png"))
 
     def test_history_date_background_reuses_same_formal_runner(self) -> None:
         with patch(

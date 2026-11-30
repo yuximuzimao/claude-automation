@@ -16,7 +16,7 @@ src/
 
 当前已有：
 
-- `app/run_capture.py`：唯一正式运行入口；承载固定页数诊断、`--full` 首次全量、`--incremental` 每日增量和 `--history-date YYYY-MM-DD` 单日历史补采，独占 state 推进、pending/raw reconcile、normalize/finalize 编排；history-date 可加 `--background` detached 启动同一 runner，并检查已登记的后台 PID。history-date 遇到 `pending scroll + raw 缺失` 时由同一 runner 自动重锚定，不存在第二个 recovery CLI。
+- `app/run_capture.py`：唯一采集入口，负责 state 推进、pending/raw 校验及 normalize/finalize 编排。默认 history-date 支持后台启动；[留一行对照](../docs/OPERATING-SOP.md#留一行对照)沿用同一运行器的前台路径。history-date 遇到 `pending scroll + raw 缺失` 时由同一运行器尝试重锚定。
 - `app/swift_sources.py`：所有正式 Swift target 与 Swift 纯测试共用的唯一 source manifest；生产编译和测试不得各自手写依赖列表。
 - `app/full_capture.py`：复用同一状态机编排双群首次全量和单群按日期历史补采；新日包在首个正式页前定位日期；已有日包默认从当前视口恢复，同日起点恢复会重新核验日期。
 - `app/pending_scroll_recovery.py`：比对连续两张恢复探测图与已存页的正文重叠及纵向位置；仅有 OCR 的批次匹配 dHash 和同位置正文。PNG 由采集 Python 环境的 Pillow 在本机读取。
@@ -35,11 +35,12 @@ src/
 - `capture/VisualFingerprint.swift`：`dhash512` 视口连续性门禁，当前阈值 20；只用于发滚轮前确认仍停留在上一 durable raw 对应视口。
 - `capture/CaptureModels.swift` / `RawPageWriter.swift`：capture-page v2 数据结构与 raw 原子写入。
 - `normalize/page_reconstruct.py`：正文区、视觉行、消息头/正文、页边缘 fragment、system、媒体 OCR unknown 降级；原始单页上→下新→旧，完整候选输出旧→新。
-- `normalize/assemble.py` / `overlap.py`：按同群连续 page_index 组装，fragment 不静默丢失，只删除高置信相邻页连续重叠。
+- `normalize/assemble.py` / `overlap.py`：按同群连续 page_index 组装。默认采法通过连续消息重叠去重；留一行对照在 `assemble.py` 处理边缘发言，契约见[规范化规则](../docs/rules/normalization.md#留一行对照)。
 - `normalize/incremental.py`：保守匹配上一 completed 连续 anchor；命中后裁掉 anchor 及更旧记录，只重编号真正新增消息；重复 anchor 序列取最早匹配以偏向多保留。
 - `store/message_record.py`：从正式 Schema 读取字段/枚举/const 真值并校验。
 - `store/message_store.py`：canonical `messages.jsonl` 的 fsync + 原子 replace、同 batch 幂等重试与冲突拒绝。
 - `store/batch_state.py`：batch-state v4 唯一现役 schema；保留 `pending_capture` / 每群 `capture_complete`、`batch_kind` 与 immutable `start_anchor`，提供全 batch 页恢复位置、群级连续锚点和原子 state replace；新 incremental **创建时**可接收已验证逐群 start-anchor override，但一旦进入 incomplete 就不可改；旧 schema 直接拒绝，不保留运行时迁移层。
+- `store/history_day_source.py`：解析默认日包或[按日期选用的独立日包](../docs/rules/storage.md#按日期选用日包)，供补采和阅读批血缘核验共用。
 - `store/incremental_checkpoint.py`：一次性逐群 checkpoint owner；绑定上一主 completed batch id、独立来源 runtime/state/messages hash 和来源 canonical tail，来源变化即拒绝，上一主 batch 改变后旧 checkpoint 自动失效。
 - `store/finalize.py`：capture 继续使用 `messages durable → state completed → current.md`；incremental 额外支持 0/1 新消息、anchor 滚动和 completed 本地重建。
 - `inbox/builder.py`：只从 completed/analyzed 的 canonical records 生成 current.md，非法或不一致输入不得覆盖旧文件。
@@ -73,7 +74,7 @@ app 只负责编排；底层模块通过明确数据结构传递，不允许：
 
 ## 安全优先级
 
-v1 的错误成本不对称：**漏真实消息 > 多保留重复消息**。
+默认采法的错误成本不对称，缺失实际发言比保留重复观测更难补救。
 
 因此：
 
@@ -88,7 +89,7 @@ v1 的错误成本不对称：**漏真实消息 > 多保留重复消息**。
 
 ## 正式运行门禁
 
-普通 `--full` / `--incremental` 保留 20 页默认安全分片；`--history-date` 是同一状态机上的单群整日模式，默认页预算提高到 1000。首次全量与单日用五次独立无变化确认边界；增量继续在线匹配锚点。
+普通 `--full` / `--incremental` 保留 20 页默认安全分片；默认单日补采的页预算为 1000，留一行对照的页预算见运行 SOP。首次全量与单日用五次独立无变化确认边界；增量继续在线匹配锚点。
 
 1. 所有正式采集只使用 `run_capture.py`；内部 Swift 适配器不得直接维护 batch/state；
 2. 普通 full/incremental 到页预算时只在 `pending_capture=null` 的安全点返回 incomplete；

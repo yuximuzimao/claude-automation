@@ -215,6 +215,12 @@ struct HistoryScrollThumb: Equatable {
         let pixels = rows.lowerBound - other.rows.lowerBound
         return direction == .towardHistory ? pixels : -pixels
     }
+
+    func extendsHistory(from before: Self, allowPinnedEnd: Bool) -> Bool {
+        guard windowSize == before.windowSize, rows.lowerBound <= before.rows.lowerBound - 2 else { return false }
+        return rows.upperBound < before.rows.upperBound
+            || (allowPinnedEnd && rows.upperBound == before.rows.upperBound)
+    }
 }
 
 struct ScrollChangeDetector {
@@ -261,7 +267,8 @@ struct ScrollChangeDetector {
     // admissible only when it was already changing in place BEFORE the wheel.
     // Stationary landmarks are counted outside that tile, away from avatar/UI rails.
     private static func bodyStayedInPlace(_ images: [CGImage], region: CaptureBBox,
-                                          extended: Bool, allowDynamic: Bool) throws -> Bool {
+                                          extended: Bool, allowDynamic: Bool,
+                                          allowSparseMediaWitness: Bool) throws -> Bool {
         let saved = images[0]
         guard images.allSatisfy({ $0.width == saved.width && $0.height == saved.height }) else { return false }
         let body = CaptureBBox(x: region.x, y: region.y, width: region.width, height: region.height * 0.90)
@@ -278,7 +285,8 @@ struct ScrollChangeDetector {
                     rasters[3].withUnsafeBytes { d in
                         stationaryPixels(a.bindMemory(to: UInt32.self), b.bindMemory(to: UInt32.self),
                                          c.bindMemory(to: UInt32.self), d.bindMemory(to: UInt32.self),
-                                         width: w, height: h, extended: extended, allowDynamic: allowDynamic)
+                                         width: w, height: h, extended: extended, allowDynamic: allowDynamic,
+                                         allowSparseMediaWitness: allowSparseMediaWitness)
                     }
                 }
             }
@@ -307,7 +315,8 @@ struct ScrollChangeDetector {
 
     private static func stationaryPixels(_ saved: UnsafeBufferPointer<UInt32>, _ before: UnsafeBufferPointer<UInt32>,
                                          _ after: UnsafeBufferPointer<UInt32>, _ confirm: UnsafeBufferPointer<UInt32>,
-                                         width: Int, height: Int, extended: Bool, allowDynamic: Bool) -> Bool {
+                                         width: Int, height: Int, extended: Bool, allowDynamic: Bool,
+                                         allowSparseMediaWitness: Bool) -> Bool {
         var left = width, right = -1, top = height, bottom = -1
         // Neighbouring pixels can anti-alias across a boundary. A 2x2 native
         // cell may vary only if it independently varies in BOTH temporal pairs.
@@ -334,6 +343,7 @@ struct ScrollChangeDetector {
         var repeated = Set<Data>()
         var activePixels = 0
         var separatorRowSeen = false
+        var sparseCells = Set<Int>()
         for y in 0..<height {
             let start = y*width, movingRow = dynamic && (top...bottom).contains(y)
             var differencesOutside = 0, flatSeparator = true
@@ -346,6 +356,25 @@ struct ScrollChangeDetector {
                     continue
                 }
                 if saved[i] == after[i] && saved[i] == confirm[i] { continue }
+                // Two phases of the same animation can agree on an isolated cell.
+                // Only an expanded range can use this bounded, local exception.
+                if allowSparseMediaWitness && extended && movingRow && (left...right).contains(x)
+                    && temporal[(y/2)*cellColumns + x/2] == 2 {
+                    let column = x/2, row = y/2
+                    let cell = row*cellColumns + column
+                    if !sparseCells.contains(cell) && sparseCells.count < 2
+                        && column > 0 && column + 1 < cellColumns
+                        && row > 0 && row + 1 < (height+1)/2 {
+                        var witnessed = 0
+                        for dy in -1...1 {
+                            for dx in -1...1 where temporal[(row+dy)*cellColumns + column+dx] == 3 {
+                                witnessed += 1
+                            }
+                        }
+                        if witnessed >= 5 { sparseCells.insert(cell) }
+                    }
+                    if sparseCells.contains(cell) { continue }
+                }
                 differencesOutside += 1
                 firstChanged = min(firstChanged, x); lastChanged = x
                 // A new history range may add/remove one horizontal divider connected
@@ -401,7 +430,9 @@ struct ScrollChangeDetector {
     }
 
     static func stationaryEndpoint(saved: CGImage, baseline: CGImage, final: CGImage,
-                                   confirmed: CGImage, region: CaptureBBox) throws -> StationaryEndpoint? {
+                                   confirmed: CGImage, region: CaptureBBox,
+                                   allowSparseMediaWitness: Bool = false,
+                                   allowPinnedEnd: Bool = false) throws -> StationaryEndpoint? {
         let initial = HistoryScrollThumb.detect(in: baseline, region: region)
         let finalThumb = HistoryScrollThumb.detect(in: final, region: region)
         guard HistoryScrollThumb.detect(in: confirmed, region: region) == finalThumb else { return nil }
@@ -411,7 +442,7 @@ struct ScrollChangeDetector {
         case let (.present(before), .present(after)):
             guard before.windowSize == after.windowSize,
                   before.rows.upperBound >= baseline.height - 10 else { return nil }
-            extended = after.rows.lowerBound <= before.rows.lowerBound-2 && after.rows.upperBound < before.rows.upperBound
+            extended = after.extendsHistory(from: before, allowPinnedEnd: allowPinnedEnd)
             guard extended || after.rows == before.rows else { return nil }
             allowDynamic = true
         case (.absent, .absent):
@@ -421,8 +452,34 @@ struct ScrollChangeDetector {
             allowDynamic = false
         default: return nil
         }
-        guard try bodyStayedInPlace([saved, baseline, final, confirmed], region: region, extended: extended, allowDynamic: allowDynamic) else { return nil }
+        guard try bodyStayedInPlace([saved, baseline, final, confirmed], region: region, extended: extended,
+                                    allowDynamic: allowDynamic, allowSparseMediaWitness: allowSparseMediaWitness)
+            else { return nil }
         return extended ? .extendedRange : .sameEnd
+    }
+
+    static func waitForDelayedHistoryExtension(
+        saved: CGImage, baseline: CGImage, first: CGImage, region: CaptureBBox,
+        attempts: Int = 10, interval: UInt64 = 1_000_000_000,
+        capture: () async throws -> CGImage
+    ) async throws -> Bool {
+        guard let before = HistoryScrollThumb.locate(in: baseline, region: region),
+              before.rows.upperBound >= baseline.height - 10 else { return false }
+        var previous = first
+        for _ in 0..<attempts {
+            try await Task.sleep(nanoseconds: interval)
+            let current = try await capture()
+            if let thumb = HistoryScrollThumb.locate(in: current, region: region),
+               thumb.extendsHistory(from: before, allowPinnedEnd: true),
+               try stationaryEndpoint(
+                   saved: saved, baseline: baseline, final: previous, confirmed: current, region: region,
+                   allowSparseMediaWitness: true, allowPinnedEnd: true
+               ) == .extendedRange {
+                return true
+            }
+            previous = current
+        }
+        return false
     }
 
     static func waitForStableChange(

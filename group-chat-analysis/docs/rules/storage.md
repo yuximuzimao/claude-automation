@@ -43,9 +43,15 @@ runtime/
 
 日常 full / incremental 的本地 canonical source 是 `runtime/messages/messages.jsonl`。
 
-单日历史补采为了避免把旧历史追加到日常增量库尾部，每个自然日使用独立 runtime root；其 canonical 为 `runtime/history-days/YYYY-MM-DD/messages/messages.jsonl`。一个日期只有一个现役 history-day bundle，后续总历史分析从这些 completed 日包构建输入，不把它们反向拼进日常 `runtime/messages/messages.jsonl`。
+单日历史补采每个自然日使用独立 runtime root，默认 canonical 为 `runtime/history-days/YYYY-MM-DD/messages/messages.jsonl`。按日期登记独立批次后，该日从选中的来源读取。后续总历史分析从各日的 completed 来源构建输入。
 
 `runtime/inbox/current.md` 和各 history-day 下的 `inbox/current.md` 都是 completed canonical 的派生物，不反向修改 messages。
+
+### 按日期选用日包
+
+已核验的独立留一行批次可通过 `runtime/history-days/YYYY-MM-DD/selected-source.json` 登记为该日唯一来源。登记前读回目标群、日期、日末证据、连续原始页和消息及收件箱。登记只指向原目录，绑定日期、批次 ID、相对 runtime 路径与消息文件 SHA-256。旧批次和独立源文件保留原位。
+
+选用后连续补采按该目录核验完成状态；下次分析和阅读批使用同一个来源及批次 ID。来源或消息变动时停下复核。日常增量锚点另走其原有接棒流程。
 
 ## current.md
 
@@ -92,12 +98,18 @@ batch-state 当前唯一支持 schema v4：保留 `pending_capture` / 每群 `ca
 ## 生命周期
 
 - 全量及单日的每份 `raw/<batch>/<group>/page-NNNNNN.frame/` 内含 `frame.png` 与 `meta.json`。仅采集目标 QQ 历史窗，临时目录权限 0700；PNG 与收据 fsync 后原子改名，按批次、群、页号、尺寸和 SHA-256 读回才能推进 state。桌面结束后本地 Vision 批量生成同名 raw JSON，沿用截图时间。OCR、消息提交或收件箱写入失败时保留截图；提交及收件箱校验成功后删除。下次从原批次重跑即可继续，已转好的页核验后复用。
-- 单日正式滚动的候选写入同群原始目录下的 `.scroll-candidates/`。该处不参与页枚举、pending 晋升或正式整理。接缝证明绑定前后两份图片的 SHA-256、页号、请求步长、测得位移及全宽重叠 RGBA 比较结果。候选与证明共同原子晋升后才允许 `record_page`。清理 PNG 前，按页在同群 `seams/page-NNNNNN.json` 留下已绑定的数字凭据；窗口会核验其身份、哈希及相邻凭据的连接。历史批次的旧页可读，不为其追补未取得的接缝证据。
+- 默认单日采法的滚动候选写入同群原始目录下的 `.scroll-candidates/`。该处不参与页枚举、pending 晋升或正式整理。接缝证明绑定前后两份图片的 SHA-256、页号、请求步长、测得位移及全宽重叠 RGBA 比较结果。候选与证明共同原子晋升后才允许 `record_page`。清理 PNG 前，按页在同群 `seams/page-NNNNNN.json` 留下已绑定的数字凭据；窗口会核验其身份、哈希及相邻凭据的连接。历史批次的旧页可读，不为其追补未取得的接缝证据。
 - 截图模式的滚动判断失败时，同群 raw 目录下的 `scroll-failures/page-NNNNNN-<UUID>/` 单独保存 `before.png`（发滚轮前）和 `after.png`（最后一次采样）。`comparison.json` 为「滚动前至最终帧」和「最后两次采样」各记一组采样 MAD 和逐像素差异。尺寸相同时分别统计整窗及聊天区内 RGBA 发生变化的像素数；尺寸不同则记录原始尺寸和无法逐点比较的原因。日志 `SCROLL_FAILURE_EVIDENCE` 给出路径，写入失败会打印 `SCROLL_FAILURE_EVIDENCE_WRITE_FAILED`。恢复与 OCR 只消费正式页。完成消息及收件箱校验后，清理本批诊断 PNG，保留数字记录。
 - raw OCR：按 `schemas/capture-page.schema.json` 保存单页 records，至少保留到对应 batch 完成并通过基本验证；后续保留周期可再决定。
 - normalized messages：长期本地保留，作为增量锚点与历史复查依据。
 - current.md：可覆盖为下一 completed batch，但上一批消息仍在 messages 中。
 - reports：默认本地长期保留，除非用户决定清理。
+
+### 留一行对照
+
+`--one-line` 使用独立批次 `history-YYYYMMDD-one-line` 与私密目录 `runtime/experiments/history-one-line/YYYY-MM-DD/`。稳定的新截图及收据原子落盘后才推进页号。默认采法的逐页像素接缝凭据仅属于默认采法。分片保留截图、OCR 和 `one-line-preview.json`，续采时复用已核对的 OCR；预览随分片更新。到头并完成日期及提交校验后生成该批的 messages/state/inbox，按共同生命周期清理运行截图。每次组装同步保存待核片段到该群 raw 目录的 `unresolved-fragments.json`。
+
+留一行复测的自选 runtime 须位于 `runtime/experiments/history-one-line/` 下。用原图确认完整的屏底发言，在批次提交前原子持久化至同群 raw 目录的 `confirmed-bottom-edges.json`。凭据绑定相邻两份 OCR 原始页哈希，确保清图后仍可按相同证据重建。
 
 ## 原子性
 

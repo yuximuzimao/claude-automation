@@ -2,6 +2,7 @@ import ScreenCaptureKit
 import AppKit
 import CoreGraphics
 import Foundation
+import ImageIO
 
 struct CaptureStepArguments {
     let mode: String
@@ -14,6 +15,7 @@ struct CaptureStepArguments {
     let previousRawPath: String?
     let geometry: WindowTargetGeometry
     let scrollPixels: Int
+    let oneLine: Bool
 
     static func parse(_ args: [String]) throws -> CaptureStepArguments {
         var values: [String: String] = [:]
@@ -61,7 +63,8 @@ struct CaptureStepArguments {
             saveRecoveryEvidence: values["--save-recovery-evidence"] == "true",
             previousRawPath: previousRawPath,
             geometry: WindowTargetGeometry(x: x, y: y, width: width, height: height),
-            scrollPixels: scrollPixels
+            scrollPixels: scrollPixels,
+            oneLine: values["--one-line"] == "true"
         )
     }
 }
@@ -164,7 +167,8 @@ extension SavedFrame {
                 }
                 try QQWindowInputGuard.requireWheelTarget(target, at: anchor, requireScrollArea: true)
                 guard pointerAtAnchor() else { throw QQHistoryCaptureError.unsafeScrollPoint("pointer moved") }
-                let delta = min(args.scrollPixels, max(1, Int(target.frame.height * 0.75)))
+                let limit = args.oneLine ? Int(target.frame.height) - 1 : Int(target.frame.height * 0.75)
+                let delta = min(args.scrollPixels, max(1, limit))
                 try QQHistoryCapture.postScroll(pixels: delta, direction: .towardHistory, at: anchor)
                 sentWheel = true
                 func liveSample() async throws -> CGImage {
@@ -204,9 +208,17 @@ extension SavedFrame {
                         // Raw-only resumed batches have no private predecessor PNG; their
                         // verified pre-wheel baseline cannot establish a pre-existing animation.
                         let saved = previousURL.pathExtension == "frame" ? try read(previousURL).image(at: previousURL) : baseline
+                        func logScrollRange(_ sample: CGImage) {
+                            if let before = HistoryScrollThumb.locate(in: baseline, region: region),
+                               let after = HistoryScrollThumb.locate(in: sample, region: region) {
+                                print("HISTORY_SCROLL_RANGE before=\(before.rows) after=\(after.rows)")
+                            }
+                        }
                         switch try ScrollChangeDetector.stationaryEndpoint(saved: saved, baseline: baseline, final: final,
-                                                                          confirmed: confirmed, region: region) {
+                                                                          confirmed: confirmed, region: region,
+                                                                          allowPinnedEnd: args.oneLine) {
                         case .extendedRange where previousURL.pathExtension == "frame":
+                            logScrollRange(confirmed)
                             endpointConfirmed = true
                             throw SavedFrameError.historyRangeExtended
                         case .extendedRange: break
@@ -214,6 +226,21 @@ extension SavedFrame {
                             endpointConfirmed = true
                             throw CaptureStepCLIError.scrollNoChange(mad)
                         case nil: break
+                        }
+                        if args.oneLine && previousURL.pathExtension == "frame" {
+                            var latest = confirmed
+                            let extended = try await ScrollChangeDetector.waitForDelayedHistoryExtension(
+                                saved: saved, baseline: baseline, first: confirmed, region: region
+                            ) {
+                                latest = try await liveSample()
+                                return latest
+                            }
+                            if extended {
+                                logScrollRange(latest)
+                                print("DELAYED_HISTORY_EXTENSION confirmed by passive snapshots")
+                                endpointConfirmed = true
+                                throw SavedFrameError.historyRangeExtended
+                            }
                         }
                     }
                     throw CaptureStepCLIError.scrollUncertain(mad, adjacent)
@@ -287,6 +314,25 @@ private func runFrameSession() async {
 struct CaptureStepMain {
     static func main() async {
         do {
+            if CommandLine.arguments.dropFirst().first == "--confirm-history-extension" {
+                let paths = CommandLine.arguments.dropFirst(2).map { URL(fileURLWithPath: $0) }
+                guard paths.count == 4 else { throw CaptureStepCLIError.invalidArguments }
+                let saved = try SavedFrame.read(paths[0])
+                let samples = try paths.dropFirst().map { path in
+                    guard let png = CGImageSourceCreateWithURL(path as CFURL, nil),
+                          let image = CGImageSourceCreateImageAtIndex(png, 0, nil) else {
+                        throw SavedFrameError.invalidFrame("history extension evidence cannot be read")
+                    }
+                    return image
+                }
+                if try ScrollChangeDetector.stationaryEndpoint(
+                    saved: saved.image(at: paths[0]), baseline: samples[0], final: samples[1],
+                    confirmed: samples[2], region: saved.region, allowSparseMediaWitness: true, allowPinnedEnd: true
+                ) == .extendedRange {
+                    print("HISTORY_EXTENDED")
+                }
+                return
+            }
             if CommandLine.arguments.dropFirst().first == "--ocr-frames" {
                 let dirs = try JSONDecoder().decode([String].self, from: FileHandle.standardInput.readDataToEndOfFile())
                 for path in dirs {

@@ -32,7 +32,7 @@
 | `schemas/analysis-review-receipt.schema.json` | completed batch、work package 与已审分析产物的发布收据契约 | 改分析发布门禁时 |
 | `schemas/analysis-result.schema.json` | immutable analysis release 的结果索引契约 | 改正式分析结果时 |
 | `src/README.md` | 代码模块职责与依赖方向 | 开始实现或调整模块时 |
-| `src/app/run_capture.py` | 唯一正式采集入口；固定页数诊断、`--full`、`--incremental`、`--history-date` 单日历史补采及其 `--background` 长跑启动 | 改采集/恢复 CLI 时 |
+| `src/app/run_capture.py` | 唯一正式采集入口；固定页数诊断、全量、增量、单日历史补采及其 `--background` 长跑与 `--one-line` 对照 | 改采集/恢复 CLI 时 |
 | `src/app/manage_incremental_checkpoint.py` | 从已完成独立 runtime 为下一次 incremental 创建/查看一次性逐群 checkpoint；不操作 QQ | 历史补采比主 anchor 更新时 |
 | `src/app/run_capture_window.py` | 单个窗口串行补采、守时、让出桌面及日包计时 | 运行连续补采或夜间窗口时 |
 | `src/app/runtime_deadline.py` | 采集与发布共用的截止检查及限时进程组 | 改运行截止或取消边界时 |
@@ -57,6 +57,7 @@
 | `src/normalize/overlap.py` | 相邻页保守去重与 capture→聊天顺序转换 | 改跨页去重/顺序时 |
 | `src/normalize/incremental.py` | 上一 completed anchor 匹配、裁剪与新增消息重编号 | 改增量停止/裁剪时 |
 | `src/store/batch_state.py` | 可恢复 batch/state；新 incremental 创建时可接收已验证的逐群 start-anchor override，创建后仍不可变 | 改恢复点/状态机时 |
+| `src/store/history_day_source.py` | 日期到默认或已选用完整日包的解析及消息哈希核验 | 整合独立日包、判定下一补采日或核对分析来源时 |
 | `src/store/incremental_checkpoint.py` | checkpoint 来源 state/messages hash、canonical tail、base batch 与一次性生效门禁 | 改历史→日常增量接棒时 |
 | `src/store/message_record.py` | message-record 正式运行时校验 | 改消息持久化契约时 |
 | `src/store/message_store.py` | canonical messages.jsonl 原子/幂等持久化 | 改消息库时 |
@@ -70,7 +71,7 @@
 `官方 QQ → 定位目标群/聊天区域 → 只读滚动 → 图像变化检测 → Apple Vision OCR → 结构化候选消息`
 
 ### 规范化与持久化
-`候选消息 → 几何重建 → 相邻屏锚点去重 → 时间顺序整理 → 本地私密消息存储 → 生成 current.md`
+`候选消息 → 几何重建 → 跨屏组装 → 时间顺序整理 → 本地私密消息存储 → 生成 current.md`
 
 ### GPT 分析
 `runtime/inbox/current.md → CodexPro读取 → GPT筛选/归类/摘要 → runtime/reports/ → 必要时用户确认后再进入其它项目`
@@ -79,7 +80,7 @@
 
 - 不因为 Accessibility 读不到正文就升级到注入、Hook、数据库解密或抓密钥。
 - 不把截图/OCR临时结果当永久知识。
-- 不用“单句文本相同”做全局去重；只能利用相邻屏连续序列/明确消息标识去重。
+- 单句文本相同不足以确定消息身份；各采法的去重契约见[规范化规则](docs/rules/normalization.md)。
 - 不把聊天群里的说法直接写进魔兽或其它项目的正式规则。
 - 不把实时浮窗、自动回复、输入框回填等 Jev 功能带入本项目。
 - 不让 GPT 决定滚动次数、重试策略、去重状态机等确定性控制逻辑。
@@ -99,4 +100,4 @@
 | `runtime/` | 私密运行数据；整个目录不进 Git |
 | `runtime/inbox/current.md` | GPT 默认读取的当前分析输入 |
 | `runtime/reports/` | GPT分析结果，本地私密 |
-| `runtime/experiments/` | 隔离的离线试判、评估脚本与结果；不得作为正式裁决来源 |
+| `runtime/experiments/` | 隔离的采集对照、离线试判及结果；按日期选用的完整日包见存储规则 |

@@ -47,6 +47,46 @@ def message_lines(sender: str, time: str, body: str, header_y: float, body_y: fl
 
 
 class BatchAssemblyTests(unittest.TestCase):
+    def test_one_line_mode_joins_edge_text_and_keeps_both_sources(self) -> None:
+        newer = capture_page(0, [
+            ("甲 09:03", 0.78, 0.014), ("新发言", 0.74, 0.022),
+            ("乙 09:02", 0.17, 0.014), ("发言开头", 0.135, 0.022), ("两屏共有的行", 0.103, 0.022),
+        ])
+        older = capture_page(1, [
+            ("两屏共有的行", 0.81, 0.022), ("发言结尾", 0.777, 0.022),
+            ("丙 09:01", 0.6, 0.014), ("旧发言", 0.56, 0.022),
+        ])
+
+        result = assemble_capture_pages([newer, older], one_line=True)
+
+        self.assertEqual([r["content_text"] for r in result.records],
+                         ["旧发言", "发言开头\n两屏共有的行\n发言结尾", "新发言"])
+        self.assertEqual([r["page_index"] for r in result.records[1]["capture_refs"]], [0, 1])
+        self.assertEqual(result.unresolved_fragments, ())
+
+    def test_one_line_mode_keeps_unconfirmed_edges_in_the_fragment_report(self) -> None:
+        newer = capture_page(0, message_lines("甲", "09:03", "新发言", 0.78, 0.74)
+                             + [("乙 09:02", 0.13, 0.014)])
+        older = capture_page(1, [("无法确认发言人", 0.81, 0.022)]
+                             + message_lines("丙", "09:01", "旧发言", 0.6, 0.56))
+
+        result = assemble_capture_pages([newer, older], one_line=True)
+
+        self.assertEqual([r["content_text"] for r in result.records], ["旧发言", "新发言"])
+        self.assertEqual([f.kind for f in result.unresolved_fragments], ["header_only", "top"])
+
+    def test_one_line_mode_deduplicates_only_exact_message_keys(self) -> None:
+        newer = capture_page(0, message_lines("甲", "09:03", "同一个结论", 0.78, 0.74)
+                             + message_lines("甲", "09:03", "同一个结论。", 0.65, 0.61))
+        older = capture_page(1, message_lines("甲", "09:03", "同一个结论", 0.78, 0.74)
+                             + message_lines("乙", "09:02", "旧发言", 0.6, 0.56))
+
+        result = assemble_capture_pages([newer, older], one_line=True)
+
+        self.assertEqual([r["content_text"] for r in result.records], ["旧发言", "同一个结论", "同一个结论。"])
+        self.assertEqual(result.overlap_count, 1)
+        self.assertEqual([r["page_index"] for r in result.records[1]["capture_refs"]], [1, 0])
+
     def test_reverses_pages_and_removes_two_message_overlap(self) -> None:
         newest = capture_page(
             0,

@@ -8,7 +8,7 @@
 | --- | --- |
 | 当前做到哪里、已验证什么、下一步是什么 | `CURRENT.md` |
 | 跨 agent 接续注意事项（不复制当前状态） | `HANDOFF.md` |
-| 项目任务分类与完整运行 SOP | `OPERATING-SOP.md` |
+| 项目任务分类、正式运行与单日留一行对照 | `OPERATING-SOP.md` |
 | 理解整体模块/data flow | `ARCHITECTURE.md` |
 | 当前待办 | `../tasks/todo.md` |
 
@@ -38,7 +38,7 @@
 ## 代码与测试
 
 - `../src/README.md`：正式代码模块边界、依赖方向与当前门禁。
-- `../src/app/run_capture.py`：唯一正式采集入口；固定页数诊断、`--full`、`--incremental`、`--history-date` 单日历史补采及其 `--background` 长跑启动；history-date pending-scroll 恢复也由同一 runner 内部完成。
+- `../src/app/run_capture.py`：唯一采集入口，包含单日历史补采、后台启动及[留一行对照](OPERATING-SOP.md#留一行对照)。
 - `../src/app/manage_incremental_checkpoint.py`：只读已完成独立 runtime，创建/查看下一批 incremental 的一次性逐群 checkpoint；本身不操作 QQ。
 - `../src/app/run_analysis.py`：已审分析产物的正式发布入口；校验 batch/current/canonical/artifact hash，质量门禁通过后 staging render → immutable release → 原子 current 指针 → 最后 `mark_analyzed()`；支持幂等恢复和 release 回滚。
 - `../src/app/serve_analysis.py`：本机 `127.0.0.1` 阅读入口；CSRF/同源门禁下持久化用户“没用 / 存资料库”裁决，不修改 Silver 事实层。
@@ -59,6 +59,7 @@
 - `../src/normalize/overlap.py`：相邻页保守去重与 capture 页方向转换。
 - `../src/normalize/incremental.py`：上一 completed anchor 匹配、裁剪与新增消息重编号。
 - `../src/store/batch_state.py`：可恢复 batch/state；新 incremental 批次创建时支持已验证的逐群 start-anchor override，进入 incomplete 后 start_anchor 仍不可变。
+- `../src/store/history_day_source.py`：按日期解析已选用的完整日包。
 - `../src/store/incremental_checkpoint.py`：checkpoint 的来源 hash/canonical tail/base-batch 校验与一次性生效 owner。
 - `../src/store/message_record.py`：message-record 正式运行时校验。
 - `../src/store/message_store.py`：canonical messages.jsonl 原子/幂等持久化。
@@ -78,10 +79,10 @@
 - `runtime/raw/`：普通 full / incremental 的原始 OCR 批次。
 - `runtime/messages/`：普通 full / incremental 的规范化消息库。
 - `runtime/inbox/current.md`：日常 GPT/CodexPro 唯一默认分析入口。
-- `runtime/history-days/YYYY-MM-DD/`：单日历史补采独立 runtime root；各日自带 raw/messages/inbox/state。
+- `runtime/history-days/YYYY-MM-DD/`：默认单日历史 runtime，也可登记该日选用的完整独立来源。
 - `runtime/reports/`：GPT分析结果。
 - `runtime/analysis-work/system-qa-decisions-v1.json` / `system-qa-overrides-v1.json`：系统判断及撤回状态，与人工裁决分离。
-- `runtime/experiments/`：私密离线评估脚本、输入指纹、逐条预测及报告；当前实验状态见 CURRENT，不供页面正式裁决读取。
+- `runtime/experiments/`：私密采集对照与离线评估。留一行对照的文件位置见[存储规则](rules/storage.md#留一行对照)，其它实验状态见 CURRENT。
 - `runtime/state/`：普通 full / incremental 的采集恢复状态。
 - `runtime/diagnostics/`：显式诊断临时产物与当前历史长跑日志；不作为正式数据源。
 

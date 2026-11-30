@@ -37,15 +37,16 @@ class ReadingBatchTests(unittest.TestCase):
         self.root = Path(self.temp.name)
         self.store = ReadingBatchStore(self.root)
 
-    def release(self, day: str, before: list[dict], after: list[dict], *, system_discard: bool = False) -> str:
-        bid = 'history-' + day.replace('-', '') + '-full'
+    def release(self, day: str, before: list[dict], after: list[dict], *, system_discard: bool = False,
+                capture_runtime: str | None = None, batch_id: str | None = None) -> str:
+        bid = batch_id or 'history-' + day.replace('-', '') + '-full'
         rid = 'ar-test-' + bid
         directory = self.root / 'runtime/analysis/releases' / rid
         baseline = self.root / 'runtime/analysis-work/batches' / bid / 'baseline/knowledge-display-projection-v1.json'
         write(baseline, projection(before))
         write(directory / 'display_projection.json', projection(after))
         source = {'batch_id': bid, 'current_sha256': 'a' * 64, 'message_count': 3,
-                  'canonical_batch_sha256': 'b' * 64, 'capture_runtime': f'runtime/history-days/{day}'}
+                  'canonical_batch_sha256': 'b' * 64, 'capture_runtime': capture_runtime or f'runtime/history-days/{day}'}
         work = {'schema_version': '1', 'status': 'analysis_work_prepared', 'batch_id': bid, 'source': source,
                 'baseline_artifacts': {'display_projection': {'path': 'runtime/analysis-work/knowledge-display-projection-v1.json', 'sha256': sha256_file(baseline)}}}
         write(directory / 'analysis-work-package-v1.json', work)
@@ -73,6 +74,23 @@ class ReadingBatchTests(unittest.TestCase):
 
     def publish(self, bid: str, days: list[str], runs: list[str]) -> dict:
         return publish_reading_batch(self.root, reading_batch_id=bid, expected_days=days, run_ids=runs, now='2026-11-13T00:00:00Z')
+
+    def test_one_line_release_must_use_selected_date_source(self) -> None:
+        day, batch = "2026-10-31", "history-20261031-one-line"
+        relative = "runtime/experiments/history-one-line/2026-10-31-recheck2"
+        bundle = self.root / relative
+        items = bundle / "messages/messages.jsonl"
+        items.parent.mkdir(parents=True)
+        items.write_text("{}\n")
+        write(bundle / "state/batch-state.json", {"batch_id": batch, "status": "analyzed", "pending_capture": None})
+        run = self.release(day, [], [qa(1)], capture_runtime=relative, batch_id=batch)
+        with self.assertRaisesRegex(ReadingBatchError, "exact history-day lineage"):
+            self.publish("unselected", [day], [run])
+        write(self.root / f"runtime/history-days/{day}/selected-source.json", {
+            "schema_version": 1, "date": day, "batch_id": batch,
+            "capture_runtime": relative.removeprefix("runtime/"), "messages_sha256": sha256_file(items),
+        })
+        self.assertEqual(self.publish("selected", [day], [run])["qa_count"], 1)
 
     def test_exact_id_delta_includes_discard_and_frozen_evidence(self) -> None:
         old = qa(1)

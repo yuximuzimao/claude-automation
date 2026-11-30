@@ -269,7 +269,10 @@ def visible_history_date(page: dict) -> date | None:
         box = block.bbox
         if (region.x <= box.x <= region.x + .03 * region.width
                 and region.max_y - .10 * region.height <= box.mid_y <= region.max_y):
-            parsed = _date_context(block.text, page["captured_at"])
+            text = block.text.strip()
+            if text.endswith(".") and (absolute := DATE_RE.fullmatch(text[:-1])) and absolute.group(1):
+                text = text[:-1]
+            parsed = _date_context(text, page["captured_at"])
             if parsed is not None:
                 dates.add(parsed)
     return dates.pop() if len(dates) == 1 else None

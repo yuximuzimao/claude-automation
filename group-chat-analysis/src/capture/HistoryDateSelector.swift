@@ -261,11 +261,13 @@ struct HistoryDateSelector {
         }
     }
 
-    private static func chatAreaContainsDate(_ blocks: [CaptureOCRBlock], _ slashDate: String) -> Bool {
+    static func chatAreaContainsDate(_ blocks: [CaptureOCRBlock], _ slashDate: String) -> Bool {
         blocks.contains { block in
             let centerX = block.bbox.x + block.bbox.width / 2.0
             let centerY = block.bbox.y + block.bbox.height / 2.0
-            return centerX < 0.20 && centerY > 0.80 && centerY < 0.88 && compact(block.text) == slashDate
+            let text = compact(block.text)
+            return centerX < 0.20 && centerY > 0.80 && centerY < 0.88
+                && (text == slashDate || text == slashDate + ".")
         }
     }
 

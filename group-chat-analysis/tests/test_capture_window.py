@@ -51,9 +51,9 @@ class CaptureWindowTests(unittest.TestCase):
         window.write(self.root/"config/local.json",{"groups":[{"group_key":window.GROUP,"history_title":"test"}],"scroll_pixels":630})
         return state
 
-    def finish_day(self, day, pages=1):
-        root = self.days / str(day)
-        batch = f"history-{day:%Y%m%d}-full"
+    def finish_day(self, day, pages=1, *, runtime=None, batch_id=None):
+        root = runtime or self.days / str(day)
+        batch = batch_id or f"history-{day:%Y%m%d}-full"
         raw = root / "raw" / batch / window.GROUP
         raw.mkdir(parents=True, exist_ok=True)
         for i in range(pages):
@@ -69,6 +69,27 @@ class CaptureWindowTests(unittest.TestCase):
             dict(batch_id=batch, group_key=window.GROUP, sequence=0, message_date=str(day)))+"\n")
         (root / "inbox").mkdir()
         (root / "inbox/current.md").write_text(f"# inbox\n\nbatch_id: {batch}\nmessage_count: 1\n")
+
+    def test_selected_day_skips_its_original_incomplete_capture(self):
+        original = self.seed_pending(self.first)
+        root = self.days.parent / "experiments/history-one-line" / str(self.first)
+        batch = f"history-{self.first:%Y%m%d}-one-line"
+        self.finish_day(self.first, pages=3, runtime=root, batch_id=batch)
+        marker = self.days / str(self.first) / "selected-source.json"
+        window.write(marker, {
+            "schema_version": 1, "date": str(self.first), "batch_id": batch,
+            "capture_runtime": root.relative_to(self.days.parent).as_posix(),
+            "messages_sha256": hashlib.sha256((root / "messages/messages.jsonl").read_bytes()).hexdigest(),
+        })
+        self.finish_day(self.last)
+        with patch.object(window, "capture_day", side_effect=AssertionError("would recapture a complete day")):
+            window.run(self.after, self.last, self.until, self.logdir)
+        self.assertEqual(window.verify_day(self.first, window.state_for(self.first)), (3, 1))
+        self.assertEqual(window.read(marker.parent / "state/batch-state.json"), original)
+        with (root / "messages/messages.jsonl").open("a") as handle:
+            handle.write("\n")
+        with self.assertRaisesRegex(ValueError, "selected messages changed"):
+            window.state_for(self.first)
 
     def test_skips_prior_verified_day_and_resumes_at_first_incomplete(self):
         self.finish_day(self.first)

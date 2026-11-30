@@ -27,7 +27,7 @@
 
 这类测试应该可重复、无需启动 QQ。
 
-单日截图的候选准入、对重复/局部位移的拒绝、崩溃前后页槽以及清图后的接缝审计见 `test_frame_admission.py`；画面关系的反例见 `test_pending_scroll_recovery.py`。Swift 纯测试入口可用 `--replay-endpoint <已存截图包> <失败图对目录> <确认帧PNG>` 离线核对真实的末端或范围扩展。
+默认单日采法的候选准入、对重复/局部位移的拒绝、崩溃前后页槽以及清图后的接缝审计见 `test_frame_admission.py`。留一行对照的边缘组装、精确去重、分片预览和五次日末确认见 `test_assemble.py`、`test_runtime_runner.py`。画面关系的反例见 `test_pending_scroll_recovery.py`。Swift 纯测试入口可用 `--replay-endpoint <已存截图包> <失败图对目录> <确认帧PNG>` 离线核对真实的末端或范围扩展。
 
 单日采集循环的离线故障注入见 `test_inline_scroll_recovery.py`。通过正式入口模拟截图进程状态码、离线识字和滚轮，核对基准消息库及收件箱、旧截图进程关闭、新进程重读、同页恢复上限、末端连续计数和失败现场保留。
 
@@ -89,5 +89,5 @@ GPT分析属于后续独立验收，不用“摘要看起来不错”代替采�
 - `test_system_qa_decisions.py`：系统指纹失效、重复/时效校验、撤回独立持久化、旧页指纹拒绝及真实renderer JavaScript人工优先契约。
 
 - `test_reading_batches.py`：真实lineage新增差集、三日完整切换、旧批留存、seen独立与父Silver冻结上下文。
-- `test_capture_window.py`：窗口起止、跳过已完成日期、局部恢复、单页配置约束及售后避让。
+- `test_capture_window.py`：窗口起止、跳过已完成日期、局部恢复、单页配置约束及售后避让；与阅读批试验共同覆盖已登记独立日包的补采跳过、来源哈希与阅读血缘。
 - `test_runtime_deadline.py`：时钟回拨、子孙进程组截止保留 pending、过期发布拒绝。

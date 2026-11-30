@@ -8,6 +8,7 @@ import unittest
 from src.normalize.page_reconstruct import (
     PageReconstructionError,
     reconstruct_page,
+    visible_history_date,
 )
 
 
@@ -41,6 +42,14 @@ def page(blocks: list[dict], *, region_y: float = 0.10, region_height: float = 0
 
 
 class PageReconstructTests(unittest.TestCase):
+    def test_fixed_history_date_accepts_one_trailing_ocr_period(self) -> None:
+        label = raw_block(0, "2026/11/01.", 0.01, 0.82, 0.06, 0.014)
+        self.assertEqual(visible_history_date(page([label])), date(2026, 11, 1))
+        add = raw_block(1, "2026/11/02.", 0.012, 0.82, 0.06, 0.014)
+        self.assertIsNone(visible_history_date(page([label, add])))
+        self.assertIsNone(visible_history_date(page([raw_block(0, "2026/11/01.", 0.01, 0.42, 0.06, 0.014)])))
+        self.assertIsNone(visible_history_date(page([raw_block(0, "2026/11/01..", 0.01, 0.82, 0.06, 0.014)])))
+
     def test_reconstructs_headers_bodies_and_edge_fragments(self) -> None:
         blocks = [
             raw_block(0, "2026/01/01", 0.01, 0.82, 0.06, 0.014),

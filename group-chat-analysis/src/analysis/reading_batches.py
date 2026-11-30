@@ -17,6 +17,7 @@ import re
 from typing import Iterator
 
 from src.app.runtime_deadline import check_environment_deadline
+from src.store.history_day_source import history_day_source
 
 from .analysis_release import sha256_file, sha256_json, sha256_path, write_json_atomic
 from .knowledge_display_projection import PROJECTION_STATUS, _validate_qa
@@ -87,13 +88,23 @@ def _release_delta(project_root: Path, run_id: str) -> dict:
     batch_id = _identifier(result.get("batch_id"))
     source = result.get("source") or {}
     capture_runtime = str(source.get("capture_runtime") or "")
-    match = re.fullmatch(r"runtime/history-days/(\d{4}-\d{2}-\d{2})", capture_runtime)
-    if not match or source.get("batch_id") != batch_id:
+    if source.get("batch_id") != batch_id:
         raise ReadingBatchError("release lacks exact history-day lineage")
-    day = match.group(1)
-    date.fromisoformat(day)
-    if batch_id != f"history-{day.replace('-', '')}-full":
-        raise ReadingBatchError("history-day batch ID/date mismatch")
+    default = re.fullmatch(r"runtime/history-days/(\d{4}-\d{2}-\d{2})", capture_runtime)
+    selected = re.fullmatch(r"history-(\d{4})(\d{2})(\d{2})-one-line", batch_id)
+    try:
+        if default:
+            chosen_day = date.fromisoformat(default[1])
+        elif selected:
+            chosen_day = date(*(int(part) for part in selected.groups()))
+        else:
+            raise ValueError("history-day batch ID/date mismatch")
+        bundle, chosen_batch = history_day_source(project_root / "runtime", chosen_day)
+        if batch_id != chosen_batch or capture_runtime != bundle.relative_to(project_root).as_posix():
+            raise ValueError("release source was not selected for the date")
+        day = chosen_day.isoformat()
+    except (OSError, ValueError) as exc:
+        raise ReadingBatchError("release lacks exact history-day lineage") from exc
     quality = result.get("quality") or {}
     if quality.get("errors") != 0 or quality.get("result") not in {"PASS", "PASS_WITH_WARNINGS"}:
         raise ReadingBatchError("release quality did not pass")

@@ -47,6 +47,7 @@ class FullCaptureConfig:
     short_step_page: int | None = None
     short_step_pixels: int | None = None
     origin_pending_page: int | None = None
+    one_line: bool = False
 
 
 HistoryOpener = Callable[[GroupTarget], None]
@@ -146,6 +147,11 @@ class FullCaptureRunner:
 
     def run(self) -> CaptureRunResult:
         state = self.state_store.load()
+        if self.config.one_line:
+            if self.config.history_date is None:
+                raise RecoveryRequired("one-line capture requires a history date")
+            if state is not None and state["batch_id"] != self.config.batch_id:
+                raise RecoveryRequired("one-line capture requires its own batch state")
         expected_groups = {target.group_key for target in self.config.groups}
         if self.config.history_date is not None and len(expected_groups) != 1:
             raise RecoveryRequired(
@@ -255,6 +261,7 @@ class FullCaptureRunner:
                 short_step_page=self.config.short_step_page,
                 short_step_pixels=self.config.short_step_pixels,
                 defer_ocr=True,
+                one_line=self.config.one_line,
             ),
             step_executor=self.step_executor,
             now=self.now,

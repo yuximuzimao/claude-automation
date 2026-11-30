@@ -2,11 +2,12 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, replace
+from dataclasses import asdict, dataclass, replace
 from datetime import datetime, timezone
 import argparse
 import hashlib
 import json
+from math import ceil, floor
 import os
 from pathlib import Path
 import shutil
@@ -16,20 +17,21 @@ import tempfile
 import time
 from typing import Callable
 
-from src.app.saved_frames import (FrameSession, candidate_attempt, capture_owner, has_page,
+from src.app.saved_frames import (FrameSession, _sync_dir, candidate_attempt, capture_owner, has_page, one_line_bottom_is_complete,
                                   publish_candidate, read_receipt, remove_processed_candidates, retain_seam)
 from src.app.runtime_deadline import Deadline, check_environment_deadline
 
 from src.app.pending_scroll_recovery import (
     RecoveryViewport, SavedPagePositions, fingerprint_distance, raw_pages_same_view, unique_rewind_anchor,
-    SAME_VIEW_MAX_DISTANCE,
+    SAME_VIEW_MAX_DISTANCE, _fixed_header_end,
 )
 from src.app.swift_sources import CAPTURE_STEP_SOURCES
-from src.normalize.assemble import assemble_capture_pages
+from src.normalize.assemble import AssembledBatch, assemble_capture_pages
 from src.normalize.incremental import find_anchor_end, reindex_new_records_after_anchor
 from src.normalize.page_reconstruct import page_text_signature, validate_capture_page, visible_history_date
 from src.store import BatchStateStore, MessageStore, StateError
 from src.store.finalize import finalize_batch, finalize_incremental_batch
+from src.store.history_day_source import history_day_source
 
 
 class CaptureRunError(RuntimeError):
@@ -95,6 +97,10 @@ class CaptureRunConfig:
     defer_ocr: bool = False
     short_step_page: int | None = None
     short_step_pixels: int | None = None
+    one_line: bool = False
+
+
+ONE_LINE_OVERLAP_POINTS = 40
 
 
 @dataclass(frozen=True)
@@ -209,11 +215,22 @@ class CaptureRunner:
                 self.config.max_new_pages is not None
                 and new_pages >= self.config.max_new_pages
             ):
+                messages = 0
+                if self.config.one_line:
+                    self._release_desktop()
+                    self._process_saved_frames()
+                    records, _ = self._assemble_all_groups(state)
+                    self._write_one_line_report(self.runtime_root / "one-line-preview.json", {
+                        "batch_id": self.config.batch_id,
+                        "pages": self._captured_pages(state),
+                        "messages": records,
+                    })
+                    messages = len(records)
                 return CaptureRunResult(
                     batch_id=self.config.batch_id,
                     status="incomplete",
                     pages=self._captured_pages(state),
-                    messages=0,
+                    messages=messages,
                     current_path=self.current_path,
                     new_pages=new_pages,
                 )
@@ -470,6 +487,38 @@ class CaptureRunner:
             raise RecoveryRequired("live probe could not verify the selected history date; pending preserved")
         return raw
 
+    def _confirm_extension_before_rewind(self, first: Path, index: int) -> bool:
+        pending = self.state_store.load()["pending_capture"]
+        started_at = datetime.fromisoformat(pending["started_at"])
+        failure = None
+        for path in (self.raw_dir / "scroll-failures").glob(f"page-{index:06d}-*/comparison.json"):
+            evidence = json.loads(path.read_text(encoding="utf-8"))
+            observed_at = datetime.fromisoformat(evidence["observedAt"])
+            if observed_at >= started_at and (failure is None or observed_at > failure[0]):
+                failure = (observed_at, path.parent / "before.png")
+        if failure is None or not failure[1].is_file():
+            return False
+        saved = self._page_path(index - 1).with_suffix(".frame")
+        command = [str(self._capture_step_binary or self._build_capture_step()), "--confirm-history-extension",
+                   str(saved), str(failure[1])]
+        previous = first
+        for attempt in range(1, 4):
+            check_environment_deadline()
+            time.sleep(.3)
+            sample = first.parent / f"extension-confirm-{attempt}-{index:06d}.json"
+            self.step_executor(self.config, "current", index, sample, None)
+            self._load_recovery_probe(sample, index)
+            bound = Deadline.from_environment()
+            result = subprocess.run(
+                [*command, str(previous.with_suffix(".png")), str(sample.with_suffix(".png"))],
+                cwd=self.project_root, check=True, capture_output=True, text=True,
+                timeout=bound.remaining() if bound else None,
+            )
+            if result.stdout.strip() == "HISTORY_EXTENDED":
+                return True
+            previous = sample
+        return False
+
     def _recover_from_saved_images(self, durable_pages: dict, probe_dir: Path, pending_index: int, prior_pair=(), origin=None) -> None:
         last = pending_index - 1
         columns = SavedPagePositions.columns(durable_pages[last])
@@ -522,6 +571,9 @@ class CaptureRunner:
         self.step_executor(self.config, "current", index, path, None)
         view = read_probe(path, index)
         raw = self._load_recovery_probe(path, index)
+        if origin is None and self.config.one_line and self._confirm_extension_before_rewind(path, pending_index):
+            print(f"DELAYED_HISTORY_EXTENSION_AT_RECOVERY page={pending_index}", flush=True)
+            return
         anchor = None
         if origin:
             if not bound_to(view, raw, *saved_page(0)):
@@ -834,7 +886,8 @@ class CaptureRunner:
         page_count = 0
         for group_key in self.batch_group_keys:
             pages = self._load_recorded_pages(state, group_key=group_key)
-            assembled = assemble_capture_pages(pages)
+            assembled = (self._assemble_one_line_pages(pages, group_key, state["status"])
+                         if self.config.one_line else assemble_capture_pages(pages))
             expected = self.config.expected_message_date
             if expected:
                 # A date-only image page produces no canonical record to audit.
@@ -852,8 +905,71 @@ class CaptureRunner:
                     state["groups"][group_key]["start_anchor"],
                 )
             records.extend(group_records)
+            if self.config.one_line:
+                self._write_one_line_report(self._raw_dir(group_key) / "unresolved-fragments.json", {
+                    "batch_id": assembled.batch_id,
+                    "group_key": group_key,
+                    "fragments": [asdict(fragment) for fragment in assembled.unresolved_fragments],
+                })
             page_count += len(pages)
         return records, page_count
+
+    def _assemble_one_line_pages(self, pages: list[dict], group_key: str, status: str) -> AssembledBatch:
+        proof_path = self._raw_dir(group_key) / "confirmed-bottom-edges.json"
+        proofs = {}
+        if proof_path.exists():
+            saved = json.loads(proof_path.read_text(encoding="utf-8"))
+            if saved.get("batch_id") != self.config.batch_id or saved.get("group_key") != group_key:
+                raise RecoveryRequired("bottom-edge proof belongs to another batch or group")
+            proofs = saved["raw_sha256_pairs"]
+        original_count = len(proofs)
+
+        def confirm_bottom(bottom, following):
+            index = bottom.page_index
+            first = self._page_path(index)
+            second = self._page_path(following.page_index)
+            key = str(index)
+            frames = (first.with_suffix(".frame"), second.with_suffix(".frame"))
+            if key not in proofs and (status != "incomplete" or not all(f.is_dir() for f in frames)):
+                return False
+            hashes = [hashlib.sha256(path.read_bytes()).hexdigest() for path in (first, second)]
+            if key in proofs:
+                if proofs[key] != hashes:
+                    raise RecoveryRequired(f"bottom-edge proof no longer matches raw pages at {index}")
+                return True
+            meta = read_receipt(first, self.config.batch_id, group_key, index, self.config.expected_title)
+            read_receipt(second, self.config.batch_id, group_key, following.page_index, self.config.expected_title)
+            window = meta["window"]
+            native_scale = window["capture_size_pixels"]["height"] / window["frame_points"]["height"]
+            shift = round(self._one_line_wheel(frames[0], following.page_index) * native_scale)
+            if not one_line_bottom_is_complete(*frames, meta["region"], bottom.bbox.y, following.bbox.max_y, shift):
+                return False
+            proofs[key] = hashes
+            return True
+
+        result = assemble_capture_pages(pages, one_line=True, confirm_bottom=confirm_bottom)
+        if len(proofs) != original_count:
+            self._write_one_line_report(proof_path, {
+                "batch_id": self.config.batch_id,
+                "group_key": group_key,
+                "raw_sha256_pairs": proofs,
+            })
+        return result
+
+    @staticmethod
+    def _write_one_line_report(path: Path, report: dict) -> None:
+        with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=path.parent, delete=False) as output:
+            temporary = Path(output.name)
+            try:
+                json.dump(report, output, ensure_ascii=False, indent=2)
+                output.write("\n")
+                output.flush()
+                os.fsync(output.fileno())
+                output.close()
+                temporary.replace(path)
+                _sync_dir(path.parent)
+            finally:
+                temporary.unlink(missing_ok=True)
 
     def _capture_time(self, raw: Path, index: int) -> str:
         if raw.with_suffix(".frame").is_dir():
@@ -1103,6 +1219,39 @@ class CaptureRunner:
             raise CaptureRunError("max_new_pages must be at least one when provided")
         if self.config.scroll_pixels <= 0:
             raise CaptureRunError("scroll_pixels must be positive")
+        if self.config.one_line and (
+            not self.config.expected_message_date or not self.config.defer_ocr or
+            self.config.batch_kind != "capture" or self.config.short_step_page is not None
+        ):
+            raise CaptureRunError("one-line mode requires an independent single-day screenshot capture")
+
+    def _one_line_wheel(self, previous: Path | None, index: int) -> int:
+        from PIL import Image
+
+        if previous is None or previous.suffix != ".frame":
+            raise CapturePreScrollRejected("one-line rolling requires the previous screenshot")
+        meta = read_receipt(previous, self.config.batch_id, self.config.group_key, index - 1, self.config.expected_title)
+        region = meta["region"]
+        window = meta["window"]
+        width = window["capture_size_pixels"]["width"]
+        height = window["capture_size_pixels"]["height"]
+        # Measure the readable pane, excluding the fixed date strip and the OCR bottom inset.
+        pane = (
+            floor(region["x"] * width),
+            floor((1 - region["y"] - region["height"]) * height),
+            ceil((region["x"] + region["width"]) * width),
+            floor((1 - region["y"]) * height),
+        )
+        with Image.open(previous / "frame.png") as source:
+            image = source.convert("RGBA")
+            top = _fixed_header_end(image, image, pane, pane)
+        if top is None:
+            top = pane[1] + ceil((pane[3] - pane[1]) / 10)
+        points_per_pixel = window["frame_points"]["height"] / height
+        step = floor((pane[3] - top) * points_per_pixel) - ONE_LINE_OVERLAP_POINTS
+        if step < 1:
+            raise CapturePreScrollRejected("the readable pane is too short for a one-line scroll")
+        return step
 
     @staticmethod
     def _admission_view(path: Path, meta: dict, columns: tuple[int, int]) -> RecoveryViewport:
@@ -1252,7 +1401,12 @@ class CaptureRunner:
             command.extend(["--save-recovery-evidence", "true"])
         check_environment_deadline()
         if photo:
-            if mode == "scroll" and config.expected_message_date:
+            if mode == "scroll" and config.one_line:
+                pixels = self._one_line_wheel(previous, page_index)
+                command[command.index("--scroll-pixels") + 1] = str(pixels)
+                command.extend(["--one-line", "true"])
+                print(f"ONE_LINE_SCROLL page={page_index} pixels={pixels}", flush=True)
+            if mode == "scroll" and config.expected_message_date and not config.one_line:
                 code, detail = self._capture_admitted_frame(command, config, page_index, output, previous)
             else:
                 if self._frame_session is None:
@@ -1309,8 +1463,20 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--scroll-pixels", type=int, default=630)
     parser.add_argument("--runtime-root", type=Path, default=Path("runtime"))
     parser.add_argument("--history-date", help="single-group full capture for one QQ history date (YYYY-MM-DD)")
+    parser.add_argument("--one-line", action="store_true", help="use a one-line overlap in an isolated history-date comparison")
     parser.add_argument("--background", action="store_true", help="run history-date capture detached and return immediately")
     args = parser.parse_args()
+    if args.one_line and (
+        not args.history_date or args.background or args.reacquire_date_origin is not None
+        or args.expect_pending_page is not None or args.batch_id is not None
+    ):
+        parser.error("--one-line requires a foreground --history-date with its own batch")
+    if args.one_line and args.runtime_root != Path("runtime"):
+        project = Path(__file__).resolve().parents[2]
+        isolated = (project / "runtime/experiments/history-one-line").resolve()
+        runtime = (project / args.runtime_root).resolve()
+        if runtime == isolated or not runtime.is_relative_to(isolated):
+            parser.error("--one-line runtime must be inside runtime/experiments/history-one-line/")
     if args.defer_ocr and (args.full or args.incremental):
         parser.error("--defer-ocr is for bounded diagnostics; history-date already saves frames")
     if args.reacquire_date_origin is not None and (not args.history_date or args.reacquire_date_origin < 1
@@ -1330,12 +1496,17 @@ def parse_args() -> argparse.Namespace:
         except ValueError:
             parser.error("--history-date must be YYYY-MM-DD")
         args.full = True
+        one_line_batch = f"history-{args.history_date.replace('-', '')}-one-line"
+        if not args.one_line and args.batch_id == one_line_batch:
+            parser.error("one-line batches require --one-line")
         if args.batch_id is None:
-            args.batch_id = f"history-{args.history_date.replace('-', '')}-full"
+            suffix = "one-line" if args.one_line else "full"
+            args.batch_id = f"history-{args.history_date.replace('-', '')}-{suffix}"
         if args.runtime_root == Path("runtime"):
-            args.runtime_root = Path("runtime/history-days") / args.history_date
+            parent = "runtime/experiments/history-one-line" if args.one_line else "runtime/history-days"
+            args.runtime_root = Path(parent) / args.history_date
         if args.max_new_pages is None:
-            args.max_new_pages = 1000
+            args.max_new_pages = 20 if args.one_line else 1000
     else:
         if args.batch_id is None:
             parser.error("--batch-id is required unless --history-date is used")
@@ -1411,6 +1582,13 @@ def main() -> None:
     project_root = Path(__file__).resolve().parents[2]
     args = parse_args()
     try:
+        if args.history_date and not args.one_line:
+            day = datetime.fromisoformat(args.history_date).date()
+            standard = project_root / "runtime/history-days" / args.history_date
+            if (project_root / args.runtime_root).resolve() == standard.resolve():
+                source, batch = history_day_source(project_root / "runtime", day)
+                if source != standard:
+                    raise CaptureRunError(f"{day} already has a selected completed capture at {source} ({batch})")
         if args.background:
             pid, log_path = start_history_background(project_root, args)
             print(f"STARTED history_date={args.history_date} pid={pid} log={log_path}")
@@ -1453,6 +1631,8 @@ def main() -> None:
                     config = replace(default_config, short_step_page=args.expect_pending_page, short_step_pixels=config.scroll_pixels)
                 if args.reacquire_date_origin is not None:
                     config = replace(config, origin_pending_page=args.reacquire_date_origin)
+                if args.one_line:
+                    config = replace(config, one_line=True)
                 if args.incremental:
                     from .incremental_capture import IncrementalCaptureRunner
 

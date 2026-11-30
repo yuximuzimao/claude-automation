@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from contextlib import contextmanager
+from collections import Counter
 import fcntl
 import hashlib
 import json
@@ -13,6 +14,7 @@ import select
 import subprocess
 import struct
 from datetime import datetime
+from math import ceil, floor
 from pathlib import Path
 
 from src.app.runtime_deadline import Deadline
@@ -55,6 +57,58 @@ def read_receipt(raw: Path, batch: str, group: str, index: int, title: str | Non
         raise ValueError(f"screenshot checksum mismatch: {frame}")
     _bound_seam(frame, meta)
     return meta
+
+
+def one_line_bottom_is_complete(previous: Path, following: Path, region: dict,
+                                 last_line_y: float, next_header_y: float, expected_shift: int) -> bool:
+    """Confirm an ambiguous bottom message using the matching pixels and the following blank gap."""
+    from PIL import Image
+    from src.app.pending_scroll_recovery import _fixed_header_end
+
+    with Image.open(previous / "frame.png") as first, Image.open(following / "frame.png") as second:
+        a, b = first.convert("RGBA"), second.convert("RGBA")
+    if a.size != b.size:
+        return False
+    width, height = a.size
+    pane = (floor(region["x"] * width), floor((1 - region["y"] - region["height"]) * height),
+            ceil((region["x"] + region["width"]) * width), floor((1 - region["y"]) * height))
+    top = _fixed_header_end(a, b, pane, pane)
+    if top is None:
+        return False
+    left, right = pane[0] + ceil((pane[2] - pane[0]) * .014), pane[2] - 3
+    bottom = pane[3]
+    last = ceil((1 - last_line_y) * height)
+    header = floor((1 - next_header_y) * height)
+    if not top < header <= top + (bottom - top)//5 or last > bottom - 2:
+        return False
+
+    # A repeated or blank strip is insufficient even if it equals the expected image.
+    body = b.crop((left, top, right, bottom))
+    stride = body.width * 4
+    raster = body.tobytes()
+    rows = Counter(raster[i:i+stride] for i in range(0, len(raster), stride))
+    matches = 0
+    for shift in range(expected_shift - 2, expected_shift + 3):
+        height_shared = bottom - (top + shift)
+        tail = last - shift
+        if not 0 < shift or height_shared < 20 or not top + 3 <= tail < min(top + height_shared, header - 4):
+            continue
+        reference = a.crop((left, top + shift, right, bottom))
+        shared = b.crop((left, top, right, top + height_shared))
+        if reference.tobytes() != shared.tobytes():
+            continue
+        anchors = 0
+        for row in range(top, tail):
+            start = (row - top)*stride
+            packed = raster[start:start+stride]
+            if rows[packed] == 1 and max(packed[::4]) - min(packed[::4]) >= 48:
+                anchors += 1
+        if anchors < 4:
+            continue
+        low, high = b.crop((left, tail + 2, right, header - 1)).convert("L").getextrema()
+        if high - low <= 18:
+            matches += 1
+    return matches == 1
 
 
 def _sync_dir(directory: Path) -> None:

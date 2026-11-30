@@ -278,6 +278,31 @@ private func testLazyHistoryExtension() throws {
     }
 }
 
+private func testDelayedHistoryExtensionNeedsTwoMatchingSamples() async throws {
+    let pane = CaptureBBox(x: 0, y: 0.05, width: 0.8, height: 0.9)
+    let start = try imageWithScrollbar([157..<177], landmarkOffset: 0)
+    let expanded = try imageWithScrollbar([151..<173], landmarkOffset: 0)
+    let moved = try imageWithScrollbar([151..<173], landmarkOffset: 3)
+    let pinned = try imageWithScrollbar([152..<177], landmarkOffset: 0)
+    let pinnedMoved = try imageWithScrollbar([152..<177], landmarkOffset: 3)
+    let extendedTowardBottom = try imageWithScrollbar([152..<179], landmarkOffset: 0)
+    for (samples, expected) in [([start, start, expanded, expanded], true),
+                                ([start, start, pinned, pinned], true),
+                                ([start, start, pinnedMoved, pinnedMoved], false),
+                                ([start, start, extendedTowardBottom, extendedTowardBottom], false),
+                                ([start, expanded, start, expanded], false),
+                                ([start, start, moved, moved], false)] {
+        var next = 0
+        let result = try await ScrollChangeDetector.waitForDelayedHistoryExtension(
+            saved: start, baseline: start, first: start, region: pane, attempts: samples.count, interval: 0
+        ) {
+            defer { next += 1 }
+            return samples[next]
+        }
+        try expect(result == expected, "only two stable extended samples at the original position may resume")
+    }
+}
+
 private func testStationaryContentWithLocalDynamics() throws {
     let region = CaptureBBox(x: 0, y: 0.05, width: 0.8, height: 0.9)
     let saved = try imageWithScrollbar([157..<177], landmarkOffset: 0, media: 50)
@@ -300,6 +325,18 @@ private func testStationaryContentWithLocalDynamics() throws {
     }
     let obstruction = try imageWithScrollbar([151..<173], landmarkOffset: 0, media: 220, cover: true)
     let onePixel = try imageWithScrollbar([151..<173], landmarkOffset: 0, changedPixel: (55,116), media: 220)
+    let sparseBefore = try imageWithScrollbar([157..<177], landmarkOffset: 0, media: 100,
+                                               divider: (69..<73, 28..<30, 50))
+    func late(_ prior: CGImage, _ first: CGImage, _ second: CGImage) throws -> ScrollChangeDetector.StationaryEndpoint? {
+        try ScrollChangeDetector.stationaryEndpoint(saved: saved, baseline: prior, final: first, confirmed: second,
+                                                   region: region, allowSparseMediaWitness: true)
+    }
+    guard try check(saved, sparseBefore, final, confirm) == nil,
+          try late(sparseBefore, final, confirm) == .extendedRange,
+          try late(sparseBefore, final, onePixel) == nil,
+          try late(sparseBefore, masked1, masked2) == nil else {
+        throw TestFailure.failed("late expansion permits tiny animated gaps but rejects wider or static changes")
+    }
     let repeated = try imageWithScrollbar([157..<177], landmarkOffset: 0, periodic: true)
     let dual = try imageWithScrollbar([30..<54,157..<177], landmarkOffset: 0)
     guard try check(saved,baseline,final,obstruction) == nil, try check(saved,baseline,final,onePixel) == nil,
@@ -919,6 +956,7 @@ struct CapturePureTestsMain {
             try testScrollAnchorOnImagePage()
             try await testUniformImageDoesNotEndHistory()
             try testLazyHistoryExtension()
+            try await testDelayedHistoryExtensionNeedsTwoMatchingSamples()
             try testStationaryContentWithLocalDynamics()
             try testEdgeDividerTopology()
             try testPeriodicHiddenEndpoint()
