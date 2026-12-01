@@ -4,6 +4,10 @@
 
 当前状态：`../CURRENT.md`；使用入口：`../../README.md`。长期业务约束：`../2026-07-23-package-rule-foundation.md`。
 
+## 2026-12-01 审单待办精简与批量审单范围确认
+
+- [阶段归档](2026-12-01-order-review-scope-cleanup/neat-handoff.md)：三项用户待办、已确认完成事项、批量审单现役边界与迁出的历史活动研究。
+
 ## 2026-11-30 ERP 拆后来源核验与试用
 
 - [阶段归档](2026-11-30-split-source-verification/neat-handoff.md)记录展开明细的来源号纠正、同款不同子单的回归、三笔正式浮窗实单及耗时。现行流程见[执行关卡](../rules/erp-execution.md#拆后核验与普通审核)。
@@ -68,7 +72,7 @@
 
 - [NEAT交接](2026-10-11-project-direction-and-step-scripts/neat-handoff.md)：三种工具分工、装箱辅助目标、历史资料核对与前置准备/活动执行的区别、完整规则覆盖、赠品分类和逐环节脚本方向。
 - `2026-10-11-project-direction-and-step-scripts/audit-inventory.json`：本轮Markdown职责盘点、已读范围、处置与文档校验记录。
-- 分类入口进入唯一项目总SOP `../OPERATING-SOP.md`；活动规则进入`../rules/activity-batch.md`，装箱规则进入`../rules/packing-assistance.md`。下次接手任务只看`../../tasks/todo.md`，从现有资料与历史子订单核对开始。本轮未进行真实ERP操作或开发脚本。
+- 分类入口进入唯一项目总SOP `../OPERATING-SOP.md`；活动研究当时归入原活动批量 owner（现役入口已更名为 `../rules/batch-review.md`），装箱规则进入`../rules/packing-assistance.md`。当时计划从现有资料与历史子订单核对开始；后续以当前 Todo 为准。本轮未进行真实ERP操作或开发脚本。
 
 ## 2026-10-10 悦希活动批量拆单与 SKU 清单发现
 

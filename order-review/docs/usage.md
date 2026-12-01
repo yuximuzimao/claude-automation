@@ -11,8 +11,7 @@
 全部一致后等待 2 秒，再对本次结果单执行普通审核。显示核验失败、审核停止或结果待核对时，请回 ERP 查看本单。拆分流程结束后自动刷新关闭。历史匹配和物流规则见
 [根本约束](2026-07-23-package-rule-foundation.md)。
 
-工具分工见项目总SOP；活动前置准备与逐环节验证见[活动批量 owner](rules/activity-batch.md)；装箱使用边界见[装箱辅助 owner](rules/packing-assistance.md)。
-已有固定子订单清单时，见[批量转异常命令与结果核对](rules/activity-batch.md#固定清单批量转异常)。
+工具分工见项目总SOP；批量审单见[批量审单 owner](rules/batch-review.md)；装箱使用边界见[装箱辅助 owner](rules/packing-assistance.md)。
 
 包裹编辑以“待分配库存”为中心：一次只编辑一个包裹，已完成包裹折叠为摘要；新增包裹只展示尚未分配的商品，返回编辑旧包裹时则展示该包已有商品和当前待分配商品。数量可直接输入并按回车生效；输入未确认时，保存方案会提示先按回车。也可用紧凑的 `MIN / − / + / MAX` 快速清零、微调或加入最大可用量。底部提供「新增包裹」「恢复初始」和「保存方案」。点击“保存方案”时会按 ERP 的剩余包裹方式处理：如果已经有空的最后一包，就把未分配商品放入该包；否则新增最后一包承接全部未分配商品，不能把剩余量追加到已有商品的当前包裹。随后才校验和保存。只有存在待分配商品且当前包裹已有商品时才能新增包裹；最后一个包裹不能删除。窗口中的商品、订单号、后台明细、推荐内容和方案信息均可拖动选中，并使用 `⌘C` 或右键菜单复制；每个平台订单组另有“复制单号”按钮。
 
@@ -35,6 +34,22 @@
 ```bash
 PYTHONPATH=src python3.13 -B -m order_review.parcel_preview_runtime --install "$archive_path"
 ```
+
+## 普通快递离线审单
+
+本机研究工作目录为工作区根目录下的 `_sandbox/order-review-research-20261124/普通快递审单/`。准备一笔已展开的审前原单，在该目录运行下列命令。
+
+```bash
+python3 审单.py --order 示例-两份套组.json
+```
+
+正式使用时以自己的审前 JSON 替换示例；单一来源也可按店铺、下单日、货号、数字 SKU 和实物编码用量输入。结果为完整逐包公式、仅确定拆单方向、转人工或范围外。输入字段、指定分寄和批次人工确认见本机同目录 `使用说明.md`。客户原始资料、逐单结果和批次记录均保存在本机。
+
+复盘以来源平台单号还原商品，以运单核定包裹。其他订单的整票实物编码和数量完全一致时，可作容纳旁证；保留证据是否早于审单。已有明确分寄、固定套组或赠品阶段时先执行对应约束。结合 ERP 订单类型、来源号和平台商品身份识别手工单及系统补发派生单；真实平台单拆出的系统子行随原单保留。已确认由退款自动解开合单造成的分包单列，不进入普通拆法的学习与验收。用户允许灵活分配的范围分别统计历史逐包吻合与经核实可行的其他分法。
+
+## 固定清单批量转异常
+
+已有用户确认的固定子订单清单时，从终端使用[独立命令与结果核对流程](rules/batch-review.md#固定清单批量转异常)。
 
 ## 运行
 
@@ -152,7 +167,7 @@ PYTHONPATH=src python3.13 -m order_review.case_restore --from "/完整路径/选
 
 ### 工作区归档
 
-`/Users/chat/claude/backup-workspace.sh` 随现有 launchd 任务每周日 08:07 运行。归档中的 `order-review-data/sqlite/` 保存 SQLite 恢复材料。若正式库缺失、校验失败或推荐事件损坏，脚本仍归档其他项目，在 `/Users/chat/backups/order-review-health.txt` 标记 `degraded` 并返回退出码 3。正式库异常时按与恢复列表相同的规则选出最多 3 份最近有效备份。恢复时将 `order-review-data/sqlite/` 整体解压至临时目录。案例库校验通过时，读取 `CURRENT.json`，选用其 `current` 字段中的 SQLite 文件。案例库缺失或损坏时，查看 `RECOVERY.json` 的 `backups` 列表。如果维护工具意外中断，检查 `ORDER_REVIEW_CASES_ARCHIVE_FAILED.txt` 并改选已验证的恢复点。保留清单及配套指纹文件，再用上节的 `--from` 指定选定的 SQLite 路径。
+备份脚本、调度和降级状态说明见[工作区备份](../../docs/personal-reference/workspace-backup/README.md)。归档中的 `order-review-data/sqlite/` 保存 SQLite 恢复材料。正式库异常时按与恢复列表相同的规则选出最多 3 份最近有效备份。恢复时将 `order-review-data/sqlite/` 整体解压至临时目录。案例库校验通过时，读取 `CURRENT.json`，选用其 `current` 字段中的 SQLite 文件。案例库缺失或损坏时，查看 `RECOVERY.json` 的 `backups` 列表。如果维护工具意外中断，检查 `ORDER_REVIEW_CASES_ARCHIVE_FAILED.txt` 并改选已验证的恢复点。保留清单及配套指纹文件，再用上节的 `--from` 指定选定的 SQLite 路径。
 
 ### 回到 JSON 版本
 

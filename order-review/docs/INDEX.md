@@ -4,13 +4,13 @@
 
 | 需要什么 | 去哪里 |
 |---|---|
-| 项目整体流程、三种工具分工、活动资料核对/准备/执行与逐环节脚本 | [项目总SOP](OPERATING-SOP.md) |
-| 普通快递离线命令、阶段证据与本机备份 | [操作入口](rules/activity-batch.md#普通快递离线审单) · [阶段归档](archive/2026-11-24-offline-parcel-review/README.md) |
+| 项目整体流程、三部分功能分工与现役执行入口 | [项目总SOP](OPERATING-SOP.md) |
+| 普通快递离线命令、阶段证据与本机备份 | [操作入口](usage.md#普通快递离线审单) · [阶段归档](archive/2026-11-24-offline-parcel-review/README.md) |
 | 浮窗普通快递预览与规则包 | [使用和安装](usage.md#普通快递建议) · [快照适配](../src/order_review/parcel_preview.py) · [本机规则入口](../src/order_review/parcel_preview_runtime.py) |
 | 新单首选实际采用情况、逐单记录 | [查询口径和命令](usage.md#推荐事件与离线回放) · [只读查询](../src/order_review/preferred_trial.py) |
 | 子单归属与包裹核对优先级 | [分包规则](2026-07-23-package-rule-foundation.md#71-平台子订单完整性是多包拆分优先级) · [数量方案求解](../src/order_review/source_packing.py) |
-| 活动批量 owner | [activity-batch](rules/activity-batch.md) |
-| 固定清单批量转异常 | [操作说明](rules/activity-batch.md#固定清单批量转异常) · [脚本](../scripts/batch-order-exception.cjs) |
+| 批量审单设计边界及独立工具 | [批量审单](rules/batch-review.md) |
+| 固定清单批量转异常 | [操作说明](rules/batch-review.md#固定清单批量转异常) · [脚本](../scripts/batch-order-exception.cjs) |
 | 装箱辅助 owner | [packing-assistance](rules/packing-assistance.md) |
 | 单箱内核与可选1～N箱技术研究 | [算法研究](2026-09-12-packing-algorithm-research.md) |
 | 装箱实验现状与阶段边界 | [CURRENT](CURRENT.md)；[完整计划](2026-09-08-packing-simulator-plan.md) |
@@ -32,6 +32,7 @@
 | ERP 商品身份资料 | `../../product-mapping/data/products/erp-identities.json`（由商品匹配项目维护，装箱目录读取完整名、简称和编码） |
 | 2026-11-23包裹数量键入修复 | [阶段归档](archive/2026-11-23-package-quantity-input/neat-handoff.md) |
 | 历史阶段 | [档案索引](archive/README.md) |
+| 2026-12-01 待办精简与批量审单范围确认 | [阶段归档](archive/2026-12-01-order-review-scope-cleanup/neat-handoff.md) |
 | 2026-11-26 普通快递推荐与 32 笔回放 | [阶段归档](archive/2026-11-26-parcel-recommendation-trial/neat-handoff.md) |
 | 2026-11-25 浮窗历史推荐与子订单分配对照 | [阶段记录](archive/2026-11-25-package-recommendation-review/neat-handoff.md) |
 | 2026-11-23 装箱实验交互 | [阶段档案](archive/2026-11-23-packing-experiment-inputs/neat-handoff.md) |

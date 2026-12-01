@@ -29,7 +29,7 @@
 
 ## 现行权威与下次接手
 
-- 整体分类与分流：[项目总SOP](../../OPERATING-SOP.md)；活动资料/脚本：[活动批量 owner](../../rules/activity-batch.md)；装箱用途：[装箱辅助 owner](../../rules/packing-assistance.md)。
+- 整体分类与分流：[项目总SOP](../../OPERATING-SOP.md)；活动资料/脚本：[历史活动研究](../2026-12-01-order-review-scope-cleanup/neat-handoff.md#迁出的历史活动研究)；装箱用途：[装箱辅助 owner](../../rules/packing-assistance.md)。
 - 订单与包裹语义：[根本规则](../../2026-07-23-package-rule-foundation.md)。
 - 当前能力：[CURRENT](../../CURRENT.md)；尚未完成事项唯一台账：[todo](../../../tasks/todo.md)。
 - 原始资料仍在`data/packing-campaign-split-notes-09-22.md`，逐字内容和真实历史订单标识未改写。

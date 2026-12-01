@@ -5,7 +5,7 @@
 1. 读 `SKILL.md`，按导航读取 `tasks/todo.md`、`docs/INDEX.md` 和 `docs/CURRENT.md`。
 2. `AGENTS.md` 是本项目共同遵守的ERP安全与数据边界，Claude Code同样适用。
 3. 涉及包裹判断时读根本规则；涉及ERP执行时再读执行关卡文档，均由INDEX导航。
-4. 项目分类进入总SOP `docs/OPERATING-SOP.md`；活动批量进入 `docs/rules/activity-batch.md`，装箱辅助进入 `docs/rules/packing-assistance.md`。
+4. 项目分类进入总SOP `docs/OPERATING-SOP.md`；批量审单进入 `docs/rules/batch-review.md`，装箱辅助进入 `docs/rules/packing-assistance.md`。
 
 ## 稳定边界
 
@@ -15,7 +15,7 @@
 - 可靠确认规则优先，尺寸计算按需辅助；历史冲突不能靠计算静默选边。未知不是装不下。
 - 品牌箱型不能混用，真实商品身份与包装等体积身份分开；具体白名单以根本规则为准。
 - 活动原文不自动解释为规则；商品完整名称与简称分字段，保留空格和符号。
-- 活动范围依上架清单或用户指定；前置规则不完整只做部分自动化。操作脚本按业务环节独立验证再组合，方向讨论不等于ERP执行授权。
+- 批量审单不限于活动，具体范围、筛选与执行方案以用户确认的设计为准。方向讨论不等于 ERP 执行授权。
 - 不根据旧计划或历史测试方便性改变业务约定。新冲突先与用户明确讨论再修改规则。
 
 ## 数据与验证
