@@ -14,7 +14,8 @@ from order_review.package_plan import PackageDraft, SourceSnapshot
 from order_review.sqlite_case_repository import SqliteCaseRepository
 
 
-PROJECT = Path(__file__).resolve().parents[2]
+BACKUP_TOOL_DIR = Path(__file__).resolve().parent
+WORKSPACE_ROOT = BACKUP_TOOL_DIR.parents[2]
 
 
 @pytest.fixture
@@ -59,11 +60,11 @@ def run_archive(tmp_path, repo, expected=0, **settings):
         "ORDER_REVIEW_CASE_BACKUP_INCLUDE": "3",
         "ORDER_REVIEW_EVENT_FILE": str(tmp_path / "events.jsonl"),
         "ORDER_REVIEW_HEALTH_FILE": str(health),
-        "ORDER_REVIEW_SOURCE_DIR": str(PROJECT / "order-review" / "src"),
+        "ORDER_REVIEW_SOURCE_DIR": str(WORKSPACE_ROOT / "order-review" / "src"),
         "ORDER_REVIEW_PYTHON": sys.executable,
         **settings,
     }
-    result = subprocess.run([str(PROJECT / "backup-workspace.sh")], env=env, cwd=tmp_path,
+    result = subprocess.run([str(BACKUP_TOOL_DIR / "backup-workspace.sh")], env=env, cwd=tmp_path,
                             capture_output=True, text=True)
     assert result.returncode == expected, result.stdout + result.stderr
     report = dict(line.split("=", 1) for line in health.read_text().splitlines())
@@ -153,6 +154,28 @@ def test_invalid_events_mark_degraded_with_usable_case_store(tmp_path, repositor
     exported = extract(run_archive(tmp_path, repository, expected=3), tmp_path / "unpacked")
     assert (exported / "ORDER_REVIEW_EVENTS_INVALID.txt").is_file()
     assert (exported / "recommendation-events.invalid.jsonl").read_bytes() == bad_event
+    assert SqliteCaseRepository(exported / "sqlite").read_snapshot() == repository.read_snapshot()
+
+
+def test_degraded_archive_keeps_previous_backup_until_healthy_replacement(tmp_path, repository):
+    save_case(repository, 1)
+    keep_one = {"WORKSPACE_BACKUP_KEEP": "1"}
+    first = run_archive(tmp_path, repository, **keep_one)
+    # Keep rotation order deterministic even when all three runs finish in one second.
+    previous = first.rename(first.with_name("workspace-20000101-000000-1.tar.gz"))
+    previous_bytes = previous.read_bytes()
+    events = tmp_path / "events.jsonl"
+    events.write_text("{broken event}\n")
+
+    degraded = run_archive(tmp_path, repository, expected=3, **keep_one)
+    assert previous.read_bytes() == previous_bytes
+    assert set(previous.parent.glob("workspace-*.tar.gz")) == {previous, degraded}
+    degraded.rename(degraded.with_name("workspace-20000102-000000-1.tar.gz"))
+
+    events.write_text(json.dumps(valid_event()) + "\n")
+    replacement = run_archive(tmp_path, repository, **keep_one)
+    assert set(previous.parent.glob("workspace-*.tar.gz")) == {replacement}
+    exported = extract(replacement, tmp_path / "unpacked")
     assert SqliteCaseRepository(exported / "sqlite").read_snapshot() == repository.read_snapshot()
 
 

@@ -116,16 +116,6 @@ mv "$ARCHIVE_TEMP" "$BACKUP_FILE"
 SIZE=$(ls -lh "$BACKUP_FILE" | awk '{print $5}')
 echo "[backup] $(date '+%Y-%m-%d %H:%M'): $BACKUP_FILE ($SIZE)"
 
-shopt -s nullglob
-backups=("$BACKUP_DIR"/workspace-*.tar.gz)
-while (( ${#backups[@]} > BACKUP_KEEP )); do
-  stale="${backups[0]}"
-  rm -f "$stale"
-  backups=("${backups[@]:1}")
-done
-
-echo "[backup] done, kept latest $BACKUP_KEEP archives"
-
 mkdir -p "$(dirname "$HEALTH_FILE")"
 HEALTH_TEMP=$(mktemp "$(dirname "$HEALTH_FILE")/.order-review-health.XXXXXX")
 if (( DEGRADED )); then
@@ -142,6 +132,16 @@ mv "$HEALTH_TEMP" "$HEALTH_FILE"
 HEALTH_TEMP=""
 
 if (( DEGRADED )); then
-  echo "[backup] completed with degraded order-review data; see $HEALTH_FILE" >&2
+  echo "[backup] completed with degraded order-review data; previous archives kept; see $HEALTH_FILE" >&2
   exit 3
 fi
+
+shopt -s nullglob
+backups=("$BACKUP_DIR"/workspace-*.tar.gz)
+while (( ${#backups[@]} > BACKUP_KEEP )); do
+  stale="${backups[0]}"
+  rm -f "$stale"
+  backups=("${backups[@]:1}")
+done
+
+echo "[backup] done, kept latest $BACKUP_KEEP archives"
