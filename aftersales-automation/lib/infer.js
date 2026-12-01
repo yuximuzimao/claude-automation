@@ -1297,6 +1297,91 @@ function inferRefundOnly({ cd, ticket, queueItem, s, fin }) {
 // ── flow-5.1 退货退款 ─────────────────────────────────────────────
 // 接收显式 ctx，不访问外层变量
 // 见 docs/flow-5.1.md
+function hasMixedReturnLogistics(text) {
+  const evidence = String(text || '').replace(/(?:尚未|未|等待)(?:确认)?(?:拦截成功|成功拦截|已退回|安排退回|拒收)/g, '');
+  if (/拦截成功|成功拦截/.test(evidence)) return true;
+  return hasConfirmedReturn(evidence) && /安排退回|已退回|退回商家|退回发件人|正在退回|退回途中|退回运输|退回中|已到达.*退件仓|到达商家仓库|退回签收|已拒收|(?:收件人|买家)拒收|拒收成功|退回\s+\d{4}-/.test(evidence);
+}
+
+function inferMixedReturn(cd, s) {
+  const ticket = cd.ticket;
+  const mainRows = getErpRows(cd, 'erpSearch');
+  const erpResults = cd.erpLogistics?.results || [];
+  const jlPackages = cd.logistics?.packages || [];
+  const returnedTrackings = [...new Set(mainRows.flatMap(getRowTrackings))].filter(tracking => {
+    const texts = erpResults.filter(row => row.tracking === tracking && !row.error).map(row => row.logisticsText)
+      .concat(jlPackages.filter(pkg => getPackageTracking(pkg) === tracking).map(pkg => pkg.text));
+    return !texts.some(text => /取消拦截|拦截(?:已取消|失败)|取消退回|退回(?:已取消|失败)|拒收失败/.test(text))
+      && texts.some(hasMixedReturnLogistics);
+  });
+  if (!returnedTrackings.length) return null;
+
+  const proof = proveReturnItems(cd, { excludeExemptReceived: true });
+  const expected = new Map(Object.entries(proof.expectedBySpec));
+  const received = new Map(Object.entries(proof.receivedGoodBySpec));
+  if (![...received.values()].some(qty => qty > 0)
+      || ![...expected].some(([code, qty]) => (received.get(code) || 0) < qty)) return null;
+
+  const orderIds = new Set([...(ticket.subOrders || []), ...(ticket.gifts || [])].map(order => String(order.id)));
+  const allRows = [...mainRows, ...getErpRows(cd, 'giftErpSearch')];
+  const originalBySpec = new Map();
+  const issues = [...proof.missingFacts];
+  s({ type: 'branch', text: '部分客户寄回、部分原包裹退回 → 按运单与规格核对' });
+
+  for (const tracking of returnedTrackings) {
+    const rows = allRows.filter(row => getRowTrackings(row).includes(tracking));
+    const sid = rows[0]?.sid;
+    const unambiguous = sid && rows.every(row => row.sid === sid)
+      && allRows.filter(row => row.sid === sid).every(row => !row.isReshipment
+        && getRowTrackings(row).length === 1 && getRowTrackings(row)[0] === tracking
+        && row.platformOrderIds?.length && row.platformOrderIds.every(id => orderIds.has(String(id))));
+    const captures = erpResults.filter(row => row.sid === sid && row.tracking === tracking
+      && Array.isArray(row.shipmentItems) && row.shipmentItems.length && !row.error);
+    const items = captures[0]?.shipmentItems;
+    const consistent = items && captures.every(row => JSON.stringify(row.shipmentItems) === JSON.stringify(items));
+    if (!unambiguous || !consistent || items.some(item => !item.specCode || !Number.isSafeInteger(item.qty) || item.qty <= 0)) {
+      const issue = `${tracking} 已见退回物流，原包裹商品规格或数量无法唯一核实`;
+      s({ type: 'check', condition: `原包裹 ${tracking}`, result: issue });
+      issues.push(issue);
+      continue;
+    }
+
+    const counted = items.filter(item => !EXEMPT_ACCESSORY_KEYWORDS.some(keyword => String(item.name || '').includes(keyword)));
+    for (const item of counted) {
+      originalBySpec.set(item.specCode, (originalBySpec.get(item.specCode) || 0) + item.qty);
+    }
+    s({ type: 'read', label: `原包裹 ${tracking}（已明确退回）`, value: counted.map(item => `${item.name || item.specCode}×${item.qty}`).join('、') || '仅免退配件' });
+  }
+
+  const codes = new Set([...expected.keys(), ...received.keys(), ...originalBySpec.keys()]);
+  for (const code of codes) {
+    const due = expected.get(code) || 0;
+    const warehouse = received.get(code) || 0;
+    const intercepted = originalBySpec.get(code) || 0;
+    const difference = warehouse + intercepted - due;
+    s({ type: 'check', condition: `规格 ${code}`, result: `应退${due}件，客户寄回入库${warehouse}件，原包裹退回${intercepted}件` });
+    if (difference < 0) issues.push(`规格${code}仍缺${-difference}件`);
+    if (!expected.has(code)) issues.push(`规格${code}不在本工单应退清单中`);
+  }
+
+  if (issues.length > 0) {
+    s({ type: 'branch', text: `两路退回核验未通过，继续原退货退款规则：${issues.join('；')}` });
+    return null;
+  }
+
+  const warehouseTotal = [...received.values()].reduce((sum, qty) => sum + qty, 0);
+  const originalTotal = [...originalBySpec.values()].reduce((sum, qty) => sum + qty, 0);
+  return {
+    ...approve(`客户寄回入库${warehouseTotal}件，原包裹明确退回${originalTotal}件，各应退规格数量均已满足，人工确认后可同意退款`,
+      [{ doc: 'flow-5.1', section: 'Step4d', summary: '客户寄回与原包裹退回合并核验通过→人工确认同意退款' }]),
+    reasonCode: 'MIXED_RETURN_INTERCEPT_CONFIRMED',
+    requiresHumanReview: true,
+    autoExecutionBlocked: true,
+    humanTriggeredExecutionAllowed: true,
+    recommendedActionLabel: '同意退款',
+  };
+}
+
 function inferRefundReturn({ cd, ticket, queueItem, s, fin }) {
   const returnTracking = ticket.returnTracking;
   s({ type: 'read', label: '退货快递单号', value: returnTracking || '无' });
@@ -1647,6 +1732,11 @@ function inferRefundReturn({ cd, ticket, queueItem, s, fin }) {
   }
 
   // ── 逐商品对比（有 productArchive 时）────────────────────────────
+  if (!ticket.returnTrackingMultiUse && !sharedReturnGroup && issues.length === 0) {
+    const mixedReturn = inferMixedReturn(cd, s);
+    if (mixedReturn) return fin(mixedReturn);
+  }
+
   const subOrders = ticket.subOrders || [];
   const gifts = ticket.gifts || [];
   const giftShipmentState = getGiftShipmentState(cd);

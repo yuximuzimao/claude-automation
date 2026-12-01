@@ -14,7 +14,7 @@
   erpSearch:      Object | null,   // 第一个主商品子订单结果（旧字段兼容）
   erpSearches:    Object[],        // 全部主商品子订单 ERP 搜索结果
   erpReshipmentVerificationError: string, // 可选，补发排除或跨子订单运单归属核验失败，必须人工核实
-  erpLogistics:   Object | null,   // 可选，ERP 发货物流文本；用于仅退款已发货判断和退货退款赠品物流观察
+  erpLogistics:   Object | null,   // 可选，ERP 发货物流及经核实的原包裹明细
   externalLogistics: Object | null,// 可选，仅退款物流异常时的百度真实页面补证结果
   logistics:      Object | null,   // 可选，鲸灵发货物流
   returnLogistics: Object | null,  // 可选，仅线下换货读取鲸灵退货单签收；见下方说明
@@ -140,7 +140,7 @@ ERP 按子订单号搜索时逐行核验“平台交易号”。交易号可用�
 }
 ```
 
-严格退回证明只统计 `goodsStatus` 明确为“卖家已收到退货”的行。任一已收货行缺商品明细、售后工单号重复、退货单号冲突、`returnQty` 与明细合计不一致，或本次采集存在任何错误时，固定转人工。换货和商责即使严格证明通过，也只能推荐人工同意并禁止扫描中的无人自动执行；人工核对后，只有 `humanTriggeredExecutionAllowed: true` 且动作明确的工单才能使用系统单笔或人工发起的批量执行。
+严格退回证明只统计 `goodsStatus` 明确为“卖家已收到退货”的行。任一已收货行缺商品明细、售后工单号重复、退货单号冲突、`returnQty` 与明细合计不一致，或本次采集存在错误时，严格证明判为证据不完整，后续按对应工单流程处理。换货和商责即使严格证明通过，也只能推荐人工同意并禁止扫描中的无人自动执行；人工核对后，只有 `humanTriggeredExecutionAllowed: true` 且动作明确的工单才能使用系统单笔或人工发起的批量执行。
 
 ---
 
@@ -201,6 +201,10 @@ ERP 按子订单号搜索时逐行核验“平台交易号”。交易号可用�
       rowIndex: number,
       tracking: string,
       logisticsText: string,  // 完整文本，用物流节点判断未揽收/已发货/已退回
+      sid: string,            // 可选。已核实包裹商品明细对应的 ERP 原单系统单号
+      shipmentItems: [        // 可选。主品原单行可唯一绑定运单时读取的该包裹商品明细
+        { name: string, specCode: string, qty: number },
+      ],
     }
   ]
 }
@@ -209,6 +213,8 @@ ERP 按子订单号搜索时逐行核验“平台交易号”。交易号可用�
 普通订单逐行读取失败时返回 `{ rowIndex, error }`。详情运单与原单行不一致时，该行还带 `trackingMismatch: true`，并在 `collectErrors` 中注明子订单号和原因。页面明确显示「暂无物流信息」时，作为正常物流文本保存。
 
 旧快照 `{ logisticsText: string }` 继续兼容。退货退款在确认赠品未随本次退货入库或数量不足时，也按赠品 ERP 发货行的运单号读取物流文本，区分已签收、驿站待取、仍在运输和已进入退回链路。
+
+普通退货退款有独立退货单号时，主品物流采集同时读取同一 ERP 原订单展开行的商品规格与数量。只有该行唯一对应详情运单，且商品明细数量之和等于订单行商品总量，才写入 `sid` 与 `shipmentItems`。用途见 [flow-5.1 Step 4d](flow-5.1.md#step-4d部分客户寄回部分原包裹拦截退回)。
 
 ---
 

@@ -38,7 +38,7 @@ function mapToObject(map) {
   return Object.fromEntries([...map.entries()].sort((a, b) => a[0].localeCompare(b[0])));
 }
 
-function proveReturnItems(collectedData) {
+function proveReturnItems(collectedData, { excludeExemptReceived = false } = {}) {
   const cd = collectedData || {};
   const ticket = cd.ticket || {};
   const mainOrders = ticket.subOrders || [];
@@ -113,6 +113,7 @@ function proveReturnItems(collectedData) {
       }
       detailQuantity += qtyGood + qtyBad;
       if (qtyGood <= 0 && qtyBad <= 0) continue;
+      if (excludeExemptReceived && EXEMPT_ACCESSORY_KEYWORDS.some(keyword => text(item && item.name).includes(keyword))) continue;
       const specCode = text(item && item.specCode);
       if (!specCode) {
         missingFacts.push('ERP 已收货商品缺少规格编码');

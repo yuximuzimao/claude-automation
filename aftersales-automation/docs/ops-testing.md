@@ -112,3 +112,11 @@ node --test test/infer/refund-only-unreported-shipment.test.js
 ```
 
 使用合成数据回归 [仅退款人工分支](flow-5.3.md#step-3a鲸灵准备发货无物流erp-已确认发出)，通过实际卡片渲染函数核对人工状态、ERP 运单、三步提示及执行入口。经用户明确要求复核历史工单时，只在本地读取已归档采集结果并离线推理、渲染，无需入队、重采、访问鲸灵或写回工单。
+
+## 10. 客户寄回与原包裹退回合并核对
+
+```bash
+node --test test/infer/refund-return-mixed-intercept.test.js test/jl/target-aware-collector.test.js test/erp/search-validation.test.js
+```
+
+用合成数据验证[退货退款 Step 4d](flow-5.1.md#step-4d部分客户寄回部分原包裹拦截退回)的单票计数、同规格超量、原运单明确退回、证据不足时回到原退货规则，以及成功结果的人工执行门禁。需要回放历史工单时，以离线核验结果说明当时证据和新版字段来源。

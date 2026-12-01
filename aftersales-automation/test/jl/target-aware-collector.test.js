@@ -188,8 +188,8 @@ test('退货退款遍历全部主子订单和赠品，并复用同一ERP targetI
       calls.push(['erpSearch', targetId, id]);
       return ok({ subOrderId: id, rows: [] });
     },
-    readAllErpLogistics: async targetId => {
-      calls.push(['erpLogistics', targetId]);
+    readAllErpLogistics: async (targetId, _rows, options) => {
+      calls.push(['erpLogistics', targetId, options.includeShipmentItems]);
       return ok({ results: [{ tracking: 'x' }] });
     },
     erpAftersale: async (targetId, tracking) => {
@@ -223,6 +223,7 @@ test('退货退款遍历全部主子订单和赠品，并复用同一ERP targetI
     ['sub-1', 'sub-2', 'gift-real-id']
   );
   assert.equal(calls.every(call => !['erpSearch', 'erpLogistics', 'erpAftersale', 'productMatch', 'productArchive'].includes(call[0]) || call[1] === 'erp-tab'), true);
+  assert.deepEqual(calls.filter(call => call[0] === 'erpLogistics').map(call => call[2]), [true, true, false]);
   assert.equal(result.productMatches.length, 2);
   assert.equal(result.giftProductMatch.specCode, 'code-gift-sku');
   assert.equal(result.erpLogistics.results.length, 3);

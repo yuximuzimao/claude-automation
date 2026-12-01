@@ -13,7 +13,7 @@ const { readErpOrderRow, VISIBLE_ORDER_ROWS_JS } = require('./search');
 
 const READ_VISIBLE_ROWS_JS = `${VISIBLE_ORDER_ROWS_JS}.map(${readErpOrderRow.toString()})`;
 
-function makeClickDetailJS(expectedRow, expandIfMissing = false) {
+function makeClickDetailJS(expectedRow, expandIfMissing = false, includeShipmentItems = false) {
   const { sid, platformOrderIds, status, trackings, isReshipment = false } = expectedRow;
   return `(function(){
     const expected = ${JSON.stringify({ sid, platformOrderIds, status, trackings, isReshipment })};
@@ -44,15 +44,50 @@ function makeClickDetailJS(expectedRow, expandIfMissing = false) {
       return { error: '订单详情入口的文字与系统单号属性不一致' };
     }
     const link = byText[0] || bySid[0];
+    const expanded = Array.from(row.querySelectorAll('.module-trade-list-item-row2')).some(visible);
+    if (${expandIfMissing} && !expanded && (!link || ${includeShipmentItems})) {
+      const trigger = Array.from(row.querySelectorAll('.J_Trigger_Show_Orders')).find(visible);
+      if (trigger) {
+        trigger.click();
+        return { waiting: true };
+      }
+    }
     if (link) {
       link.click();
       return { clicked: true };
     }
-    if (${expandIfMissing} && !Array.from(row.querySelectorAll('.module-trade-list-item-row2')).some(visible)) {
-      const trigger = Array.from(row.querySelectorAll('.J_Trigger_Show_Orders')).find(visible);
-      if (trigger) trigger.click();
-    }
     return { waiting: true };
+  })()`;
+}
+
+function readShipmentItems(row) {
+  const visible = el => {
+    const rect = el.getBoundingClientRect();
+    return rect.width > 0 && rect.height > 0;
+  };
+  const getText = (root, selector) => {
+    const matches = Array.from(root.querySelectorAll(selector)).filter(visible);
+    return matches.length === 1 ? matches[0].innerText.trim() : '';
+  };
+  const total = getText(row, '.trade-cell.trade-num').match(/^(\d+)\s*\(\s*\d+\s*种\s*\)$/);
+  const items = Array.from(row.querySelectorAll('.J_Orders_List .item-snapshot-itemname')).filter(visible).map(el => ({
+    name: getText(el, '.product-name > a'),
+    specCode: getText(el, '.seller-code').match(/^商家编码[：:]\s*(\S+)$/)?.[1] || '',
+    qty: Number(getText(el, '.list-order-num .needNum')),
+  }));
+  if (!total || !items.length || items.some(item => !item.name || !item.specCode || !Number.isSafeInteger(item.qty) || item.qty <= 0)
+      || items.reduce((sum, item) => sum + item.qty, 0) !== Number(total[1])) return null;
+  return items;
+}
+
+function makeReadShipmentItemsJS(sid, tracking) {
+  return `(function(){
+    const matches = ${VISIBLE_ORDER_ROWS_JS}.filter(row => row.getAttribute('sid') === ${JSON.stringify(sid)});
+    if (matches.length !== 1) return null;
+    const row = matches[0];
+    const actual = (${readErpOrderRow.toString()})(row);
+    if (actual.isReshipment || actual.trackings.length !== 1 || actual.tracking !== ${JSON.stringify(tracking)}) return null;
+    return (${readShipmentItems.toString()})(row);
   })()`;
 }
 
@@ -102,7 +137,7 @@ async function closeOrderDetail(targetId) {
     { timeoutMs: 8000, intervalMs: 400, label: '等待原单物流详情弹窗关闭' });
 }
 
-async function readErpLogistics(targetId, rowIndex, expectedRow, abortSignal) {
+async function readErpLogistics(targetId, rowIndex, expectedRow, abortSignal, includeShipmentItems = false) {
   let mayHaveOpened = false;
   let trackingMismatch = false;
   try {
@@ -113,12 +148,13 @@ async function readErpLogistics(targetId, rowIndex, expectedRow, abortSignal) {
     const row = expectedRow || (await cdp.eval(targetId, READ_VISIBLE_ROWS_JS))[rowIndex];
     if (!row?.sid) throw new Error('订单行不存在或缺少系统单号');
     if (await cdp.eval(targetId, DIALOG_COUNT_JS)) throw new Error('页面已有物流详情弹窗，无法核实原单');
+    const readItems = includeShipmentItems && row.trackings.length === 1 && !row.isReshipment;
 
     let expandIfMissing = true;
     await waitFor(async () => {
       assertNotAborted(abortSignal);
       mayHaveOpened = true; // 点击响应丢失时也要确认弹窗收起。
-      const result = await cdp.eval(targetId, makeClickDetailJS(row, expandIfMissing));
+      const result = await cdp.eval(targetId, makeClickDetailJS(row, expandIfMissing, readItems));
       expandIfMissing = false;
       if (result?.waiting || result?.error) mayHaveOpened = false;
       if (result?.waiting) return false;
@@ -140,9 +176,10 @@ async function readErpLogistics(targetId, rowIndex, expectedRow, abortSignal) {
       trackingMismatch = true;
       throw new Error('物流详情运单号与原单行不一致');
     }
+    const shipmentItems = readItems ? await cdp.eval(targetId, makeReadShipmentItemsJS(row.sid, log.tracking)) : null;
     mayHaveOpened = false;
     await closeOrderDetail(targetId);
-    return ok({ rowIndex, ...log });
+    return ok({ rowIndex, ...log, ...(shipmentItems ? { sid: row.sid, shipmentItems } : {}) });
   } catch (error) {
     if (mayHaveOpened) {
       try { await closeOrderDetail(targetId); } catch (closeError) {
@@ -154,7 +191,7 @@ async function readErpLogistics(targetId, rowIndex, expectedRow, abortSignal) {
   }
 }
 
-async function readAllErpLogistics(targetId, expectedRows, { requireAllRows = Boolean(expectedRows), abortSignal } = {}) {
+async function readAllErpLogistics(targetId, expectedRows, { requireAllRows = Boolean(expectedRows), abortSignal, includeShipmentItems = false } = {}) {
   try {
     assertNotAborted(abortSignal);
     const loginStatus = await checkLogin(targetId);
@@ -173,7 +210,7 @@ async function readAllErpLogistics(targetId, expectedRows, { requireAllRows = Bo
     if (!requireAllRows) entries.reverse();
     const results = [];
     for (const [index, row] of entries) {
-      const result = await readErpLogistics(targetId, index, row, abortSignal);
+      const result = await readErpLogistics(targetId, index, row, abortSignal, includeShipmentItems);
       assertNotAborted(abortSignal);
       if (!result.success && requireAllRows) return result;
       if (result.success) results.push(result.data);
@@ -190,4 +227,4 @@ async function readAllErpLogistics(targetId, expectedRows, { requireAllRows = Bo
   }
 }
 
-module.exports = { readErpLogistics, readAllErpLogistics, makeClickDetailJS };
+module.exports = { readErpLogistics, readAllErpLogistics, makeClickDetailJS, makeReadShipmentItemsJS };

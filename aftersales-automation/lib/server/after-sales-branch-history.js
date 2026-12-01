@@ -32,6 +32,10 @@ const BRANCHES = Object.freeze({
     label: '退货退款 / 主品完整 / 整套赠品已签收未退回 / 人工确认拒绝退款',
     automationStatus: 'manual_only',
   },
+  'refund_return.mixed_intercept.manual_approve': {
+    label: '退货退款 / 部分寄回、部分拦截退回 / 人工确认同意退款',
+    automationStatus: 'manual_only',
+  },
   'refund_return.received.short.manual': {
     label: '退货退款 / 已入库 / 少退或缺失 / 人工处理',
     automationStatus: 'manual_only',
@@ -289,6 +293,7 @@ const RULE_BRANCHES = Object.freeze({
   '超售后期无理由退货→拒绝': 'refund_return.no_tracking.overdue.reject',
   '主品完整且赠品全部包裹已明确进入退回链路→仅允许人工确认后同意退款': 'refund_return.gift_returned.manual_approve',
   '主品完整且整套赠品已签收未退回→仅允许人工确认后拒绝退款': 'refund_return.gift_not_returned.manual_reject',
+  '客户寄回与原包裹退回合并核验通过→人工确认同意退款': 'refund_return.mixed_intercept.manual_approve',
   '单商品部分退货遇到疑似买赠SKU→先确认SKU计价关系，仅本地重推理': 'refund_return.received.short.pricing_pending',
   '单商品部分退货→按SKU计价主品数量计算建议退款金额，人工确认后拒绝并修改金额': 'refund_return.received.short.amount_manual_reject',
 });

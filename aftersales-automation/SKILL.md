@@ -225,6 +225,7 @@ await cdp.navigate(targetId, 'https://...');
 
 ## PATHS
 
+- 查退货退款中客户寄回和原包裹拦截退回同时发生的情况，先读[退货退款 Step 4d](docs/flow-5.1.md#step-4d部分客户寄回部分原包裹拦截退回)。回归入口为 [refund-return-mixed-intercept.test.js](test/infer/refund-return-mixed-intercept.test.js)，运行方式见[测试指南 §10](docs/ops-testing.md#10-客户寄回与原包裹退回合并核对)。
 - 查待入库工单的「提前拒绝」按钮，先读[退货待入库](docs/flow-5.1.md#退货待入库)，再按需查[单笔执行条件](lib/server/simulation-execution-guard.js)。
 
 - [注入后登录态超时](docs/ops-queue.md#72-注入后登录态超时)，用于查多店扫描中断和人工处理边界。

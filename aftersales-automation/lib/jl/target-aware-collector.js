@@ -13,6 +13,7 @@ const { productMatch } = require('../product/match');
 const { productArchive } = require('../product/archive');
 const { getErpShop } = require('../erp/shop-map');
 const { normalizeAfterSaleType, isOfflineExchange } = require('./after-sale-type');
+const { isMerchantFaultReason } = require('../constants');
 
 function loadDefaultDependencies() {
   return {
@@ -153,7 +154,7 @@ async function collectProductDetails(context, ticket, collected, dependencies) {
   collected.giftProductArchive = resultData(giftArchiveResult, 'product-archive(gift)', collected);
 }
 
-async function collectErpOrder(context, subOrderId, errorLabel, collected, dependencies, erpEvidence) {
+async function collectErpOrder(context, subOrderId, errorLabel, collected, dependencies, erpEvidence, includeShipmentItems = false) {
   assertNotAborted(context);
   const searchResult = await dependencies.erpSearch(context.erpTargetId, subOrderId, {
     abortSignal: context.abortSignal,
@@ -178,7 +179,7 @@ async function collectErpOrder(context, subOrderId, errorLabel, collected, depen
   assertNotAborted(context);
   const logisticsResult = await dependencies.readAllErpLogistics(
     context.erpTargetId, search.rows?.rows || [], {
-      requireAllRows: Boolean(originalRows), abortSignal: context.abortSignal,
+      requireAllRows: Boolean(originalRows), abortSignal: context.abortSignal, includeShipmentItems,
     }
   );
   assertNotAborted(context);
@@ -230,6 +231,9 @@ async function collectTicketTargetAware(context, customDependencies) {
   }
   if (!context.erpTargetId) throw new Error('target-aware 采集缺少 erpTargetId');
 
+  const type = normalizeAfterSaleType(context.type) || normalizeAfterSaleType(ticket.subBizType) || '';
+  const includeShipmentItems = type === '退货退款' && Boolean(ticket.returnTracking)
+    && !ticket.returnTrackingMultiUse && !isMerchantFaultReason(ticket.afterSaleReason);
   const erpEvidence = { logisticsResults: [], excludedTrackings: new Set() };
   for (const subOrder of ticket.subOrders || []) {
     assertNotAborted(context);
@@ -240,7 +244,8 @@ async function collectTicketTargetAware(context, customDependencies) {
       `erp-search: 子订单 ${subOrder.id}`,
       collected,
       dependencies,
-      erpEvidence
+      erpEvidence,
+      includeShipmentItems
     );
     if (search) collected.erpSearches.push({ subOrderId: subOrder.id, ...search });
   }
@@ -254,7 +259,6 @@ async function collectTicketTargetAware(context, customDependencies) {
   }
   collected.logistics = resultData(logisticsResult, 'logistics', collected);
 
-  const type = normalizeAfterSaleType(context.type) || normalizeAfterSaleType(ticket.subBizType) || '';
   // 换货有退货单号时同样需要证明客户实际退回了什么商品。
   // 是否换货/商责只限制最终执行，不应阻断商品事实采集。
   const skipProductDetail = type === '仅退款';
