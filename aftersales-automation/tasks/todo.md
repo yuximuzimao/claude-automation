@@ -13,8 +13,7 @@ ERP 补发单排除的真实验收见下文。反馈复盘与本地测试证据�
 - 安全红线：旧任务未被确认失去浏览器操作能力前，不得释放桌面；状态不明时保持占用并等待人工确认。
 - 当前进度：第 1 阶段“适配层”和第 2 阶段“桌面调度运行模型”的架构讨论已确认；第 3 阶段正在进行，售后任务入口第一轮只读盘点及双设备职责边界已确认；完整入口映射、停止恢复细节、实现和验收均未完成。
 - 入口映射按[双设备归档 §10](../../docs/archive/2026-11-09-status-island-dual-device-design/README.md#101-控制方向)区分新增和重登。Mac mini 创建店铺记录；重登由黑苹果申请 P、获准后本地执行。保存路径在 Mac mini 确认认证同步后释放 P，明确取消走独立的取消完成回报。人工查看工单的结束点见[归档 §11.6](../../docs/archive/2026-11-09-status-island-dual-device-design/README.md#116-两类插队任务与许可生命周期)。
-- 2026-11-28 至 12-02 补充确认：查看工单核验并完成脚本收尾、释放 P 后，用户后续人工处理异常不属于 10 分钟许可，不申请 P/D，也不进入状态岛队列；新增店铺请求重发沿用原 `command_id`，新增信息同步与其他店铺重新登录按独立流程串行完成。Mac mini Chrome 与鲸灵 / ERP 基础标签页长期保留，C01 作为售后服务启动前置流程；C02 黑苹果保留现有独立定时服务，Mac mini 新增本地清理队列任务。D01/D02/D03 的全局暂停、恢复和取消等待项行为已确认：D01 保留队列并允许新任务入队，但停止所有运行任务；现有售后运行任务安全停止能力作为 D01 的当前实现，不再保留独立售后停止入口。详细边界见[双设备归档 §9.9、§12.4–§12.8](../../docs/archive/2026-11-09-status-island-dual-device-design/README.md)；逐项映射工作表见 `../../codex-monitor/docs/status-island-aftersales-operation-mapping-v2.xlsx`。
-- 下一步：本轮 NEAT 归档后由 Codex 独立审查；若无其他问题，新会话继续 B02/B03 人工操作身份问题和剩余售后入口映射。跨项目审查问题及后续阶段统一跟踪在[状态岛待办](../../codex-monitor/tasks/todo.md#未处理问题)。
+- 继续核对售后入口与触发源，讨论顺序见[状态岛待办](../../codex-monitor/tasks/todo.md#未处理问题)。
 - 推进方式：每次只讨论一项，按“解释现状 → 确认方案 → 实施 → 反向检查 → 用户确认”循环；ChatGPT 可直接承担小范围实施，Codex 优先用于独立反查和复杂审查。
 - 农场、群聊分析本轮只保留通用任务接入原则，不在售后专项中展开具体迁移。
 - 售后只读审查基线与原始机制映射见 [NEAT 交接](../docs/superpowers/archive/2026-11-agent-autoloop-migration/neat-handoff.md)；2026-11-06 两阶段讨论见工作区归档 `../../docs/archive/2026-11-06-autoloop-adapter-runtime-design/README.md`；2026-11-09 双设备设计见 `../../docs/archive/2026-11-09-status-island-dual-device-design/README.md`。
