@@ -113,7 +113,13 @@ test('物流按系统单号找到原单，列表重排、隐藏链接和补发�
           return [{ click: () => actions.push(`expand ${sid}`), getBoundingClientRect: rect }];
         }
         if (selector === '.trade-cell.trade-shortId') {
-          return [{ innerText: '42', getBoundingClientRect: rect }];
+          return [{
+            innerText: '1347305\n日志\n10\n合2\n!\n已退款',
+            getBoundingClientRect: rect,
+            querySelectorAll: nestedSelector => nestedSelector === 'a[data-name=show_detail_dialog]'
+              ? [{ innerText: '1347305', getBoundingClientRect: rect }]
+              : [],
+          }];
         }
         if (selector === 'a[data-name=show_detail_dialog]') {
           return links;
@@ -146,7 +152,8 @@ test('物流按系统单号找到原单，列表重排、隐藏链接和补发�
   assert.equal(read(true).clicked, true);
   links = [link('详情', '100')];
   assert.equal(read(true).clicked, true);
-  links = [link('42', '100')];
+  // 短单号单元格还包含日志、数量和状态，仍应只认其中的 1347305。
+  links = [link('1347305', '100')];
   assert.equal(read(true).clicked, true);
   for (const conflicting of [link('100', '101'), link('101', '100')]) {
     links = [link('100', null), conflicting];
@@ -156,7 +163,7 @@ test('物流按系统单号找到原单，列表重排、隐藏链接和补发�
   assert.match(read(false).error, /原单信息已变化/);
   pageRows = [row('100', '756292468', true)];
   assert.match(read(false).error, /原单信息已变化/);
-  assert.deepEqual(actions, ['expand 100', 'open 100', 'open 100', 'open 详情', 'open 42']);
+  assert.deepEqual(actions, ['expand 100', 'open 100', 'open 100', 'open 详情', 'open 1347305']);
 });
 
 test('弹窗须给出目标运单和轨迹或明确空态；单号不符或只有标题时收起弹窗并返回错误', async t => {

@@ -34,8 +34,11 @@ function makeClickDetailJS(expectedRow, expandIfMissing = false, includeShipment
     const byText = links.filter(el => el.innerText.trim() === expected.sid);
     const bySid = links.filter(el => el.getAttribute('data-sid') === expected.sid);
     // 短单号也能指向详情，只认该行短单号列实际显示的别名。
+    // 短单号单元格还包含日志、数量和状态，只读取其中真正的详情链接文字。
     const shortIds = Array.from(row.querySelectorAll('.trade-cell.trade-shortId'))
-      .filter(visible).map(el => el.innerText.trim());
+      .filter(visible)
+      .flatMap(cell => Array.from(cell.querySelectorAll('a[data-name=show_detail_dialog]'))
+        .filter(visible).map(link => link.innerText.trim()).filter(Boolean));
     const otherNumber = bySid.some(el => {
       const text = el.innerText.trim();
       return /^\\d+$/.test(text) && text !== expected.sid && !shortIds.includes(text);
