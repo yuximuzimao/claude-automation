@@ -111,7 +111,7 @@ async function main() {
   }
 
   if (cmd === 'l0') {
-    await runL0();
+    process.exitCode = (await runL0()) ? 0 : 1;
     return;
   }
 

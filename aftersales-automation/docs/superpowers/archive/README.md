@@ -33,5 +33,6 @@
 - [2026-11-30 ERP 搜索等待与工单排序](2026-11-30-aftersales-processing-order/neat-handoff.md)，记录默认订单复现、曼龄案例重跑结果和处理时间跨页验证。
 - [2026-12-01 退货退款的客户寄回与原包裹退回核对](2026-12-01-mixed-return-intercept/neat-handoff.md)，记录两路退回的工单回放、验证范围和服务重载结果。
 - [2026-12-02 ERP 物流详情入口短单号误判修复](2026-12-02-erp-logistics-short-id-validation/neat-handoff.md)，记录短单号提取误判、主品/赠品物流真实复核、自动执行账本及回归验证。
+- [2026-12-02 L0 基础设施检查修复](2026-12-02-l0-infrastructure-check/neat-handoff.md)，记录 Chrome target ID 字段误用、L0 失败退出码修正和真实/模拟验证。
 
 当前生效口径：[自动处理授权与统计口径](../../automation-policy.md)。仍待实施的问题见[待处理问题台账](../../../tasks/todo.md)；退货入库专项待实测见 `../../../../return-inbound/tasks/todo.md`。

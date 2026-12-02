@@ -370,7 +370,7 @@ async function runL0() {
 
     if (jl) {
       // 4. 鲸灵已登录
-      const jlUrl = await cdp.eval(jl.targetId, 'window.location.href');
+      const jlUrl = await cdp.eval(jl.id, 'window.location.href');
       const jlLoggedIn = !jlUrl.includes('login') && !jlUrl.includes('sso');
       checks.push({ name: '鲸灵已登录', pass: jlLoggedIn, detail: jlUrl.substring(0, 80) });
     }
@@ -381,7 +381,7 @@ async function runL0() {
         var sessionExpired = !!document.querySelector('.inner-login-wrapper');
         return JSON.stringify({loggedIn: !sessionExpired && document.title.includes('快麦ERP--'), title: document.title});
       })()`;
-      const erpStatus = await cdp.eval(erp.targetId, CHECK_JS);
+      const erpStatus = await cdp.eval(erp.id, CHECK_JS);
       checks.push({ name: 'ERP 已登录', pass: erpStatus.loggedIn, detail: erpStatus.title });
     }
   } catch (e) {
