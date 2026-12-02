@@ -4,13 +4,8 @@
  * 每单：新建售后工单弹窗 → 原订单运单号筛选 → 填单号 → 处理三路结果
  *       → 拒收退货 → 锦福仓 → 全选 → 创建并收货
  */
-const fs = require('fs');
-const path = require('path');
 const cdp = require('./cdp');
 const { sleep, waitFor } = require('./wait');
-const { erpNav } = require('./navigate');
-
-const RESULTS_FILE = path.join(__dirname, '../data/results.txt');
 
 // ERP 页面依赖 Vue 异步渲染和接口请求，节奏宁可保守一些，避免页面仍在切换时操作下一步。
 const TIMING = Object.freeze({
@@ -709,41 +704,7 @@ async function findErpTarget() {
   return erpTarget.id;
 }
 
-// ============================================================
-// 批量入口（CLI 兼容）
-// ============================================================
-async function processAll(trackingNumbers) {
-  // 清空 results
-  fs.writeFileSync(RESULTS_FILE, '');
-
-  const targetId = await findErpTarget();
-  process.stdout.write(`[init] ERP tab: ${targetId}\n`);
-
-  // 导航到售后工单新版
-  const navResult = await erpNav(targetId, '售后工单新版');
-  if (!navResult.success) throw new Error(`导航失败: ${navResult.error}`);
-  process.stdout.write(`[init] 导航成功\n`);
-
-  for (const tracking of trackingNumbers) {
-    const t = tracking.trim();
-    if (!t) continue;
-    try {
-      const status = await processOne(targetId, t);
-      const line = `${t}\t${status}\n`;
-      fs.appendFileSync(RESULTS_FILE, line);
-      process.stdout.write(`[${t}] → ${status}\n`);
-    } catch (e) {
-      const line = `${t}\t错误:${e.message}\n`;
-      fs.appendFileSync(RESULTS_FILE, line);
-      process.stderr.write(`[${t}] 失败: ${e.message}\n`);
-    }
-  }
-
-  process.stdout.write(`\n全部完成，结果写入 data/results.txt\n`);
-}
-
 module.exports = {
-  processAll,
   processOne,
   findErpTarget,
   _test: { TIMING, waitForAssociationOrderLoad },

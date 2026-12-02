@@ -12,6 +12,7 @@ entry: cli.js
 3. **找规则/红线** → `docs/INDEX.md`（错误分级、工单路由、已知坑位 §6）
 4. **不要直接读 `routes.js`**——它是 Express 薄层，业务逻辑在 `lib/` 下
 5. **ERP 操作串行**——所有 ERP 命令用 `&&` 串行，禁止并行
+6. **CLI 设备边界**——任何会访问鲸灵 / ERP / CDP 的 CLI 或集成测试，先确认执行设备（黑苹果 / Mac mini）；`lib/cdp.js` 的 `localhost:9222` 指向运行进程所在设备的 Chrome。原始 CLI 浏览器命令绕过共享 `op-queue`，不得与队列任务并发；Codex 日常业务操作通过售后系统页面。
 
 ## ENTRY MAP
 
@@ -49,13 +50,12 @@ entry: cli.js
 | `scripts/jl-steps/05-count-jl-tabs.js` | 原子步：只读统计鲲灵 tab 数量，过滤 `scrm.jlsupp.com` page target | 改打开后台 tab 数量门时 |
 | `scripts/jl-steps/06-close-extra-jl-tabs.js` | 原子步：关闭多余鲲灵 tab，只保留第一个；关闭失败即停不重试 | 改打开后台 tab 数量门时 |
 | `scripts/jl-steps/07-clear-jl-data.js` | **原子步：注入前清场**——清当前 tab 全部 jlsupp 子域 cookie/storage，随后二次读取确认 `JSESSIONID/_us` 全域清零；只有 `verified:true` 才允许继续。WAF/设备 Cookie 重生不算失败，只清 jlsupp 不碰 ERP | 改注入前清理逻辑时 |
-| `scripts/jl-steps/open-account.js` | A2 编排 CLI 包装（`node scripts/jl-steps/open-account.js <num>`），op-queue execOpenAccount 调它 | 改打开后台入口时 |
+| `scripts/jl-steps/open-account.js` | A2 编排 CLI 包装（`node scripts/jl-steps/open-account.js <num>`），复用 `lib/jl/open-account-flow.js`；现役 `execOpenAccount` 直接调用核心函数，不经过此 CLI 包装 | 改打开后台入口或 CLI 包装时 |
 | `scripts/jl-steps/08-click-after-sale-menu.js` | **A1 原子步：真实鼠标点击左侧「售后工单」菜单**；即使当前已在列表页也不跳过；只进列表不排序不处理 | 改 A1 列表入口时 |
 | `scripts/jl-steps/09-select-overdue-sort.js` | **A1 原子步：真实鼠标选择「按逾期时间最近排序」**；不主动刷新、不点击工单 | 改 A1 排序动作时 |
 | `scripts/jl-steps/10-read-urgent-after-sale-list.js` | **A1 原子步：读取 48 小时内工单**；倒计时从可见卡片 `.el-timer` 组件读取，不依赖后缀文案；分页用真实鼠标点下一页，遇到第一条 >48h 早停 | 改 A1 列表读取/分页/时效判断时 |
 | `scripts/jl-steps/11-prepare-after-sale-list.js` | **A1 列表准备编排**：对指定 targetId 固定导航售后列表→有界轮询「售后工单」+「待商家处理」业务 DOM→09→校验排序值+时效升序；仅当排序值正确但列表乱序时，等 2 秒后刷新当前列表一次并复核，不重复点击排序→10；不依赖首页菜单/弹窗，不点击处理按钮 | 串联 A1 列表准备时 |
 | `scripts/jl-steps/12-click-work-order-action.js` | **A1 原子步：按指定工单号定位并真实鼠标点击该工单自己的处理按钮**；按钮不在视口则 mouseWheel 滚入，打开后校验新 tab 属于目标工单 | 改 A1 打开指定工单详情时 |
-| `scripts/jl-steps/13-open-single-account-work-order.js` | **A1 单账号打开工单编排**：打开账号→准备 48 小时待处理列表→确认目标在列表→只打开目标工单详情 tab；不审批不拒绝，处理完成前不导航首页 | 串联 A1 单账号工单入口时 |
 | `scripts/jl-steps/14-process-single-account-fixed-batch.js` | **A1/A2 固定清单逐单生产编排**：固定 48h 清单，逐单打开详情 tab，target-aware 采集，inferDecision，shouldAutoExecute + executionJournal 安全门；当前命中后只会自动 approve，否则写回待确认/等待重查 | 改 fixed-batch 生产链路、自动执行门禁或写回语义时 |
 | `lib/jl/target-aware-collector.js` | **当前 A1/A2 生产采集入口**：显式绑定 JL 详情 tab，按类型决定是否需要 ERP tab；分类边界见 `docs/flow-5.4.md`，不替代原系统持久化/状态流转 | 与步骤 14 和后端入口一起审阅 |
 | `lib/server/auto-execution-journal.js` | **自动执行审计风险层**：生产自动执行前置安全门，记录 reserve/page_action_started/page_action_succeeded/auto_executed，防重复执行并 fail-closed；不得作为自动重试助手 | 审阅自动执行异常、journal gate 或人工恢复时 |
@@ -99,14 +99,13 @@ entry: cli.js
 
 1. `openAccountFlow`：tab 数量门 → 实时店铺匹配 → 复用或清理验证后注入。
 2. `11-prepare-after-sale-list.js`：固定导航售后列表 → 有界等待业务 DOM 就绪 → 页面门禁 → 逾期排序；若仅列表乱序则等 2 秒刷新一次并复核，不重复点排序 → 读取 48h 列表。
-3. `13-open-single-account-work-order.js`：确认目标工单在 urgent 列表后，精确打开其详情 tab；当前不审批、不拒绝。
-4. 步骤 14 是当前固定清单生产入口：首次读取 `<=48h` 清单作为不可变快照；逐单定位、打开详情 tab、采集、推理、自动执行判定、写回原 queue/simulation、关闭详情 tab。前端“处理工单”按钮已接入正式入口；当前只有命中 `shouldAutoExecute` 且通过 `executionJournal` 安全门的已授权同意分支会真实 approve，未命中则写回 simulated/waiting。自动执行中断后的 recovery 仅有本地状态收口能力，无外部 CLI/API/UI；当前实际处理以重采覆盖或手动处理后归档为主。
-5. **执行操作 & 重新采集推理**（2026-06-29 重构）：`execExecute` 和 `execReprocessOne` 已迁移到 A1 安全编排链路，复用与步骤 14 相同的核心函数：
+3. 步骤 14 是当前固定清单生产入口：首次读取 `<=48h` 清单作为不可变快照；逐单定位、打开详情 tab、采集、推理、自动执行判定、写回原 queue/simulation、关闭详情 tab。前端“处理工单”按钮已接入正式入口；当前只有命中 `shouldAutoExecute` 且通过 `executionJournal` 安全门的已授权同意分支会真实 approve，未命中则写回 simulated/waiting。自动执行中断后的 recovery 仅有本地状态收口能力，无外部 CLI/API/UI；当前实际处理以重采覆盖或手动处理后归档为主。
+4. **执行操作 & 重新采集推理**（2026-06-29 重构）：`execExecute` 和 `execReprocessOne` 已迁移到 A1 安全编排链路，复用与步骤 14 相同的核心函数：
    - `openAccountFlow` → `prepareAfterSaleList`（仅导航+排序，不读全量列表）→ `locateWorkOrderOnFreshList` → `clickWorkOrderAction` → 执行平台决策（仅 approve/reject）或 `collectTicketTargetAware` + `inferDecision`。`escalate` 只表示人工处理结论，不是平台执行动作，禁止从“执行操作”入口写备注后伪装成执行成功。
    - 普通换货/商责的“必须人工确认”只阻断扫描中的无人自动执行，不移除单笔或人工发起的批量执行入口。严格退回核验通过且有明确动作时设置 `humanTriggeredExecutionAllowed: true`；核验异常、缺少依据或没有确定动作时不得进入批量 approve/reject。线下换货独立按 `docs/flow-5.4.md §线下换货` 处理。
    - `lib/jl/execute-decision.js` 按工单类型分派平台按钮：换货只认“同意换货/拒绝换货”，退款只认退款/退货按钮；精确按钮缺失时失败即停，禁止跨类型兜底。
    - `execReinfer` 直接转调 `execReprocessOne`。
-   - 重新采集推理已接入 `shouldAutoExecute` + executionJournal 自动执行链路。`execOpenTicket`（查看工单，2026-07-01 初迁→2026-07-02 完成：统一账号校验+删除 CLI fallback+完整对齐 execExecute 步骤 1-5）、`execOpenAccount`（打开店铺，2026-07-01 已模块化直接调 openAccountFlow）。`execScanAccount`（扫描工单，2026-07-01 已删除——无调用方，新扫描走 execScan → processSingleAccountFixedBatch）。
+5. **打开店铺 / 查看工单入口**：`execOpenTicket`（查看工单）与 `execOpenAccount`（打开店铺）是 `op-queue.js` 中的并列 handler，互不调用；两者都直接调用同一个 `lib/jl/open-account-flow.js`。前者在账号流程成功后继续列表导航、排序、定位工单和打开详情页，后者在账号打开流程结束后返回。`execScanAccount`（扫描工单）已删除——无调用方，新扫描走 execScan → processSingleAccountFixedBatch。
 6. **平台阶段观察**：步骤 10 为所有 48 小时工单保存列表原始 `商家-*` 阶段，步骤 14 写入 queue/simulation。默认只展示和复盘；当前唯一决策分支是“换货+商家-待商家二次发货”，观察期仍完整采集并保存原综合推理，只输出“无需处理、人工确认后手动归档”。执行按钮置灰，后端同时拒绝执行，不写平台备注、不自动归档。人工归档使用独立 `confirmed_no_action` 来源；同工单同阶段后续扫描只刷新观察时间，阶段变化才重新进入待确认；重新采集必须使用本次列表读取到的新阶段。
 
 ### 重试与重启

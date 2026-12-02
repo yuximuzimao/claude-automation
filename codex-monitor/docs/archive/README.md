@@ -14,5 +14,6 @@
 | 2026-07-17 | [invalid-early-project-candidate](./2026-07-17-invalid-early-project-candidate/design.md) | 无效早期任务名不再阻断真实项目归因 |
 | 2026-07-22 | [按轮次归属与 neat 收尾](./2026-07-22-turn-attribution-and-neat-summary.md) | 主目录/CodexPro 工作流按真实项目操作归属，neat 只纠正弱归属 |
 | 2026-11-06 | [Autoloop 适配层与桌面调度运行模型](../../../docs/archive/2026-11-06-autoloop-adapter-runtime-design/README.md) | 第 1、2 阶段架构讨论已确认；第 3 阶段任务入口映射待讨论 |
-| 2026-11-09 至 12-02 | [Status Island 双设备部署与通信恢复设计](../../../docs/archive/2026-11-09-status-island-dual-device-design/README.md) | 双设备职责、登录 / Session 同步、方案 B WebSocket、心跳 / 重连、离线提醒、指令协议基础语义、Mac mini 常驻浏览器、C01/C02、售后入口映射与 D01–D03 队列控制已分阶段确认；第 3 阶段入口映射继续进行 |
-| 2026-12-02 | [售后映射与全局队列控制 NEAT](./2026-12-02-status-island-aftersales-mapping.md) | 本轮独立审查前的阶段记录；审查后的设计与讨论进度见双设备设计和项目待办 |
+| 2026-11-09 至 12-03 | [Status Island 双设备部署与通信恢复设计](../../../docs/archive/2026-11-09-status-island-dual-device-design/README.md) | 双设备职责、登录 / Session 同步、方案 B WebSocket、心跳 / 重连、离线提醒、指令协议基础语义、Mac mini 常驻浏览器、C01/C02、售后入口映射、D01–D04 队列控制及 C05/C06 已分阶段确认；第 3 阶段仍在进行 |
+| 2026-12-02 | [售后映射与全局队列控制 NEAT](./2026-12-02-status-island-aftersales-mapping.md) | 前一轮独立审查前的阶段记录；B02/B03 之后的进展见 2026-12-03 NEAT 和双设备设计 |
+| 2026-12-03 | [Status Island 售后映射阶段 NEAT](./2026-12-03-status-island-aftersales-mapping.md) | B02/B03、D04 规则、C05 触发源 / CLI、C06 任务粒度已确认；D04 映射表剩余字段待核对，下一项为 C07 |

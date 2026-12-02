@@ -14,7 +14,7 @@
 - [x] lib/result.js（移植自 aftersales-automation）
 - [x] lib/navigate.js（精简版，保留 erpNav/checkLogin/recoverLogin）
 - [x] lib/workflow.js（核心10步流程）
-- [x] cli.js（入口）
+- [x] cli.js（早期独立入口；2026-12-03 已退役，日常与调试统一通过售后系统 Web 面板）
 - [x] package.json
 
 ## Phase 2: 端到端测试 ✅（2026-05-13）
@@ -33,4 +33,3 @@
 - 页面状态用 waitFor 验证；会触发 Vue 重渲染或网络请求的动作后保留明确稳定延时
 - 等待参数集中在 workflow.js 的 TIMING；关联订单允许 45 秒慢加载，禁止回退到紧凑轮询
 - 提交锁：创建并收货点击后等明确成功/失败，不重试
-- results.txt 启动时清空，逐条 append
