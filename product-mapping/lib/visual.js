@@ -13,6 +13,7 @@ const IMG_DIR = path.join(__dirname, '../data/imgs');
 const VERDICTS_FILE = path.join(__dirname, '../data/visual-verdicts.json');
 const SKU_RECORDS_FILE = path.join(__dirname, '../data/sku-records.json');
 const { recordKey, imageFileName } = require('./sku-identity');
+const { latestReport } = require('./verify-table');
 
 function recognitionType(items) {
   const totalQty = items.reduce((sum, item) => sum + Number(item.qty || 0), 0);
@@ -192,31 +193,38 @@ function recordRecognition(productCode, platformCode, items, verdict = 'ok', mat
   return { ...value, recognition };
 }
 
-/**
- * 从核查报告中提取待视觉核查项
- * @param {object} report - runCheck 返回的报告对象
- * @returns {Array<{productCode, productName, skuName, platformCode, erpCode, erpName, imgPath}>}
- */
-function listPending(report) {
+function listRecordPending(shop, product) {
+  const stored = readJson(SKU_RECORDS_FILE, {});
+  const rows = stored.skus ? Object.values(stored.skus).map(r => ({
+    shopName: stored.shopName, productCode: stored.productCode, brand: stored.brand, ...r,
+  })) : Object.values(stored);
+  const records = rows.filter(r => r?.platformCode && r.scope !== 'history'
+    && (!shop || r.shopName === shop) && (!product || r.productCode === product));
+  if (!records.length) throw new Error('当前活动没有对应的 SKU 记录，请核对店铺、货号或先运行 check');
+
   const verdicts = loadVerdicts();
-  const pending = [];
-  for (const p of report.products) {
-    for (const sku of p.skus) {
-      const key = recordKey(p.productCode, sku.platformCode);
-      if (sku.status === '已匹配-待视觉核查' && !verdicts[key] && !verdicts[sku.platformCode]) {
-        pending.push({
-          productCode: p.productCode,
-          productName: p.productName,
-          skuName: sku.skuName,
-          platformCode: sku.platformCode,
-          erpCode: sku.erpCode,
-          erpName: sku.erpName,
-          imgPath: imgPath(p.productCode, sku.platformCode)
-        });
+  const pending = new Set(records.filter(r => !r.recognition?.items?.length));
+  const needsVerdict = records.filter(r => !pending.has(r) && r.erpCode
+    && !verdicts[recordKey(r.productCode, r.platformCode)] && !verdicts[r.platformCode]);
+  for (const shopName of new Set(needsVerdict.map(r => r.shopName))) {
+    const report = latestReport(shopName)?.data;
+    if (!report || report.shop !== shopName) continue;
+    const reviewLinks = new Set();
+    for (const p of report.products) {
+      for (const sku of p.skus) {
+        if (sku.platformCode && sku.status === '已匹配-待视觉核查') {
+          reviewLinks.add(recordKey(p.productCode, sku.platformCode));
+        }
       }
     }
+    for (const r of needsVerdict) {
+      if (r.shopName === shopName && (!r.brand || r.brand === report.brand)
+        && (!r.activityId || r.activityId === report.activityId)
+        && (!r.checkedAt || r.checkedAt === report.checkTime)
+        && reviewLinks.has(recordKey(r.productCode, r.platformCode))) pending.add(r);
+    }
   }
-  return pending;
+  return records.filter(r => pending.has(r)).map(r => ({ ...r, imgPath: imgPath(r.productCode, r.platformCode) }));
 }
 
 /**
@@ -255,7 +263,7 @@ module.exports = {
   recordRecognition,
   parseNotesToRecognition,
   selectVerdictRecords,
-  listPending,
+  listRecordPending,
   mergeVerdicts,
   recognitionType,
 };

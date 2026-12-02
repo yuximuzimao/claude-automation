@@ -58,3 +58,12 @@ test('suite archive compares resolved recognition items exactly', () => {
 
   assert.equal(result.comparisonResult, 'match');
 });
+
+test('a single archive cannot pass when the confirmed items include an additional product', () => {
+  const comparison = compareSkuArchive({
+    platformCode: 'fixture-extra', brand: 'kgos', archiveType: '0', archiveTitle: 'A',
+    recognition: {items:[{name:'A',qty:1},{name:'B',qty:1}]},
+  });
+  assert.equal(comparison.comparisonResult, 'mismatch');
+  assert.match(comparison.comparisonDetail, /B×1/);
+});

@@ -27,7 +27,12 @@ function compareSkuArchive({ platformCode, recognition, archiveType, archiveTitl
   }
 
   if (archiveType === '0' && archiveTitle) {
-    const recItem = recognition.items[0];
+    const items = resolveItems(platformCode, recognition.items, brand);
+    if (items.length !== 1) return {
+      comparisonResult: 'mismatch',
+      comparisonDetail: '✗ 预期套件：' + formatItems(items) + '，ERP 为单品：' + archiveTitle,
+    };
+    const recItem = items[0];
     const expected = recItem?.name || '';
     const expectedQty = recItem?.qty ?? 0;
     const actual = archiveTitle || '';

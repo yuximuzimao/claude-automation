@@ -12,12 +12,13 @@
  */
 const cdp = require('../cdp');
 const { waitFor, sleep } = require('../wait');
+const { readVisiblePlatformImageSrc } = require('./platform-image');
 
 // 主行列索引
 const MAIN_ROW_PRODUCT_CODE_COL = 6;
 // 子行列索引
 const SUB_COL = { skuName: 4, platformCode: 5, erpName: 10, erpCode: 11 };
-// 平台 SKU 图片列索引（2026-05-07 CDP inspect 验证：img[0] 在 td[3]，parent=el-image）
+// 平台 SKU 图片列索引（2026-05-07 CDP inspect 验证：平台图片位于 td[3]）
 const PLATFORM_IMG_TD_IDX = 3;
 
 async function readTableRows(erpId, { fields, expectedProductCode }) {
@@ -99,6 +100,7 @@ async function readTableRows(erpId, { fields, expectedProductCode }) {
     '  if(!ec) return JSON.stringify([]);' +
     '  var rows=ec.querySelectorAll("tbody tr");' +
     '  var result=[];' +
+    '  var readVisiblePlatformImageSrc = ' + readVisiblePlatformImageSrc.toString() + ';' +
     '  for(var i=0;i<rows.length;i++){' +
     '    var tds=rows[i].querySelectorAll("td");' +
     '    if(tds.length<12) continue;' +
@@ -109,16 +111,8 @@ async function readTableRows(erpId, { fields, expectedProductCode }) {
     '    sku.erpCode=erpCodeInp?erpCodeInp.value:"";' +
     '    var erpNameInp=tds[10].querySelector("input");' +
     '    sku.erpName=erpNameInp?erpNameInp.value:"";' +
-    // 取平台 SKU 图片（td[3]，左侧列）。断言 td 索引 = PLATFORM_IMG_TD_IDX=3，
-    // 防止 ERP 产品图（右侧 td[12+]）被误取。
-    '    var imgs=rows[i].querySelectorAll("img");' +
-    '    var imgEl=imgs[0]||null;' +
-    '    if(imgEl){' +
-    '      var imgTd=imgEl.closest("td");' +
-    '      var imgTdIdx=imgTd?Array.from(rows[i].querySelectorAll("td")).indexOf(imgTd):-1;' +
-    '      if(imgTdIdx!==' + PLATFORM_IMG_TD_IDX + '){imgEl=null;sku._imgColumnMismatch=true;}' +
-    '    }' +
-    '    sku.imgUrl=(imgEl&&imgEl.src&&imgEl.src.indexOf("http")===0)?imgEl.src:"";' +
+    // 只从平台 SKU 图片列读取，并在该列内过滤隐藏的 0×0 图片。
+    '    sku.imgUrl=readVisiblePlatformImageSrc(tds[' + PLATFORM_IMG_TD_IDX + ']);' +
     '    result.push(sku);' +
     '  }' +
     '  return JSON.stringify(result);' +

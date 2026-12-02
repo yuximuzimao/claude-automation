@@ -21,9 +21,11 @@ const OUT_DIR = path.join(__dirname, '../data/reports');
 /**
  * 读取最新的 check 报告
  */
-function latestReport() {
+function latestReport(shopName) {
+  if (!fs.existsSync(REPORT_DIR)) return null;
   const files = fs.readdirSync(REPORT_DIR)
     .filter(f => f.startsWith('check-') && f.endsWith('.json'))
+    .filter(f => !shopName || /^check-(.+)-\d{4}-\d{2}-\d{2}\.json$/.exec(f)?.[1] === shopName)
     .sort();
   if (!files.length) return null;
   const file = files[files.length - 1];
@@ -238,4 +240,4 @@ function main() {
   return { path: outPath, name: outName, skuCount: report.data.products.flatMap(p => p.skus).length };
 }
 
-module.exports = { main, generate };
+module.exports = { main, generate, latestReport };

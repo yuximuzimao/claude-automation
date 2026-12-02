@@ -1,20 +1,7 @@
 'use strict';
-/**
- * 复制为套件：在「选择商品」弹窗批量精确查询规格，逐行勾选、填数量，最后确定
- *
- * 调用时机：mark-suite 完成后（目标行已出现「复制为套件」按钮）
- *
- * 用法：node lib/copy-as-suite.js <店铺> <货号> <platformCode> <子品JSON>
- * 子品JSON示例：'[{"name":"KGOS益生菌固体饮料 2g*15","qty":6},{"name":"KGOS手提保温壶","qty":1}]'
- *
- * ⚠️ 红线：
- *   1. 点击「复制为套件」前必须确认目标行存在该按钮（mark-suite 已完成）
- *   2. 回读每行保存的数量，提交前核对全部子品、种类数和总件数
- *   3. 确定按钮：找所有 .el-dialog__footer，取 getBoundingClientRect().height > 0 的那个
- *      不能用文字匹配（innerText 有时带空格）
- */
+// match 内部的套件子品选择与保存。
 const cdp = require('./cdp');
-const { navigateErp } = require('./navigate');
+const { isVisible, isActiveLoadingMask } = require('./erp-dom');
 const { sleep } = require('./wait');
 const { readSavedProductCatalog, updateProductIdentities } = require('./erp-identities');
 
@@ -28,37 +15,6 @@ const FIND_REBIND_DIALOG =
   'Array.from(document.querySelectorAll(\'.el-dialog__wrapper\')).find(function(d){' +
   'var t=d.querySelector(\'.el-dialog__title\');' +
   'return t&&t.innerText.trim()===\'换对应商品\'&&d.getBoundingClientRect().height>0;})';
-
-async function clickCopyAsSuite(erpId, platformCode) {
-  const r = await cdp.eval(erpId, `(function(){
-    var expCells = document.querySelectorAll('.el-table__expanded-cell');
-    for(var c=0;c<expCells.length;c++){
-      var rows = expCells[c].querySelectorAll('tbody tr');
-      for(var i=0;i<rows.length;i++){
-        var tds = rows[i].querySelectorAll('td');
-        if(tds.length>=6 && tds[5].innerText.trim()===${JSON.stringify(platformCode)}){
-          var links = Array.from(rows[i].querySelectorAll('a'));
-          var btn = links.find(function(a){ return a.innerText.trim() === '复制为套件'; });
-          if(!btn) return JSON.stringify({error:'复制为套件 not found', btns: links.map(function(a){return a.innerText;})});
-          btn.click();
-          return JSON.stringify({clicked:'复制为套件'});
-        }
-      }
-    }
-    return JSON.stringify({error:${JSON.stringify(platformCode)} + ' not found in expanded cells'});
-  })()`);
-  return r;
-}
-
-function isVisible(element) {
-  const { width, height } = element.getBoundingClientRect();
-  return width > 0 && height > 0;
-}
-
-function isActiveLoadingMask(mask) {
-  if (!isVisible(mask)) return false;
-  return !(mask.classList.contains('el-loading-fade-leave-active') && getComputedStyle(mask).opacity === '0');
-}
 
 function pickerRow(item) {
   return {
@@ -426,76 +382,4 @@ async function confirmDialog(erpId) {
   return { mode: 'new' };
 }
 
-async function main(erpId, shopName, productCode, platformCode, products) {
-  // 被 cli.js 调用时传参，否则从命令行读
-  if (!shopName) {
-    [shopName, productCode, platformCode] = process.argv.slice(2, 5);
-    products = JSON.parse(process.argv[5] || '[]');
-  }
-  if (!erpId) erpId = '075D3D5770F69781F17A14C418D00338';
-  if (!products || !products.length) {
-    console.error('用法: node copy-as-suite.js <店铺> <货号> <platformCode> \'[{"name":"...","qty":N}]\'');
-    process.exit(1);
-  }
-
-  console.log(`[copy-as-suite] 店铺=${shopName} 货号=${productCode} SKU=${platformCode}`);
-  console.log(`[copy-as-suite] 子品 ${products.length} 个:`, products.map(p => `${p.name}×${p.qty}`).join(', '));
-
-  // Step1: 导航到商品对应表（必须 reload，防脏数据）
-  await navigateErp(erpId, '商品对应表');
-  await sleep(2000);
-
-  // Step2: 点店铺
-  const r1 = await cdp.eval(erpId, `(function(){
-    var spans = Array.from(document.querySelectorAll('span'));
-    var t = spans.find(function(s){ return s.innerText.trim().includes(${JSON.stringify(shopName)}) && s.className.includes('el-tooltip'); });
-    if(!t) return JSON.stringify({error:${JSON.stringify(shopName)} + ' not found'});
-    t.click(); return JSON.stringify({clicked:${JSON.stringify(shopName)}});
-  })()`);
-  console.log('[shop]', r1);
-  if (r1 && r1.error) throw new Error(r1.error);
-  await sleep(2000);
-
-  // Step3: 刷新列表（空搜索回车）
-  await cdp.eval(erpId,
-    '(function(){' +
-    '  var inputs = Array.from(document.querySelectorAll("input[type=text],input:not([type])"));' +
-    '  var inp = inputs.find(function(i){ return (i.placeholder||"").includes("请输入商家编码"); });' +
-    '  if(!inp) return;' +
-    '  inp.value="";' +
-    '  inp.dispatchEvent(new Event("input",{bubbles:true}));' +
-    '  inp.dispatchEvent(new KeyboardEvent("keydown",{key:"Enter",keyCode:13,bubbles:true}));' +
-    '  inp.dispatchEvent(new KeyboardEvent("keyup",{key:"Enter",keyCode:13,bubbles:true}));' +
-    '})()'
-  );
-  await sleep(3000);
-
-  // Step4: 展开货号行（精确匹配 tds[6]）
-  const r3 = await cdp.eval(erpId, `(function(){
-    var rows = Array.from(document.querySelectorAll('.el-table__body-wrapper .el-table__body tbody tr.el-table__row'));
-    var target = rows.find(function(r){ var tds=r.querySelectorAll('td'); return tds[6]&&tds[6].innerText.trim()===${JSON.stringify(productCode)}; });
-    if(!target) return JSON.stringify({error:${JSON.stringify(productCode)} + ' row not found'});
-    var expand = target.querySelector('.el-table__expand-icon:not(.el-table__expand-icon--expanded)');
-    if(!expand) return JSON.stringify({error:'expand icon not found'});
-    expand.click(); return JSON.stringify({expanded:${JSON.stringify(productCode)}});
-  })()`);
-  console.log('[expand]', r3);
-  if (r3 && r3.error) throw new Error(r3.error);
-  await sleep(2000);
-
-  // Step5: 点「复制为套件」
-  const r4 = await clickCopyAsSuite(erpId, platformCode);
-  console.log('[copy-as-suite btn]', r4);
-  if (r4 && r4.error) throw new Error(r4.error);
-  await sleep(1500);
-
-  // Step6: 批量查询规格，逐行填写并核对总数
-  await prepareSuiteProducts(erpId, products);
-
-  // Step7: 点确定（可见 footer 的 primary 按钮）
-  await confirmDialog(erpId);
-  console.log(`[done] ${platformCode} 套件子品配置完成，共 ${products.length} 种商品`);
-}
-
-if (require.main === module) { main().catch(e => { console.error('[ERROR]', e.message); process.exit(1); }); }
-module.exports = { main, prepareSuiteProducts, confirmDialog, refreshSuiteProductCatalog };
+module.exports = { prepareSuiteProducts, confirmDialog, refreshSuiteProductCatalog };

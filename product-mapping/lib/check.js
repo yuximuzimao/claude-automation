@@ -102,7 +102,6 @@ function loadReusableActiveProducts(shopName, skuRecords) {
  */
 async function runCheck(jlId, erpId, shopName, options = {}) {
   const reuseActiveScope = options.reuseActiveScope === true;
-    const skipDownload = options.skipDownload === true;
 
     // 读取识图记录（sku-records.json），用于活动范围复用和报告对比
     const skuRecords = loadSkuRecords();
@@ -130,6 +129,9 @@ async function runCheck(jlId, erpId, shopName, options = {}) {
       products: []
     };
 
+    // 后置核查刷新实况，但仍属于同一轮已确认的活动。
+    report.activityId = reusable?.previous.activityId || reusable?.previous.checkTime || report.checkTime;
+
     // 1. 获取活动商品列表；后置 check 可复用已经人工确认的活动范围
     console.error(`[check] 1/4 ${reuseActiveScope ? '复用已确认活动范围' : '获取鲸灵活动商品列表'}...`);
     const jlProducts = reuseActiveScope
@@ -138,8 +140,10 @@ async function runCheck(jlId, erpId, shopName, options = {}) {
     console.error(`[check] 品牌=${brand}，共 ${jlProducts.length} 个活动商品`);
 
     // 2. 读取对应表全量数据；后置 check 不重复下载平台商品
-    console.error(`[check] 2/4 读取商品对应表${skipDownload ? '（跳过平台商品下载）' : ''}...`);
-    const corrAll = skipDownload
+    console.error(reuseActiveScope
+      ? '[check] 2/4 复用活动范围读取商品对应表（不下载平台商品）...'
+      : '[check] 2/4 首次核查先刷新平台商品，再读取商品对应表...');
+    const corrAll = reuseActiveScope
       ? await readCorrWithoutDownload(erpId, shopName)
       : await readAllCorrespondence(erpId, shopName);
     const corrMap = {};
@@ -321,6 +325,7 @@ async function runCheck(jlId, erpId, shopName, options = {}) {
     if (!fs.existsSync(REPORT_DIR)) fs.mkdirSync(REPORT_DIR, { recursive: true });
     const dateStr = new Date().toISOString().slice(0, 10);
     const reportPath = path.join(REPORT_DIR, `check-${shopName}-${dateStr}.json`);
+    report.scope = `active-${dateStr}`;
     fs.writeFileSync(reportPath, JSON.stringify(report, null, 2));
     console.error(`[check] 报告已保存: ${reportPath}`);
     if (comparisonSummary.comparisonMismatch > 0) {
@@ -332,7 +337,6 @@ async function runCheck(jlId, erpId, shopName, options = {}) {
 
     if (activeRecordKeys.size > 0) {
       try {
-        const activeScope = `active-${dateStr}`;
         // 全量重写 sku-records.json：以本次 check 的活跃 SKU 为唯一数据源
         // 不读旧文件做 patch，避免历史残留导致 getTodo() 误判
         const newRecords = {};
@@ -351,12 +355,14 @@ async function runCheck(jlId, erpId, shopName, options = {}) {
               erpCode: sku.erpCode || null,
               erpName: sku.erpName || null,
               recognition: sku.recognition || null,
-              scope: activeScope,
+              scope: report.scope,
+              activityId: report.activityId,
+              checkedAt: report.checkTime,
             };
           }
         }
         fs.writeFileSync(SKU_RECORDS_PATH, JSON.stringify(newRecords, null, 2));
-        console.error(`[check] sku-records 全量重写：${Object.keys(newRecords).length} 条，scope=${activeScope}`);
+        console.error(`[check] sku-records 全量重写：${Object.keys(newRecords).length} 条，scope=${report.scope}`);
       } catch (e) {
         console.error(`[check] ⚠️ sku-records 更新失败: ${e.message}`);
       }
