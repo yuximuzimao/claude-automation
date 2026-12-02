@@ -18,8 +18,8 @@ function connectSSE() {
     }).catch(() => {});
   });
   es.onerror = () => setConnected(false);
-  es.addEventListener('queue-update', () => { loadLive(); loadSim(); if (currentTab === 'action') loadActionList(); else loadActionBadge(); });
-  es.addEventListener('simulation-update', () => { loadLive(); loadSim(); if (currentTab === 'stats') loadStats(); if (currentTab === 'action') loadActionList(); else loadActionBadge(); });
+  es.addEventListener('queue-update', () => { loadLive(); if (currentTab === 'action') loadActionList(); else loadActionBadge(); });
+  es.addEventListener('simulation-update', () => { loadLive(); if (currentTab === 'stats') loadStats(); if (currentTab === 'action') loadActionList(); else loadActionBadge(); });
   es.addEventListener('feedback-new', () => { if (currentTab === 'stats') loadStats(); });
   es.addEventListener('cases-update', () => { if (currentTab === 'stats') loadStats(); });
   es.addEventListener('insight-ready', () => { if (currentTab === 'stats') loadStats(); showToast('洞察已生成，已刷新统计页'); });
@@ -928,50 +928,6 @@ async function loadAllLiveTabs() {
 // 兼容旧调用（SSE handlers 里仍然叫 loadLive）
 function loadLive() { return loadAllLiveTabs(); }
 
-// ── 模拟训练 ─────────────────────────────────────────────────────
-async function loadSim() {
-  const [queue, sims] = await Promise.all([
-    api('/queue?mode=sim'),
-    api('/simulations?mode=sim'),
-  ]);
-  const items = queue.items || [];
-  document.getElementById('sim-count').textContent = items.length;
-
-  const simMap = {};
-  (sims || []).forEach(s => { simMap[s.queueItemId] = s; });
-
-  const el = document.getElementById('sim-list');
-  if (!items.length) {
-    el.innerHTML = '<div class="empty-state">暂无训练案例。点击「添加案例」投入新工单，或运行 <code>node simulate.js add</code>。</div>';
-    return;
-  }
-  el.innerHTML = items.map(item => renderCard(item, simMap[item.id], 'sim')).join('');
-}
-
-function toggleAddForm() {
-  document.getElementById('add-form').classList.toggle('hidden');
-}
-
-async function submitAdd() {
-  const workOrderNum = document.getElementById('f-workOrderNum').value.trim();
-  const accountNum = parseInt(document.getElementById('f-accountNum').value) || null;
-  const accountNote = document.getElementById('f-accountNote').value.trim();
-  const gtVal = document.getElementById('f-groundTruth').value;
-  if (!workOrderNum) { showToast('工单号不能为空', 'error'); return; }
-  const res = await api('/queue', {
-    method: 'POST',
-    body: JSON.stringify({
-      workOrderNum, accountNum, accountNote: accountNote || `账号${accountNum}`,
-      mode: 'sim', source: 'web',
-      groundTruth: gtVal ? { action: gtVal, reason: '', source: 'manual' } : null,
-    }),
-  });
-  if (res.error) { showToast('添加失败：' + res.error, 'error'); return; }
-  toggleAddForm();
-  loadSim();
-  showToast('已添加到训练队列');
-}
-
 // ── 历史记录（cases.jsonl）────────────────────────────────────────
 const HISTORY_PAGE_SIZE = 10;
 let historyPage = 1;
@@ -1658,7 +1614,7 @@ async function submitFeedback(simId, workOrderNum, verdict, reason = '', suggest
 async function deleteItem(itemId) {
   if (!confirm('确认删除？')) return;
   await api('/queue/' + itemId, { method: 'DELETE' });
-  loadLive(); loadSim();
+  loadLive();
 }
 
 function closeModal() { document.getElementById('modal').classList.add('hidden'); }
@@ -1908,7 +1864,7 @@ function renderAfterSalesBranches(report) {
 function generateInsights(stats) {
   const insights = [];
   if (!stats.feedbackCount) {
-    insights.push({ type: '', title: '暂无足够数据', desc: '完成至少 5 次模拟训练判定后，将自动生成洞察分析。' });
+    insights.push({ type: '', title: '暂无足够数据', desc: '积累工单人工评价后，将逐步形成反馈洞察。' });
     return insights;
   }
   const acc = stats.accuracy;

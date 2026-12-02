@@ -15,7 +15,7 @@
 - [2026-11-04-agent-autoloop-status-island/](2026-11-04-agent-autoloop-status-island/README.md) — Agent Autoloop 开源分析、共享桌面串行调度、无人监管自动化对抗性审查，以及将 Codex Monitor 扩展为 Status Island 的用户决定、助手建议和下一阶段设计待办。
 - [2026-11-05-chatgpt-app-external-chrome/](2026-11-05-chatgpt-app-external-chrome/README.md) — ChatGPT 桌面 App 外部 Chrome Native Messaging 注册、Profile 识别修复，以及 Browser 插件读取/接管/DOM 验证；CUA 备用路径和设置页状态保留为未处理边界。
 - [2026-11-06-autoloop-adapter-runtime-design/](2026-11-06-autoloop-adapter-runtime-design/README.md) — Autoloop 适配层与统一桌面调度运行模型的两阶段讨论结论、项目职责边界、队列规则及下一阶段顺序修正。
-- [2026-11-09-status-island-dual-device-design/](2026-11-09-status-island-dual-device-design/README.md) — Status Island 双设备部署、登录 / Session 同步与双向 WebSocket 设计；2026-11-26 更新为 Mac mini 单一共享调度器、P/D 双资源锁、严格 FIFO（不跳过队首）、人工插队后发先至及资源授权 / 释放规则，详见 §10–§11。
+- [2026-11-09-status-island-dual-device-design/](2026-11-09-status-island-dual-device-design/README.md) — Status Island 双设备部署、登录 / Session 同步与双向 WebSocket 设计；2026-11-26 更新为 Mac mini 单一共享调度器、P/D 双资源锁、严格 FIFO（不跳过队首）、人工插队后发先至及资源授权 / 释放规则；2026-12-02 补充售后入口映射、Mac mini 常驻浏览器与 D01–D03 队列控制，详见 §10–§12.8。
 
 - [2026-11-11-review-gate-concurrent-scope/](2026-11-11-review-gate-concurrent-scope/README.md) — Review Gate 无关并发范围修复：89 项回归、24 项新增用例、两项独立审查 finding 修复及最终空 findings；保留原农场 blocked 证据，不重置 Work。
 - [2026-11-13-scheduling-timezone-standard/](2026-11-13-scheduling-timezone-standard/README.md) — 建立工作区统一定时任务时间规范，复用农场 datetime/zoneinfo 与 next_run_at 读回经验；核验农场现役任务，记录群聊 heartbeat 时区事故与离线边界测试。
