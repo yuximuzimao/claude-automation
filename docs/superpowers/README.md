@@ -18,7 +18,7 @@ Home 与工作区卫生同样属于固定边界：所有 WorkBuddy 调用必须�
 
 ## CodexPro 本地快捷启动与分段读取
 
-- [快捷启动脚本](../../scripts/start-codexpro-full.sh)：`codexpro` 无参数快捷入口，复用原 profile 和固定 ngrok 地址。
+- 黑苹果的 ngrok 与 Funnel 快捷启动、切换和连接核验见[非项目工具与经验：本地网站的公网 HTTPS 入口](../personal-reference/public-https-tunnels.md)。
 - [启动保护](../../scripts/lib/codexpro-startup-guard.sh)与[必需技能恢复](../../scripts/lib/ensure-codexpro-required-skill.mjs)：处理已确认的残留服务，并保留 `chinese-polish` 恢复逻辑。
 - [分页补丁](../../scripts/lib/ensure-codexpro-paged-read.mjs)与[读取回归](../../test/workspace/codexpro-paged-read.test.mjs)：维护 0.30.2 公开 `read` 的大文件分页。
 

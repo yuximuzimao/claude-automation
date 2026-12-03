@@ -23,3 +23,4 @@
 - [2026-11-16-chat-codex-learning-and-system-design.md](2026-11-16-chat-codex-learning-and-system-design.md) — 记录 Chat 与 Codex 的能力差异、教材学习分工，以及需求表达、Prompt / 技术文档编写和系统设计判断之间的关系；不改变现有教材计划。
 - [2026-11-20-jinfu-sf-freight-repricing.md](2026-11-20-jinfu-sf-freight-repricing.md) — 锦福仓 1–8 月及 10 月顺丰运费重算，收录逐月价差、报价与计价规则、原账单取数范围及例外。
 - [CC 直邮首批核验与次批分日发货](2026-11-27-cc-direct-mail-order-review.md) — 11 月 24–25 日两批的最终核验数量、剔除盒数及次批分日发货安排。
+- [黑苹果 CodexPro 公网入口核验](2026-12-03-codexpro-funnel.md) — ngrok 链接误判的纠正、ChatGPT 经 Funnel 的实测、流式响应与两种快捷命令的权限核对。

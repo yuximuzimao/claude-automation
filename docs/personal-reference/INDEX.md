@@ -4,6 +4,7 @@
 
 ## 个人网络、购物与业务经验
 
+- 提到本地网站公网访问、CodexPro、`codexpro2`、ngrok 或 Tailscale Funnel 时，读 [本地网站的公网 HTTPS 入口](public-https-tunnels.md)。
 - 提到 DediOne、静态 IP、洛杉矶 VPS、WireGuard 或 Clash Verge 固定出口时，读 [DediOne 静态 IP 个人记录](dedione-static-ip.md)。
 - 提到 CC 直邮、CC 直邮第二批或下单前核验时，读 [CC 直邮订单下单前核验](cc-direct-mail-preorder.md)。
 - 提到 Amazon 日本站、转送JAPAN、日元付款、日本境内收货或朋友带回时，读 [Amazon 日本站购买与收货经验](amazon-japan-shopping-forwarding.md)。
