@@ -1890,7 +1890,7 @@ class OrderReviewWindow:
         tk.Label(
             card,
             text=(
-                "逐包核对一致后，等待 2 秒，仅审核这次拆分出的订单。核验失败会停止并显示原因。"
+                "逐包核对一致后，等待 0.2 秒，仅审核这次拆分出的订单。核验失败会停止并显示原因。"
             ),
             bg=MACOS_THEME["warning_soft"],
             fg=MACOS_THEME["muted_text"],

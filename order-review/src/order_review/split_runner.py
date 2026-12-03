@@ -458,12 +458,14 @@ def run_mixed_order_split(
                 result_ids, page_url, time_origin, target_id=target_id, evaluator=evaluator,
                 sleeper=sleeper, monotonic=monotonic, timeout=SPLIT_RESULT_ROW_WAIT_SECONDS,
             )
-            verify_split_result_contents(original, expected, results)
+            verify_split_result_contents(
+                original, expected, results, original_sid=target_system_order_id, result_ids=result_ids,
+            )
             verified_ids = result_ids
 
             record(AuditExecutionState.RESULT_VERIFYING,
-                   f"{len(verified_ids)} 个结果单逐包核对一致，2 秒后开始普通审核")
-            sleeper(2.0)
+                   f"{len(verified_ids)} 个结果单逐包核对一致，0.2 秒后开始普通审核")
+            sleeper(0.2)
 
             def audit_step(stage, timeout=dialog_wait_seconds, unaffected_id=""):
                 return run_split_audit_step(stage, verified_ids, page_url, time_origin,

@@ -26,7 +26,7 @@ description: 审单项目导航：装箱模拟、日常单订单审单、批量�
 | 接手装箱实验/算法 | `docs/OPERATING-SOP.md` → `docs/CURRENT.md` → 按需读 `docs/2026-09-12-packing-algorithm-research.md` / `docs/2026-09-08-packing-simulator-plan.md` |
 | 包裹业务规则 | `docs/rules/README.md` → `docs/2026-07-23-package-rule-foundation.md` |
 | ERP审核/拆分与读取 | `docs/rules/erp-execution.md`；`src/order_review/audit_runner.py`、`split_runner.py`、`split_response.py`、`split_audit.py`、`erp_reader.py` |
-| 拆后核验与现场验收 | [执行关卡](docs/rules/erp-execution.md#拆后核验与普通审核) · [实单证据](docs/archive/2026-11-30-split-source-verification/neat-handoff.md) |
+| 拆后核验与现场验收 | [执行关卡](docs/rules/erp-execution.md#拆后核验与普通审核) · [实单证据](docs/archive/2026-12-04-split-result-id-verification/neat-handoff.md) |
 | 原单、草稿和推荐 | `package_plan.py`、`package_workflow.py`、`recommendations.py`（均在`src/order_review/`） |
 | 尺寸与单箱求解 | 纸箱/规则 `data/packing-dimensions.json`；单品尺寸 `data/packing-product-dimensions.json`；`dimension_catalog.py`、`carton_packing.py` |
 | 正式案例、恢复与工作区归档 | [数据与维护命令](docs/usage.md#本地案例数据)；`sqlite_case_repository.py`、`sqlite_maintenance.py`、`case_audit.py`、`case_restore.py` |
@@ -38,7 +38,7 @@ description: 审单项目导航：装箱模拟、日常单订单审单、批量�
 
 ## CORE FLOWS
 
-- 日常审单：读取原订单 → 恢复/编辑本地方案 → 用户逐单点击。单包按受保护审核链执行；多包按本次回执定位结果单，从 ERP 待审核列表逐张展开核对来源与商品，一致后等待 2 秒并审核结果单。
+- 日常审单：读取原订单 → 恢复或编辑本地方案 → 用户逐单点击。单包按普通审核关卡执行，多包按[拆后核验与普通审核](docs/rules/erp-execution.md#拆后核验与普通审核)处理。
 - 装箱实验：只读快照/实验副本 → 标准ERP身份与装箱资料 → 指定箱型与约束 → 计算/独立校验 → 展示；历史人工方案只在求解完成后对照。
 - 批量审单：进入`docs/rules/batch-review.md`，面向同一 SKU ID 且实际商品组合、数量一致的一批订单；具体筛选与执行方案尚待设计，不把历史活动研究当成现役流程。
 - 商品身份：进入 `docs/rules/packing-assistance.md` 的“商品目录与身份来源”，按现役加载契约区分当前确认身份、历史快照和尺寸关联。
@@ -78,6 +78,7 @@ description: 审单项目导航：装箱模拟、日常单订单审单、批量�
 - `docs/archive/2026-11-29-split-audit/neat-handoff.md`
 - `docs/archive/2026-11-30-split-source-verification/neat-handoff.md`
 - `docs/archive/2026-12-01-order-review-scope-cleanup/neat-handoff.md`
+- `docs/archive/2026-12-04-split-result-id-verification/neat-handoff.md`
 - `docs/archive/2026-11-26-parcel-recommendation-trial/neat-handoff.md`
 - `docs/archive/2026-11-25-split-result-read-only-verification/neat-handoff.md`
 - `src/order_review/`、`tests/`、`pyproject.toml`

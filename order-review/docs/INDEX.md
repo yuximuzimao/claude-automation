@@ -17,6 +17,7 @@
 | 已确认的业务边界 | [规则路由](rules/README.md)；[根本规则](2026-07-23-package-rule-foundation.md) |
 | ERP审核/拆分的精确关卡 | [执行规则](rules/erp-execution.md) |
 | 拆后逐包核验与普通审核 | [执行关卡](rules/erp-execution.md#拆后核验与普通审核) · [拆分响应](../src/order_review/split_response.py) · [ERP 结果单读回与审核](../src/order_review/split_audit.py) |
+| 结果单名单匹配、缩短等待和五包实单 | [2026-12-04 阶段归档](archive/2026-12-04-split-result-id-verification/neat-handoff.md) |
 | 按结果单展开核验的实单与试用耗时 | [2026-11-30 阶段归档](archive/2026-11-30-split-source-verification/neat-handoff.md) |
 | 拆后普通审核实单、下拉菜单验证与历史组合筛选 | [阶段归档](archive/2026-11-29-split-audit/neat-handoff.md) |
 | 早期按拆分回执读取明细的历史证据 | [2026-11-25 阶段记录](archive/2026-11-25-split-result-read-only-verification/neat-handoff.md) |
@@ -26,7 +27,7 @@
 | 纸箱、原箱、规则、待补与布局证据 | `../data/packing-dimensions.json` |
 | 单品装箱尺寸、零体积配件与仓库排除项 | `../data/packing-product-dimensions.json` |
 | 不得自行解释的活动原文 | `../data/packing-campaign-notes-2026-09-08.txt` |
-| 9月22日悦希活动组合公式、SKU份数与拆出组合原文 | `../data/packing-campaign-split-notes-09-22.md`（现役原始资料，含真实 ERP 对照和活动定义） |
+| 9月22日悦希活动组合公式、SKU份数与拆出组合原文 | `../data/packing-campaign-split-notes-09-22.md`（活动原始证据，按需查阅） |
 | 历史回放固定问题集 | `../data/replay-problem-set.json` |
 | 悦希新品身份和视觉待补 | `../../product-mapping/tasks/todo.md`（以商品匹配当前待办为准，不在审单侧固定数量） |
 | ERP 商品身份资料 | `../../product-mapping/data/products/erp-identities.json`（由商品匹配项目维护，装箱目录读取完整名、简称和编码） |

@@ -4,6 +4,10 @@
 
 当前状态：`../CURRENT.md`；使用入口：`../../README.md`。长期业务约束：`../2026-07-23-package-rule-foundation.md`。
 
+## 2026-12-04 拆后结果单核验与原箱规格补充
+
+- [阶段归档](2026-12-04-split-result-id-verification/neat-handoff.md)记录胶原饮拆分误报的原因、名单匹配、缩短审核等待后的实单结果，以及本轮补充的原箱资料。
+
 ## 2026-12-01 审单待办精简与批量审单范围确认
 
 - [阶段归档](2026-12-01-order-review-scope-cleanup/neat-handoff.md)：三项用户待办、已确认完成事项、批量审单现役边界与迁出的历史活动研究。

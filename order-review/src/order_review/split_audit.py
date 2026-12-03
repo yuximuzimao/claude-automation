@@ -272,11 +272,21 @@ def build_split_package_expectations(source, plan):
     return total, packages
 
 
-def verify_split_result_contents(original, expected, results):
-    """按来源系统单号、平台子单、商品编码和 SKU 逐包及逐单核对件数。"""
+def verify_split_result_contents(original, expected, results, *, original_sid, result_ids):
+    """逐一核对回执单号、包裹内容及原单来源数量。"""
+    remaining_result_ids = set(result_ids)
+    if len(remaining_result_ids) != len(result_ids) or original_sid not in remaining_result_ids:
+        raise SplitEvidenceError("结果单号清单重复或缺少原单保留号")
+    new_result_ids = remaining_result_ids - {original_sid}
+    original_keys_by_product = {}
+    for key in original:
+        original_keys_by_product.setdefault(key[1:], []).append(key)
+
     unmatched = list(enumerate(expected, 1))
     total = Counter()
     for sid, products in results.items():
+        if sid not in remaining_result_ids:
+            raise SplitEvidenceError(f"结果单 {sid} 不在本次剩余待核验清单中")
         actual = Counter()
         for product in products:
             fields = ("sourceSid", "tid", "code", "sku", "num")
@@ -285,6 +295,15 @@ def verify_split_result_contents(original, expected, results):
             ) or not re.fullmatch(r"[1-9][0-9]*", product["num"]):
                 raise SplitEvidenceError(f"结果单 {sid} 缺少有效的实际商品明细")
             key = tuple(product[field] for field in fields[:-1])
+            # ERP 可能在新增单的明细左栏填写该结果单自己的单号。
+            if sid in new_result_ids and key[0] == sid:
+                candidates = original_keys_by_product.get(key[1:], ())
+                if len(candidates) > 1:
+                    raise SplitEvidenceError(
+                        f"结果单 {sid} 的平台单 {key[1]} / {key[2]} / SKU {key[3]} 无法唯一追溯到原单来源"
+                    )
+                if candidates:
+                    key = candidates[0]
             actual[key] += int(product["num"])
         match = next((entry for entry in unmatched if entry[1] == actual), None)
         if match is None:
@@ -298,10 +317,11 @@ def verify_split_result_contents(original, expected, results):
                 for key in sorted(nearest.keys() | actual.keys()) if nearest[key] != actual[key]
             )
             raise SplitEvidenceError(f"结果单 {sid} 分包与方案不符（最接近包裹 {index}）：{differences}")
+        remaining_result_ids.remove(sid)
         unmatched.remove(match)
         total.update(actual)
-    if unmatched or total != original:
-        raise SplitEvidenceError("拆后结果未覆盖全部方案包裹，或来源商品数量不守恒")
+    if remaining_result_ids or unmatched or total != original:
+        raise SplitEvidenceError("拆后结果未覆盖全部回执单号和方案包裹，或来源商品数量不守恒")
 
 
 def build_split_audit_js(stage, result_ids, page_url, time_origin, unaffected_id=""):

@@ -1,4 +1,5 @@
 import json
+from collections import Counter
 from types import SimpleNamespace
 from contextlib import contextmanager, nullcontext
 
@@ -176,7 +177,7 @@ def result_page_packages():
     }
 
 
-@pytest.mark.parametrize("scenario", ["success", "no_response", "http_error", "save_error", "no_receipt_details", "source_mismatch", "sku_missing", "wrong_package", "insert_conflict", "initial_selection", "selection", "scope", "lost_receipt", "still_pending"])
+@pytest.mark.parametrize("scenario", ["success", "no_response", "http_error", "save_error", "no_receipt_details", "rewritten_source", "source_mismatch", "sku_missing", "wrong_package", "insert_conflict", "initial_selection", "selection", "scope", "lost_receipt", "still_pending"])
 def test_split_then_audit_only_verified_orders(tmp_path, scenario, monkeypatch):
     source, plan = _source_and_plan()
     log_store = AuditExecutionLogStore(tmp_path / "audit-executions.jsonl")
@@ -184,6 +185,7 @@ def test_split_then_audit_only_verified_orders(tmp_path, scenario, monkeypatch):
     clicks = []
     moves = []
     sleeps = []
+    audit_pause_starts = []
 
     stages = []
     payload = split_payload()
@@ -195,6 +197,9 @@ def test_split_then_audit_only_verified_orders(tmp_path, scenario, monkeypatch):
     if scenario == "insert_conflict":
         payload["data"]["splitResult"]["insertSids"] = ["SYSTEM-1", "N2"]
     page = result_page_packages()
+    if scenario == "rewritten_source":
+        page["N2"][0]["sourceSid"] = "N2"
+        page["N3"][0]["sourceSid"] = "N3"
     if scenario == "source_mismatch":
         page["N2"][0]["sourceSid"] = "SOURCE-B"
     if scenario == "sku_missing":
@@ -231,7 +236,9 @@ def test_split_then_audit_only_verified_orders(tmp_path, scenario, monkeypatch):
         evaluations.append(js)
         if "ORDER_REVIEW_SPLIT_AUDIT:" in js:
             stage = js.split("ORDER_REVIEW_SPLIT_AUDIT:", 1)[1].split()[0]
-            assert 2.0 in sleeps
+            if stage == "menu":
+                pause_start, = audit_pause_starts
+                assert sleeps[pause_start:] == [0.2]
             stages.append(stage)
             if (scenario, stage) in {("selection", "menu"), ("scope", "confirm")}:
                 return {"ok": False, "error": "范围不符"}
@@ -282,6 +289,10 @@ def test_split_then_audit_only_verified_orders(tmp_path, scenario, monkeypatch):
                     "pageUrl": "https://erp.test/#/trade/toaudit/test", "timeOrigin": 5}
         raise AssertionError("出现未预期的页面脚本")
 
+    def report_progress(state, detail):
+        if state == AuditExecutionState.RESULT_VERIFYING and "逐包核对一致" in detail:
+            audit_pause_starts.append(len(sleeps))
+
     preflight = SimpleNamespace(preflight_ready=True, blockers=())
 
     report = split_runner.run_mixed_order_split(
@@ -295,6 +306,7 @@ def test_split_then_audit_only_verified_orders(tmp_path, scenario, monkeypatch):
         preflight_runner=lambda **_kwargs: preflight,
         log_store=log_store,
         sleeper=sleeps.append,
+        progress_callback=report_progress,
         monotonic=lambda: sum(sleeps),
         response_observer=observer,
         target_finder=lambda: "target-1",
@@ -312,18 +324,18 @@ def test_split_then_audit_only_verified_orders(tmp_path, scenario, monkeypatch):
         assert not saved_path.is_file()
     verified = scenario not in ("no_response", "http_error", "save_error", "source_mismatch", "sku_missing", "wrong_package", "insert_conflict", "initial_selection")
     assert report.split_completed == verified
+    assert len(audit_pause_starts) == int(verified)
     if not verified:
         assert stages == []
-        assert 2.0 not in sleeps
         reason = {"http_error": "HTTP 状态为 503", "save_error": "响应记录写入失败",
                   "source_mismatch": "SOURCE-B", "no_response": "超时", "sku_missing": "实际商品明细",
                   "initial_selection": "尚未只勾选", "wrong_package": "分包与方案不符",
                   "insert_conflict": "实际 2 项（SYSTEM-1、N2）"}[scenario]
         assert reason in report.render_text()
     else:
-        assert sleeps.count(2.0) == 1
         assert report.result_system_order_ids == ("SYSTEM-1", "N2", "N3")
-    if scenario in ("success", "no_receipt_details"):
+    successful = scenario in ("success", "no_receipt_details", "rewritten_source")
+    if successful:
         assert stages == ["menu", "item", "dialog", "confirm", "result", "result"]
         assert report.successful
     elif scenario == "selection":
@@ -332,8 +344,8 @@ def test_split_then_audit_only_verified_orders(tmp_path, scenario, monkeypatch):
         assert stages == ["menu", "item", "dialog", "confirm"]
     elif scenario == "still_pending":
         assert stages.count("confirm") == 1
-    assert report.audit_submission_attempted == (scenario in ("success", "no_receipt_details", "still_pending", "lost_receipt"))
-    assert report.state == (AuditExecutionState.SUCCESS if scenario in ("success", "no_receipt_details") else
+    assert report.audit_submission_attempted == (successful or scenario in ("still_pending", "lost_receipt"))
+    assert report.state == (AuditExecutionState.SUCCESS if successful else
                             AuditExecutionState.STOPPED if scenario in ("selection", "scope") else AuditExecutionState.UNKNOWN)
     expected_moves = [("target-1", 10.0, 20.0)]
     if verified and scenario != "selection":
@@ -429,7 +441,10 @@ def test_cannot_audit_with_missing_page_product_fields(field):
     page = result_page_packages()
     del page["N2"][0][field]
     with pytest.raises(SplitEvidenceError, match="缺少有效的实际商品明细"):
-        verify_split_result_contents(*build_split_package_expectations(source, plan), page)
+        verify_split_result_contents(
+            *build_split_package_expectations(source, plan), page,
+            original_sid=source.system_order_id, result_ids=tuple(page),
+        )
 
 
 @pytest.mark.parametrize("failure", ["other_source", "duplicate_id", "missing_retained", "unsuccessful"])
@@ -456,14 +471,51 @@ def test_identical_packages_are_matched_individually_and_order_is_irrelevant():
     a = replace(source.products[0], quantity=20)
     source = replace(source, products=(a,), platform_order_numbers=("T1",))
     plan = PackagePlan(tuple(Package(str(i), (PackageItem(a.source_product_id, "A", 4),)) for i in range(5)))
-    ids = [source.system_order_id, "N1", "N2", "N3", "N4"]
+    ids = (source.system_order_id, "N1", "N2", "N3", "N4")
     line = {"sourceSid": "SOURCE-A", "tid": "T1", "code": "A", "sku": "SKU-A", "num": "4"}
     page = {sid: [line] for sid in reversed(ids)}
     original, expected = build_split_package_expectations(source, plan)
-    verify_split_result_contents(original, expected, page)
+    verify_split_result_contents(original, expected, page, original_sid=source.system_order_id, result_ids=ids)
     page.pop("N3")
     with pytest.raises(SplitEvidenceError, match="未覆盖全部"):
-        verify_split_result_contents(original, expected, page)
+        verify_split_result_contents(original, expected, page, original_sid=source.system_order_id, result_ids=ids)
+
+
+@pytest.mark.parametrize(("failure", "message"), [
+    (None, ""),
+    ("unlisted_result", "不在本次剩余待核验清单中"),
+    ("another_result_source", "分包与方案不符"),
+    ("ambiguous_original_source", "无法唯一追溯到原单来源"),
+    ("wrong_package", "分包与方案不符"),
+])
+def test_rewritten_source_requires_current_result_id_and_one_original_source(failure, message):
+    original_sid = "SYSTEM-1"
+    result_ids = ("N1", "N2", "N3", original_sid)
+    original_key = (original_sid, "T1", "A", "SKU-A")
+    original = Counter({original_key: 54})
+    expected = [Counter({original_key: quantity}) for quantity in (36, 6, 6, 6)]
+    page = {
+        sid: [{"sourceSid": sid, "tid": "T1", "code": "A", "sku": "SKU-A", "num": quantity}]
+        for sid, quantity in zip(("N1", "N2", "N3", original_sid), ("6", "6", "36", "6"))
+    }
+    if failure == "unlisted_result":
+        page["OTHER"] = page.pop("N1")
+        page["OTHER"][0]["sourceSid"] = "OTHER"
+    elif failure == "another_result_source":
+        page["N1"][0]["sourceSid"] = "N2"
+    elif failure == "ambiguous_original_source":
+        other_key = ("SOURCE-B", "T1", "A", "SKU-A")
+        original[original_key] -= 6
+        original[other_key] = 6
+        expected[1] = Counter({other_key: 6})
+    elif failure == "wrong_package":
+        page["N1"][0]["num"] = "5"
+        page["N2"][0]["num"] = "7"
+
+    context = pytest.raises(SplitEvidenceError, match=message) if failure else nullcontext()
+    with context:
+        verify_split_result_contents(original, expected, page, original_sid=original_sid, result_ids=result_ids)
+
 
 @pytest.mark.parametrize(("inserted", "explanation"), [
     (["N2"], "实际 1 项（N2）"),
@@ -488,14 +540,16 @@ def test_empty_insert_sids_uses_mapping_and_only_page_evidence_can_verify_packag
     payload = split_payload()
     payload["data"]["splitResult"]["insertSids"] = []
     payload["data"]["list"] = "malformed receipt detail"
-    assert read_split_result_ids(source.system_order_id, len(plan.packages), payload) == ("SYSTEM-1", "N2", "N3")
+    ids = read_split_result_ids(source.system_order_id, len(plan.packages), payload)
+    assert ids == ("SYSTEM-1", "N2", "N3")
 
     page = result_page_packages()
-    verify_split_result_contents(*build_split_package_expectations(source, plan), page)
+    original, expected = build_split_package_expectations(source, plan)
+    verify_split_result_contents(original, expected, page, original_sid=source.system_order_id, result_ids=ids)
     page["N2"][0]["num"] = "5"
     page["N3"][0]["num"] = "4"
     with pytest.raises(SplitEvidenceError, match="分包与方案不符"):
-        verify_split_result_contents(*build_split_package_expectations(source, plan), page)
+        verify_split_result_contents(original, expected, page, original_sid=source.system_order_id, result_ids=ids)
 
 @pytest.mark.parametrize("variant", ["missing", "null", "empty", "mixed_types", "object"])
 def test_split_evidence_keeps_received_fields_and_duplicate_rows(tmp_path, variant):
