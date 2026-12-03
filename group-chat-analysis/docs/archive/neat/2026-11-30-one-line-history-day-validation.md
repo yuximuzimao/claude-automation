@@ -1,6 +1,6 @@
 # 2026-11-30 留一行整日真机对照
 
-用实际待补采的 2026-10-31 验证留一行方案。独立批次从日期起点开始，逐屏识字，边缘发言组装后精确去重。运行和数据边界见[运行 SOP](../../OPERATING-SOP.md#留一行对照)。本归档保存真机证据，当前进展见 [CURRENT](../../CURRENT.md#留一行对照)。
+用实际待补采的 2026-10-31 验证留一行方案。独立批次从日期起点开始，逐屏识字，边缘发言组装后精确去重。运行和数据边界见[运行 SOP](../../OPERATING-SOP.md#2-单日采集)。本归档保存真机证据，当前进展见 [CURRENT](../../CURRENT.md#已选用的留一行日包)。
 
 ## 采集与到头
 
@@ -25,7 +25,7 @@
 
 - 第一次试跑在待核页号 207 返回滚动不确定。保存的截图证实正文仍在原位，稍后滚动块从 `960..<973` 变为 `957..<973`。当时的主流程要求两个边沿都向上移，未覆盖下沿留在原位的形态。恢复入口另受固定日期栏 OCR 尾部句点阻断，后续从头重跑也在开跑前复现了同一日期识别问题。[首次停点核验](../../../runtime/diagnostics/one-line-day-20261101-lnnwg75p/stop-verification.json) · [开跑前日期拒绝](../../../runtime/diagnostics/one-line-rootfix-20261101-mx1m9cqg/capture.log)
 - 修复后从同日起点重跑。保存的页号 206 与旧试跑末页位于同处，页号 207 又出现 `960..<973 → 957..<973`，正常翻页在原位确认扩展后继续。随后五次确认到头，全程未进入 pending 恢复或回滚。[翻页日志](../../../runtime/diagnostics/one-line-rootfix-20261101-mx1m9cqg/capture-after-date-fix.log)
-- 该独立批次落盘 **208 屏、1,074 条记录**，原始 OCR 复组装与消息库一致。保留 327 个待核片段。此轮验证针对正常采集不中断和可重建性，正式采用状态见 [CURRENT](../../CURRENT.md#留一行对照)。[整日核验](../../../runtime/diagnostics/one-line-rootfix-20261101-mx1m9cqg/root-cause-validation.json)
+- 该独立批次落盘 **208 屏、1,074 条记录**，原始 OCR 复组装与消息库一致。保留 327 个待核片段。此轮验证针对正常采集不中断和可重建性，正式采用状态见 [CURRENT](../../CURRENT.md#已选用的留一行日包)。[整日核验](../../../runtime/diagnostics/one-line-rootfix-20261101-mx1m9cqg/root-cause-validation.json)
 
 ## 11-02 首次运行与日期归并
 

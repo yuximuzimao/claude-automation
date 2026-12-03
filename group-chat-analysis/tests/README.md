@@ -12,26 +12,22 @@
 - 日期筛选纯逻辑：目标日期合法性、Sunday-first 日历行列、跨月偏移；Swift 日期选择器必须 typecheck；
 - bbox 视觉行/消息/fragment 重建与媒体 OCR unknown 降级；
 - 时间文本解析；
-- 相邻屏最长连续重叠；
-- OCR轻微差异下的受控锚点匹配；
-- 不同真实重复消息不能被误删；
-- 保守发送者匹配：相似昵称不归并、一侧昵称缺失不破坏性去重；
-- `message_type` / `timestamp_text` 兼容性与两条最小重叠强锚点；
+- 留一行的屏边组装、残片保留和日内精确去重；
+- `message_type` / `timestamp_text` 兼容性；
 - capture 页“新→旧”到最终消息“旧→新”的方向转换；
-- batch-state v4：`pending_capture`、每群 `capture_complete`、`batch_kind/start_anchor`、旧 schema 拒绝、页恢复点、状态转换和连续锚点门禁；
-- 唯一 runner 的 pending/raw reconcile、stray raw 拒绝、普通 full/incremental 的 pending scroll 硬停，以及 history-date 自动 rewind→双 durable 连续重锚定→逐页 replay→清 pending→重读失败页的故障注入；history-date CLI 的稳定默认 batch/runtime/页预算、目标日期 finalization 审计，以及 background 仍复用正式 runner/后台 PID 检查；
-- incremental：连续 anchor 停止/裁剪、重复 anchor 取最早匹配、双群新 batch 重开历史窗口、分片续跑不重开、0/1 新消息、历史边界先于 anchor 硬停、completed 本地重建；
+- batch-state v4：`pending_capture`、每群 `capture_complete`、页恢复点和状态转换；
+- 同一 runner 的 pending/raw 核对、孤立 raw 拒绝、缺页定位和失败重读。CLI 用例覆盖批次路径、日期审计和页预算。
 - canonical messages 原子/幂等提交与 messages→completed→current 崩溃恢复；
 - current.md 构建顺序；
 - message-record 校验与 Schema 结构真值同步。
 
 这类测试应该可重复、无需启动 QQ。
 
-默认单日采法的候选准入、对重复/局部位移的拒绝、崩溃前后页槽以及清图后的接缝审计见 `test_frame_admission.py`。留一行对照的边缘组装、精确去重、分片预览和五次日末确认见 `test_assemble.py`、`test_runtime_runner.py`。画面关系的反例见 `test_pending_scroll_recovery.py`。Swift 纯测试入口可用 `--replay-endpoint <已存截图包> <失败图对目录> <确认帧PNG>` 离线核对真实的末端或范围扩展。
+留一行的边缘组装、精确去重、分片预览和五次日末确认见 `test_assemble.py`、`test_runtime_runner.py`。Swift 纯测试可用 `--replay-endpoint <已存截图包> <失败图对目录> <确认帧PNG>` 离线核对真实的末端或范围扩展。退役入口的历史回归见[归档](../docs/archive/2026-12-04-retired-capture/README.md)。
 
 单日采集循环的离线故障注入见 `test_inline_scroll_recovery.py`。通过正式入口模拟截图进程状态码、离线识字和滚轮，核对基准消息库及收件箱、旧截图进程关闭、新进程重读、同页恢复上限、末端连续计数和失败现场保留。
 
-截图重定位的合成反例见 `test_pending_scroll_recovery.py`，覆盖上下偏移、相邻页共有正文、反向和跳页、重复画面、空白及局部相同内容。真实图对与留一页接续验证保存在本机诊断目录，入口见 CURRENT。
+截图重定位的合成反例见 `test_pending_scroll_recovery.py`，覆盖上下偏移、相邻页共有正文、反向和跳页、重复画面、空白及局部相同内容。真实图对与留一行验证保存在本机诊断目录，入口见 CURRENT。
 
 截图模式的故障注入见 `test_saved_frames.py`，覆盖旧 raw 与新截图混用、截图提交后中断、离线 OCR 提交后重跑、校验和损坏、孤立截图及同 runtime 互斥。
 
@@ -60,11 +56,10 @@
 
 成功标准至少包括：
 
-- 只从唯一 `run_capture.py` 入口推进 state；
+- 只用[单日采集命令](../docs/OPERATING-SOP.md#2-单日采集)推进状态；
 - 没有其它应用/其它群内容；
 - 消息方向正确；
-- 相邻屏重复消除；
-- 同文真实重复不被错误吞掉；
+- 屏边完整发言按规则接续，无法确认的片段可回查；
 - 中断时保持 incomplete，pending/raw 语义可确定恢复或明确停止；
 - completed 才生成 current.md，缺失 current 可纯本地重建且不触碰 QQ；
 - analyzed 不覆盖已完成消息；
@@ -81,7 +76,6 @@ GPT分析属于后续独立验收，不用“摘要看起来不错”代替采�
 - `python3 -m src.analysis.cluster_proposals`：对未 full 且未被 semantic quarantine 的候选做相似度召回和保守聚类提案，同时用历史人工 Silver 做非独立校准；**不更新 Silver/Gold/已阅**。
 - `tests/test_question_registry_store.py`：stable current registry 的 bootstrap/幂等、单调新增、旧 question/claim 不可丢失/换簇、canonical question revision history、stale previous hash 门禁。
 - `tests/test_analysis_runner.py`：work package 起点 hash、receipt 防篡改、质量/渲染失败隔离、immutable release、原子发布、重复执行、发布后状态写失败恢复及 rollback。
-- `tests/test_incremental_checkpoint.py` + `tests/test_incremental_capture.py`：独立 history runtime → 下一批逐群 checkpoint 的来源 hash/canonical tail/base-batch 门禁、一次性失效、两群不同 anchor 混合裁剪，以及 checkpoint 损坏时 **QQ UI 零触碰**。
 - `tests/test_review_decision_store.py` + `tests/test_analysis_review_server.py`：只允许正式 queue Silver 的用户裁决持久化、幂等/改判、历史 card-only 决策保留，以及 localhost/CSRF/Origin 门禁。
 - 正式自动合并仍必须另外通过独立留出集的语义 precision/recall、错误合并、混合卡 full 误判、动态信息失真等验收；见 `docs/ANALYSIS-DATA-QUALITY-SOP.md`。
 
@@ -89,5 +83,4 @@ GPT分析属于后续独立验收，不用“摘要看起来不错”代替采�
 - `test_system_qa_decisions.py`：系统指纹失效、重复/时效校验、撤回独立持久化、旧页指纹拒绝及真实renderer JavaScript人工优先契约。
 
 - `test_reading_batches.py`：真实lineage新增差集、三日完整切换、旧批留存、seen独立与父Silver冻结上下文。
-- `test_capture_window.py`：窗口起止、跳过已完成日期、局部恢复、单页配置约束及售后避让；与阅读批试验共同覆盖已登记独立日包的补采跳过、来源哈希与阅读血缘。
 - `test_runtime_deadline.py`：时钟回拨、子孙进程组截止保留 pending、过期发布拒绝。

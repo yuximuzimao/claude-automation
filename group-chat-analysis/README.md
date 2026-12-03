@@ -8,9 +8,9 @@
 
 - 不注入 QQ、不修改 QQ、不读取/解密 QQ 数据库、不获取密钥、不使用 NapCat/LiteLoader。
 - 采集阶段不发送消息、不操作输入框，不自动改变群设置。
-- 文字识别使用 macOS 本地 Apple Vision。单日和首次全量在私密目录暂存截图，增量默认在内存识别。校验和清理见[存储规则](docs/rules/storage.md)。
+- 按自然日保存目标窗口截图，随后使用本机 Apple Vision 识别。校验和清理见[存储规则](docs/rules/storage.md)。
 - 群聊原文、昵称、采集状态属于本地私密运行数据，不进入 Git。
-- GPT 默认只读 `runtime/inbox/current.md`；分析时才把该批文字提供给模型。
+- GPT 从选用日包的 `inbox/current.md` 读取文字。
 - v1 只保证文字信息。图片、语音、文件、表情内容暂不做语义提取。
 - 群友信息是线索，不自动成为其它项目的已验证事实；跨项目写入必须另行核验/确认。
 
@@ -20,9 +20,9 @@
 - 当前状态：`docs/CURRENT.md`
 - 文档导航：`docs/INDEX.md`
 - 完整运行与任务分类：`docs/OPERATING-SOP.md`
-- [单日留一行对照](docs/OPERATING-SOP.md#留一行对照)
+- [单日采集](docs/OPERATING-SOP.md#2-单日采集)及[多日串行调用](docs/OPERATING-SOP.md#3-多日串行调用)
 - 当前待办：`tasks/todo.md`
 - 架构：`docs/ARCHITECTURE.md`
-- 每日分析输入（运行时）：`runtime/inbox/current.md`
+- [按日期选用日包和分析输入](docs/rules/storage.md#按日期选用日包)
 
 项目进度与下一恢复点只以 `docs/CURRENT.md` 和 `tasks/todo.md` 为准。

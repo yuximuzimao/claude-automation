@@ -6,9 +6,7 @@
 
 ## 输入
 
-默认且唯一的日常入口：
-
-`runtime/inbox/current.md`
+分析输入是[选用日包](storage.md#按日期选用日包)的 `inbox/current.md`。跨日分析逐个使用已完成日包的规范化文字。
 
 除非排查采集错误，不让 GPT 日常读取 raw OCR、截图或状态文件。
 
@@ -85,7 +83,7 @@ AI 自己在展示前过滤掉的内容不等于“用户已阅”。系统过�
 
 ## 批次分析 SOP
 
-前提：对应 capture batch 已 completed，`runtime/inbox/current.md` 已由正式 builder 生成。语义判断仍由 Codex/模型执行，但分析运行边界已有正式 CLI：先用 `python3 -m src.app.run_analysis --prepare-work` 冻结本批输入与知识基线；完成本节 1–9 的语义审阅并更新正式分析产物后，`--prepare-review` 生成与 work package/最终 artifact hash 绑定的 draft receipt；只有显式审阅为 `reviewed_analysis_ready` 后才能运行发布。
+前提是选用日包已完成采集，且该批 `inbox/current.md` 已由正式 builder 生成。语义判断仍由 Codex/模型执行，但分析运行边界已有正式 CLI：先用 `python3 -m src.app.run_analysis --prepare-work` 冻结本批输入与知识基线；完成本节 1–9 的语义审阅并更新正式分析产物后，`--prepare-review` 生成与 work package/最终 artifact hash 绑定的 draft receipt；只有显式审阅为 `reviewed_analysis_ready` 后才能运行发布。
 
 每个批次按以下顺序处理：
 

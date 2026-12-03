@@ -86,11 +86,11 @@ python3 -m src.analysis.atomic_claim_pair_proposals
 python3 -m src.analysis.atomic_claim_cluster_apply
 python3 -m src.analysis.cluster_proposals
 python3 -m src.analysis.question_registry_store --candidate <reviewed-registry-candidate.json>
-python3 -m src.app.run_analysis --prepare-work --batch-id <completed-batch-id>
+python3 -m src.app.run_analysis --capture-runtime <日包目录> --prepare-work --batch-id <completed-batch-id>
 # 完成语义审阅并更新正式分析产物后：
-python3 -m src.app.run_analysis --prepare-review --batch-id <completed-batch-id>
+python3 -m src.app.run_analysis --capture-runtime <日包目录> --prepare-review --batch-id <completed-batch-id>
 # reviewed-analysis-v1.json 显式审阅为 reviewed_analysis_ready 后：
-python3 -m src.app.run_analysis --batch-id <completed-batch-id>
+python3 -m src.app.run_analysis --capture-runtime <日包目录> --batch-id <completed-batch-id>
 # 本机终审页面：
 python3 -m src.app.serve_analysis
 python3 -m unittest discover -s tests -p 'test_*.py' -q

@@ -18,7 +18,7 @@
 官方 QQ
    ↓
 [Capture]
-窗口/聊天区定位 → 安全滚动 → 捕获像素 → 变化检测 → Apple Vision OCR
+目标群与日期定位 → 留一行滚动并保存截图 → 离线 Apple Vision OCR
    ↓
 [Normalize]
 OCR block + bbox + confidence
@@ -28,11 +28,11 @@ OCR block + bbox + confidence
 → 时间顺序
    ↓
 [Store]
-runtime/messages/        规范化消息库
-runtime/state/           采集锚点/批次状态
+日包 messages/           规范化消息库
+日包 state/              页号与批次状态
    ↓
 [Build Inbox]
-生成 runtime/inbox/current.md
+生成日包 inbox/current.md
    ↓
 [Analyze]
 CodexPro 读取 current.md
@@ -49,7 +49,7 @@ CodexPro 读取 current.md
 
 只负责“看到什么”。
 
-输入：官方 QQ 当前 UI、目标群配置、上次采集状态。
+输入：官方 QQ 当前 UI、目标群、自然日及该日的采集状态。
 
 输出：符合 `schemas/capture-page.schema.json` 的单页 raw record；页级保存 batch/group/page/window 元数据，blocks 保留 text / bbox / confidence。capture 只提供可验证的视觉/OCR事实，不承担发送者身份猜测。
 
@@ -74,23 +74,21 @@ CodexPro 读取 current.md
 只负责“可靠保存与恢复”。
 
 必须支持：
-- 首次全量采集；
-- 失败后从安全位置恢复；
-- 后续增量采集；
+- 按自然日提交与恢复；
 - 批次级原子性或明确的 completed/incomplete 状态；
-- 批次级严格递进的页恢复位置，以及每群的连续增量锚点；
+- 批次严格递进的页恢复位置；
 - completed 前禁止生成 `current.md`，analyzed 不覆盖 completed 消息；
 - 不因分析失败而丢采集结果。
 
-状态契约由 `schemas/batch-state.schema.json` 定义，正式实现位于 `src/store/batch_state.py`，确定性转换测试位于 `tests/test_batch_state.py`；真实 QQ 端到端 dry-run 仍是进入首次全量前的门禁。
+状态契约由 `schemas/batch-state.schema.json` 定义，正式实现位于 `src/store/batch_state.py`，确定性转换测试位于 `tests/test_batch_state.py`。
 
 ### inbox builder
 
 只负责把“本批待分析消息”生成稳定 Markdown 文档。
 
-固定路径：`runtime/inbox/current.md`。
+日包内相对路径为 `inbox/current.md`。
 
-该文档是 GPT/CodexPro 的唯一默认分析输入；GPT 不需要知道截图、bbox、滚动等采集细节。
+分析使用实际选用日包的该文件。GPT 不需要知道截图、bbox、滚动等采集细节。
 
 ### analyze
 
@@ -123,17 +121,13 @@ CodexPro 读取 current.md
 
 ## 4. 运行时文件设计
 
-### `runtime/messages/messages.jsonl`
+### 日包目录与日期选用关系
 
-普通 full / incremental 的本地规范化消息库，append-oriented。每条消息遵循 message-record schema；允许后续新增版本字段，但不得静默改变旧字段语义。
+每个自然日使用独立日包目录，自带 `raw/`、`messages/`、`inbox/`、`state/`。日包的规范化消息保存在 `messages/messages.jsonl`，每天的选用关系由[存储规则](rules/storage.md#按日期选用日包)定义，供采集检查、分析和阅读批共用。
 
-### `runtime/history-days/YYYY-MM-DD/`
+### 日包 `inbox/current.md`
 
-单日历史补采按日使用独立 runtime root，自带 `raw/`、`messages/`、`inbox/`、`state/`。日期目录可以登记已核验的独立批次。补采和历史分析按同一选用关系定位该日，见[存储规则](rules/storage.md#按日期选用日包)。
-
-### `runtime/inbox/current.md`
-
-“当前这一批全部待分析文字”的稳定入口。
+当前日包供分析读取的规范化文字。
 
 建议内容：
 
@@ -156,39 +150,17 @@ range:
 
 v1 默认保留群内显示昵称，因为判断连续讨论、多人共识需要发送者一致性；不主动保存 QQ 号等账号标识。
 
-### `runtime/state/batch-state.json`
+### 日包 `state/batch-state.json`
 
-只存采集状态，不存规则：
-- last_completed_batch
-- 每群最后完成锚点
-- 上次成功采集时间
-- 当前 incomplete batch（如有）
+批次状态记录群、完成状态、下一页和 pending。字段以[存储规则](rules/storage.md#批次状态)及 Schema 为准。
 
 ### 发布与阅读状态
 
 `runtime/analysis/releases/` 保存冻结的分析发布，`runtime/analysis/current` 指向正式版本。`runtime/reading-batches/` 保存从发布提取的新增 QA、当前阅读批及独立的 `seen.json`。逐条人工裁决与系统判断继续由展示规则指向的文件各自保存。
 
-## 5. 首次全量 vs 每日增量
+## 5. 单日采集与多日编排
 
-### 首次全量
-
-从当前最新位置逐屏向历史方向滚动，直到达到用户指定历史边界/可获取边界。
-
-每次独立翻页后保存目标窗口的稳定画面。全部目标群到达边界后统一离线识别、重建和持久化，详见[采集规则](rules/capture.md)。
-
-### 单日历史补采
-
-由 `run_capture --history-date` 先用只读日期筛选把目标群定位到指定自然日，再复用同一个 full-capture 状态机向历史方向滚动到连续五次 `NO_CHANGE`。常规局部恢复保留已有批次的历史窗口。finalization 前额外校验已恢复的日期/绝对时间没有跨出目标日。
-
-两种单日采法共用视口检查、截图收据、页状态和日末确认。默认采法由图像配准层验证候选的唯一正向接缝后入账；留一行对照把边缘发言的接续交给逐屏 OCR 后的组装，使用独立批次和预览。恢复只求证当前缺页可从哪里重新读取，探测本身不能推进页号。默认采法的局部重定位不足时，连续日期窗口可有界地重新选择同一天并逐页核实原有前缀；正式连续进度以最早的未完成日为准。证据与组装契约见[采集规则](rules/capture.md)和[规范化规则](rules/normalization.md)。
-
-### 后续每日增量
-
-从最新位置向历史方向滚动，直到可靠命中“上次完成锚点”。
-
-只把锚点之后的新消息加入本批 inbox。
-
-不得只靠“今天/昨天”视觉文本作为唯一停止条件。
+采集 runner 一次持有一个群和日期的页状态，开始时定位目标日期，按「留一行」滚动并保存稳定截图。结束桌面采集后逐屏 OCR，离线完成消息组装、日期审计和提交。多日任务由调用方依次发起同一个日包流程，按日提交与恢复。启动与完成条件见[运行 SOP](OPERATING-SOP.md#2-单日采集)。
 
 ## 6. 正文采集实现
 
@@ -200,7 +172,7 @@ Accessibility 正文读取仅可作为辅助信息源，不作为正文主路径
 
 ## 7. OCR与图像
 
-全量与单日分为桌面截图、后台 OCR 两阶段。增量必须在线识别历史锚点。文件职责及清理条件见[存储规则](rules/storage.md)。
+正文截图和 OCR 分两阶段，桌面释放后识别截图。文件职责及清理条件见[存储规则](rules/storage.md)。
 
 ## 8. v1明确不做
 
