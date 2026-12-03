@@ -28,7 +28,7 @@
 | 匹配进度及失败记录 | `data/auto-match-log.json` |
 | 视觉判断记录 | `data/visual-verdicts.json` |
 | 鲸灵账号与店铺对应资料 | 根目录 `sessions/accounts.json` |
-| KGOS 真实主图语料（外部资料，历史记录 270 张） | [product-detect 数据集资料及原图位置](../../product-detect/docs/dataset-quality.md) |
+| KGOS 真实主图语料（历史资料，270 张） | [已停止维护的 product-detect 数据集资料](../../product-detect/docs/dataset-quality.md)；仅作历史来源查阅，不是现役训练规范 |
 
 ## 代码与测试位置
 

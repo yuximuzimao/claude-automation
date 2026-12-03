@@ -25,6 +25,8 @@
 
 类型：`feat` 新功能 / `fix` 修复 / `refactor` 重构 / `docs` 文档 / `chore` 必要杂项。
 
+`scope` 使用能准确标识变更归属的项目名或 `workspace`；不维护固定白名单，新项目无需为此修改本手册。
+
 示例：
 - `feat(aftersales): 新增拦截快递行动Tab`
 - `fix(erp): 修复拒绝原因下拉未选中bug`

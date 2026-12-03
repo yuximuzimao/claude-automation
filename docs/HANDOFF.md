@@ -1,9 +1,9 @@
 # Handoff
 
-更新时间：2026-11-11
+更新时间：2026-12-03
 当前负责人：Codex（主力）/ Claude Code（低频辅助）
 当前分支：main（唯一 trunk）
-当前焦点：Status Island（原 Codex Monitor）双设备部署方案第 3 阶段“任务入口与触发源映射”；已确认黑苹果登录 / Session 同步及两端账号数据归属，下一项讨论 Mac mini 售后网页调用黑苹果本地浏览器 / 登录桥接服务。双设备部署与生产入口迁移尚未实施。工作区 Review Gate V2 核心实现已完成：三项 Important 缺陷均已修复，完整回归 63/63 通过，最终独立 Reviewer 无 finding，隔离 Final Check 返回 `delivered`。原始 Work 基线已被并行任务推进，因此没有伪造真实工作区 Delivery 记录；本次按用户接受的隔离验收结果收尾。现行审查入口见 [Review 手册](review-gate/README.md)：Agent 显式调用 `review` 发起独立审查，使用 `check` 核对既有报告是否仍适用；不部署自动 Hook。NEAT 与 Review 独立，历史 dirty 文件不自动送审；最终证据见 `docs/archive/2026-11-06-review-gate-v2-handoff/README.md`。共享桌面调度原讨论见 `docs/archive/2026-11-04-agent-autoloop-status-island/README.md`；各项目当前状态与待办仍以各自 `CURRENT.md` / `tasks/todo.md` 为准。
+当前焦点：Status Island（原 Codex Monitor）双设备部署与售后操作迁移。第 3 阶段任务入口映射已讨论并归档至 C06（退货入库批次持久化），下一项为 C07「停止与恢复」；D04 仍有映射字段待核对。双设备部署与生产入口迁移尚未实施。现行设计见 `docs/archive/2026-11-09-status-island-dual-device-design/README.md`，未完成事项见 `codex-monitor/tasks/todo.md`。Review Gate V2 核心实现已完成，审查规则与使用入口见 [Review 手册](review-gate/README.md)。NEAT 与 Review 独立，历史 dirty 文件不自动触发 Review；最终证据见 `docs/archive/2026-11-06-review-gate-v2-handoff/README.md`。各项目当前状态与待办仍以各自 `CURRENT.md` / `tasks/todo.md` 为准。
 
 农场坐标校准（2026-11-06）：用户确认统一核对页原有截图与坐标；显式土地中心和 UI 点分别写入 `qq-classic-farm/data/ui-layout.json` / `data/ui-anchors.json`，缺图缺点不推断。本次已按 QQ、微信顺序采集分享页、联系人列表、搜索结果及选中状态；截图后两边均取消选中，未发送或领取。用户已核对「分享」场景；去重后 9 组点位已登记到 `qq-classic-farm/data/ui-anchors.json`，截图路径和窗口边界见项目 `docs/CURRENT.md`，后续事项见 `tasks/todo.md`。仓鼠识别方案暂定为三固定色点严格 RGB 全等、连续扫描任一帧命中即停止，待仓鼠自然出现时再验证；证据见 `qq-classic-farm/docs/archive/neat/2026-11-06-hamster-recognition-provisional.md`。
 
@@ -23,8 +23,6 @@ QQ经典农场辅助（2026-10-24）：已跑通并固化化肥催熟（普通�
 
 稳定能力：个人 Codex Skill `dispatching-workbuddy` 已完成安全派工与验证；仅可用于明确为 `non_sensitive` 的受限代码任务。权威规则、架构和验证记录见 `docs/superpowers/README.md`，严禁把它当作同一 macOS 用户下的进程级沙箱。
 
-LKWJ 当前个人进度基线：果实 62/169；其他标签页与 2026-07-21 核对基线一致。`/api/save` 使用 ETag/If-Match 拒绝旧标签页整文件覆盖，428/409/200 路径均已在线验证。
-
 魔兽当前状态：当前执行组为第二组兽人双手鲜血DK×5，冰冠第二次实跑继续中。最近一轮为2026-11-04 23:06至2026-11-05 00:20（74分钟），00:01完成飞艇任务后接续此前提前接取的暗影拱顶任务；12949《夺取钥匙》已纠正为依次拾取。唯一真值见 `wow-quest-route/docs/verified-routes/CURRENT.md`，下次按用户已更新的游戏历程恢复。
 
 魔兽工程收尾（2026-09-11）：赞加步骤10/13的《多头蛇之王》《猎杀恐爪》条件交付已重新物化到正式Route Atlas JSON/HTML；生成器中《赞加沼泽的植物》《枯萎的孢芽》条件语义也已收口。Python 3.13隔离环境可安装`test` extra，指定player-text pytest已通过；原`tasks/codex-handoff.md`已归档到项目`docs/archive/neat/`。
@@ -40,7 +38,7 @@ LKWJ 当前个人进度基线：果实 62/169；其他标签页与 2026-07-21 �
 - **工作区备份**由 macOS launchd 调度，运行入口和降级排查见[工作区备份](personal-reference/workspace-backup/README.md)。
 - **Codex 供应商切换**：CC Switch 的账号订阅/自定义 API 职责、切换步骤和连接排查统一见 `docs/personal-reference/codex-provider-switching.md`。当前自定义网关的 8080 端口只接受 HTTP；不要在未验证 TLS 的情况下把地址改成 HTTPS。DeepSeek Harness 已于 2026-10-10 卸载，历史配置只保留在 `docs/archive/2026-10-09-codex-ccswitch-deepseek-harness/`。
 - **审单工具**：当前能力、验证范围和未提交工作区边界只见 `order-review/docs/CURRENT.md`，不在此重复旧测试数字或已过期的内存验收状态。
-- **生图授权门禁**：所有图片生成和编辑默认只讨论，只接受用户当前消息中的一次性明确执行授权；每次调用后立即恢复讨论模式。禁止继承上一轮意图，也禁止切换到本机脚本或 CLI/API 备用生图路径。完整规则和事件归档见 `product-ad-studio/docs/INDEX.md` 与 `product-ad-studio/docs/archive/2026-07-31-image-generation-authorization.md`。
+- **生图授权门禁**：所有图片生成和编辑默认只讨论，只接受用户当前消息中的一次性明确执行授权；每次调用后立即恢复讨论模式。禁止继承上一轮意图，也禁止切换到本机脚本或 CLI/API 备用生图路径。现役通用约束见根 `AGENTS.md`；`product-ad-studio/` 已停止维护，其历史状态机和事件记录仅供查阅。
 - **claude-mem**：已完全卸载（2026-07-15）。hooks 清空、插件禁用、数据已删除。Codex 无需关心 claude-mem 相关状态。
 - **Codex ↔ Claude 协作**：handoff 协议（inbox.json）照常运作，不受上述变更影响。
 

@@ -39,8 +39,8 @@ How to apply:
 - 自动化首次准备真实无人监管运行时，Agent 主动执行一次独立 Review；已运行项目不因普通代码修改或报告 stale 自动重审，只有变更实质改变实际无人监管路径中的业务动作、操作目标、权限/副作用、失败/恢复/取消行为或目标运行环境，且确有重新确认价值时才再次 Review（规则见 [`docs/review-gate/README.md`](docs/review-gate/README.md)）。开发、试做、调试和有监督实测不触发。Review 只提供问题与风险信息，不承担项目测试、验收、交付审批或桌面资源调度，也不是自动硬门禁；Reviewer 超时、材料不足或 Findings 不得自动阻断有监督验证或无人监管运行。Findings 必须由主 Agent 核实，再由用户决定修复、按现有 SOP 规避、接受或暂缓，不要求清零 Findings。风险判断以目标执行设备、真实运行方式、用户明确的使用习惯和项目现役 SOP 为准，不把开发机偶发并发自动算作目标环境风险。Status Island 完工前，桌面资源冲突由项目现有 SOP 决策；完工后由 Status Island 统一调度。NEAT 与 Review 独立，纯 NEAT、文档/知识整理或发现历史 dirty 文件均不触发 Review。未完成的 Review 不得声称已完成；Review 本身不决定是否投入无人监管，是否运行仍按用户授权和项目正常 SOP 决定。
 
 ### 模型只做判断，不做决策
-用 Claude 做：分类、起草、摘要、从非结构化文本中提取。
-禁止用 Claude 做：路由选择、重试判断、状态码处理、确定性变换。代码能回答的问题，代码回答。
+模型适合做：分类、起草、摘要、从非结构化文本中提取。
+模型不负责：路由选择、重试判断、状态码处理、确定性变换。代码能回答的问题，由代码回答。
 → 本条是「报错即停绝不重试」的泛化：不限于鲸灵，所有平台一律如此。
 
 ### Token 硬止损
@@ -62,10 +62,10 @@ How to apply:
 
 共性操作经验（任一项目发现均可参考对方）：
 - ERP 完整页面导航（含登录恢复）→ `aftersales-automation/lib/erp/navigate.js`
-- ERP 对应表/档案V2 读取规范 → `product-mapping/docs/INDEX.md §5`
-- Element UI 弹窗/下拉/表格操作坑位 → 两个项目的 `docs/INDEX.md §6`
-- 浏览器自动化通用规范 → memory: `feedback_browser_automation.md`
-- **读 JS 文件 >200行**：禁止直接 Read 全文，必须先 `smart_outline` 定位，再 `smart_unfold` 展开目标函数
+- ERP 对应表/档案V2 读取规范 → `product-mapping/docs/SOP.md §3.2.2、§3.2.4`
+- Element UI 弹窗/下拉/表格操作坑位 → `product-mapping/docs/SOP.md §3.7.4、§3.2.4`；售后项目见其 `docs/INDEX.md §6`
+- 浏览器自动化通用约束以本文件「浏览器自动化约束」为准；项目专属操作细节由对应项目 SOP 补充。
+- **阅读较长 JS 文件**：先用当前执行环境可用的结构化概览或搜索方式定位目标函数，再读取必要代码范围；不得假定所有 Agent 都提供同名的 `smart_outline` / `smart_unfold` 工具。
 - 定时任务时间设置与排期核验唯一 owner → `docs/scheduling.md`；目标保留完整日期和 IANA 时区，按工具语义转换并读回核验；工具支持 `durable: true` 时创建 cron 必须设置。
 
 ## 并行执行规则
@@ -96,7 +96,7 @@ Worktree 的目的是真正需要时提供隔离、并行和可回滚边界，**
 1. 日常修改验证通过后保留在当前工作区，不自动 commit / push；仅当用户明确要求“按 neat 归档”、提交或推送时，才执行对应的 commit / push
 2. commit 默认只含代码/文档文件，排除运行时数据（`data/` 下的 JSON/jsonl、日志文件）；用户明确要求归档已完成业务数据轮次时例外，必须单独提交并在 commit message 中说明范围
 3. 禁止 force push，禁止修改已 push 的 commit
-4. commit 格式：`<type>(<scope>): <描述>`（type: fix/feat/refactor/docs, scope: aftersales/product-mapping/transfer/workspace）
+4. commit message 格式、type 和 scope 的完整约定统一见 [`docs/git.md`](docs/git.md)；本文件不维护不完整的枚举。
 5. NEVER 提交：`*.log` · `_sandbox/` · `_exports/` · `.server.lock`；`data/` 默认不提交，除非用户明确要求归档已完成业务数据轮次
 6. **merge 前必须跑 `git diff --diff-filter=D <old> <new>`**：确认不会删除任何运行时数据文件（`data/`、日志、状态文件）。如删除列表非空 → 先备份，再 merge。违反本条导致数据丢失 = 严重事故（2026-07-01 教训：fast-forward merge 删除 211 个 data 文件，实时工单数据永久丢失）
 

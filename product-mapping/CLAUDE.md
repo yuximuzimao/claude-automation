@@ -13,7 +13,7 @@
 ## 与其他项目的职责分工
 
 - 本项目负责 ERP 商品身份和视觉参考资料；装箱尺寸、箱规、纸箱、零体积配件及固定组合规则由 `../order-review/` 维护，不为装箱需求重复建立商品清单或改变视觉特征。审单补全商品身份以 `data/products/erp-identities.json` 为来源；查询是否已有视觉条目以 `features.json` 的精确 `erpName` 为准，不以识图标签、别名或活动 SKU 记录代替。视觉资料是否合格由 [品牌参考资料检查标准](docs/brand-reference-standard.md) 定义。
-- KGOS 检测训练语料、标签及 Git 边界由 [product-detect 数据集规范](../product-detect/docs/dataset-quality.md) 负责，不将其他品牌的活动图片混入 KGOS 训练数据。
+- KGOS 真实主图语料的历史来源与训练资料保存在已停止维护的 `../product-detect/`；该项目不再承担现役数据规范或训练维护职责。商品匹配的视觉判断仍以本项目现行 SOP 和品牌参考资料为准。
 - 与售后项目共享的浏览器安全原则和跨项目技术知识入口，以根 [CLAUDE.md](../CLAUDE.md) 为准。项目自身的具体操作以 [SOP](docs/SOP.md) 为准。
 
 ## 文档与交付

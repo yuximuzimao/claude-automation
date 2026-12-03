@@ -1,38 +1,7 @@
 # product-detect
 
-本项目训练本地 YOLOv8 商品识别模型，用于替代 `product-mapping` 里的 LLM 识图成本。当前 KGOS 路线处在 Detect-vs-Seg pilot：先用 64 张真实 SKU 主图比较检测框和实例分割，路线选定后再标完整 270 张。
+**已停止维护（2026-12-03）。** 本项目不再推进商品识图模型的标注、训练、评估或生产接入。
 
-## 当前入口
+历史定位为本地 YOLOv8 商品识别模型实验，曾尝试替代 `product-mapping` 中的 LLM 识图。历史计划、工具说明与评估结果见 [历史资料索引](docs/INDEX.md)；停止维护时的未完成事项、决定和保留范围见 [项目停止维护记录](docs/archive/2026-12-03-project-retirement.md)。
 
-- Agent 入口：`SKILL.md`
-- 任务台账：`tasks/todo.md`
-- 数据质量和训练门禁：`docs/dataset-quality.md`
-- Detect-vs-Seg pilot：`docs/detect-vs-seg-pilot-plan-v2.md`
-- X-AnyLabeling 标注工具：`docs/annotation-tool-xanylabeling.md`
-- 旧 Label Studio 指南：`datasets/kgos_real_all/标注操作指南.md`（历史参考；当前不作为入口）
-
-## 运行速查
-
-```bash
-# 回归测试
-python3 -m unittest tests.test_generate tests.test_train tests.test_verify tests.test_nms_sweep tests.test_ocr_verify tests.test_text50_eval -v
-
-# X-AnyLabeling 当前标注入口（批量标注传目录，不传单图）
-conda activate x-anylabeling && xanylabeling \
-  --filename "$PWD/datasets/kgos_real_all/images" \
-  --labels "$PWD/datasets/kgos_real_all/classes.txt"
-
-# 标注转换：一份多边形同时派生 seg + det
-python scripts/convert_xanylabeling.py \
-  --images datasets/kgos_real_all/images \
-  --classes datasets/kgos_real_all/classes.txt \
-  --out-seg datasets/kgos_seg_pilot \
-  --out-det datasets/kgos_detect_pilot
-```
-
-## 关键约束
-
-- 训练和标注标签必须使用 ERP 标准商品名，来源为 `product-mapping/data/products/kgos/features.json` 的 `erpName`。
-- `models/kgos_best.onnx` 只有黄金验证集通过后才能覆盖。
-- Detect-vs-Seg pilot 未完成前，不要让用户把 270 张全部按旧检测框路线标完。
-- 当前只标 X-AnyLabeling 多边形；检测框由 `scripts/convert_xanylabeling.py` 从多边形外接矩形自动派生，并且每张图派生出的 mask/bbox 数量和 ERP 聚合数量必须一致。
+现有源码、模型、训练结果、数据集、素材和评估报告全部保留，仅供历史查阅；不能据此认定模型已达到生产门槛。若未来需要重新启用，须先由用户明确决定并重新评估。

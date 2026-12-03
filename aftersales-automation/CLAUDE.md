@@ -42,10 +42,10 @@
 
 | 我需要参考 | 去哪里找 |
 |-----------|---------|
-| ERP 对应表/档案V2 操作规范 | `../product-mapping/docs/INDEX.md §5` |
-| el-table Vue state 恢复问题（clearSelection vs DOM click） | `../product-mapping/docs/INDEX.md §6` |
-| 多层嵌套 dialog 确定按钮查找（getBoundingClientRect） | `../product-mapping/docs/INDEX.md §6` |
-| 对应表图片列 class 动态变化（懒加载处理方式） | `../product-mapping/docs/INDEX.md §5` |
+| ERP 对应表/档案V2 操作规范 | `../product-mapping/docs/SOP.md §3.2.2、§3.2.4` |
+| el-table Vue state 恢复问题（clearSelection vs DOM click） | `../product-mapping/docs/SOP.md §3.7.4` |
+| 多层嵌套 dialog 确定按钮查找（getBoundingClientRect） | `../product-mapping/docs/SOP.md §3.7.4` |
+| 对应表图片列 class 动态变化（懒加载处理方式） | `../product-mapping/docs/SOP.md §3.2.3` |
 
 ## Git 存档规则
 
