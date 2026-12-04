@@ -9,6 +9,10 @@
 - 提到 CC 直邮、CC 直邮第二批或下单前核验时，读 [CC 直邮订单下单前核验](cc-direct-mail-preorder.md)。
 - 提到 Amazon 日本站、转送JAPAN、日元付款、日本境内收货或朋友带回时，读 [Amazon 日本站购买与收货经验](amazon-japan-shopping-forwarding.md)。
 
+## 个人投资
+
+- 黄金基金定投暂停、交易日建议、成交记账和定期复盘，见 [黄金基金观察与复盘](gold-fund/README.md)。
+
 ## Mac 设备与桌面操作
 
 - 提到黑苹果无声、Realtek ALC897、SimpleHDA 或恢复本机音频时，读 [黑苹果本机音频恢复记录](local-machine-audio.md)。
