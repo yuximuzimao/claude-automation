@@ -22,7 +22,7 @@ How to apply:
 - `wait.js` 已内置域名自动识别（`FORCE_NO_RETRY_DOMAINS`），新代码传 `domain` 参数即可
 - 行为操作（点击/提交/填写）：maxRetries 强制为 0（域名自动识别）
 - 被动等待（导航/DOM ready）：最多重试 1 次（共执行 2 次），不传 domain
-- 检测到风控信号 → 就地熔断 + 写入磁盘 `data/circuit-breaker.json`（重启不丢失），需人工 `node cli.js reset-circuit`
+- 检测到风控信号 → 就地熔断 + 写入磁盘 `data/circuit-breaker.json`（重启不丢失），需人工 `node cli.js reset-circuit`。此为现役售后机制；状态岛售后迁移目标的已确认例外及原样迁移约束见 [双设备设计 §12.12](docs/archive/2026-11-09-status-island-dual-device-design/README.md#1212-c07-停止异常恢复与售后迁移约束2026-12-04)，迁移实施前不得提前删除或修改现役熔断；报错即停及禁止重试等平台操作铁律不变。
 
 ## 行为契约
 

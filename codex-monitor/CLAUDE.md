@@ -15,6 +15,7 @@
 | `docs/INDEX.md` | 每次 session 启动、修改数据口径或安全边界前 |
 | `docs/FUTURE.md` | 只有讨论原生 macOS UI、SwiftUI/AppKit 迁移或材质上限时 |
 | `tasks/todo.md` | 每次 session 启动、开始/结束阶段任务时 |
+| `../docs/archive/2026-11-09-status-island-dual-device-design/README.md` | 状态岛调度、跨设备操作、售后迁移设计与验收；C07 见 §12.12 |
 | `tasks/lessons.md` | 记录新坑位或迁移稳定经验时 |
 
 ## 教训沉淀流程

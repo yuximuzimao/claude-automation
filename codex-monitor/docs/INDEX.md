@@ -119,7 +119,7 @@ Status Island 是在原用量监控应用基础上扩展的双设备桌面状态
 
 ## 8. Status Island 规划入口
 
-- Status Island 设计与进度入口：双设备部署、登录 / Session 同步、Mac mini 唯一共享调度器、P/D 资源管理及 D01–D04 目标队列规则详见工作区归档 §8–§12.11；Tailscale + 双向 WebSocket 已选定但尚未部署。当前待办见 `tasks/todo.md`；原生 UI 长期方向见 `docs/FUTURE.md`。
+- Status Island 设计与进度入口：双设备部署、登录 / Session 同步、Mac mini 唯一共享调度器、P/D 资源管理及 D01–D04 目标队列规则、C07 停止与异常恢复及售后原样迁移约束详见工作区归档 §8–§12.12；Tailscale + 双向 WebSocket 已选定但尚未部署。当前待办见 `tasks/todo.md`；原生 UI 长期方向见 `docs/FUTURE.md`。
 - 双设备部署模型、售后人工 / 自动操作边界和详细恢复点见 [2026-11-09 归档](../../docs/archive/2026-11-09-status-island-dual-device-design/README.md)。
 - 售后入口、触发源、执行设备、P/D 资源、队列性质、任务粒度及结束 / 释放条件的逐项填写表见 [Status Island 售后操作映射表](status-island-aftersales-operation-mapping-v2.xlsx)。
 - 历史讨论：初始开源研究见 `../../docs/archive/2026-11-04-agent-autoloop-status-island/README.md`；第 1、2 阶段讨论见 `../../docs/archive/2026-11-06-autoloop-adapter-runtime-design/README.md`。
