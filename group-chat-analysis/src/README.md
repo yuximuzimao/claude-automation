@@ -23,6 +23,7 @@ src/
 - `app/select-history-date.swift`：`run_capture --history-date` 的内部日期定位适配器；需要时先安全打开目标群历史窗口，再应用日期筛选并 OCR 双重复核，不维护第二套采集状态机。
 - `capture/SavedFrame.swift` 与 `app/saved_frames.py`：截图和收据一并持久化，桌面释放后离线生成原有 raw OCR。
 - `app/capture-step.swift`：单日采集的常驻截图会话及离线识字入口，也支持内部单步 current/scroll/rewind capture；不维护恢复状态。rewind 复用正常滚动稳定门禁，只把滚轮方向改为较新方向，probe 结果只供 Python 重锚定验证。
+- `app/capture_review.py`：绑定待采页的异常复核证据和裁决、提醒去重与回执。运行方式见[异常末尾复核](../docs/OPERATING-SOP.md#异常时复核末尾)。
 - `app/open-history.swift`：安全打开指定群的聊天记录窗口；只调用经过视觉/位置/标题多重门禁的切群适配器。
 - `capture/ConversationSwitcher.swift`：主 QQ 左侧会话 OCR 唯一定位 → 选中后头部复核 → `聊天记录` tooltip 精确确认 → 历史窗口标题精确匹配；任一门禁失败即停止。
 - `capture/QQWindowInputGuard.swift`：开历史、选日期与滚轮的点位保护；滚轮核对实际接收鼠标的窗口，长图无文字时加验 QQ 滚动区。

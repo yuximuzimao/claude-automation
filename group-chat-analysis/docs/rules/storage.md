@@ -19,7 +19,7 @@
 - 采集锚点；
 - 当前分析输入；
 - GPT分析报告；
-- 诊断截图。
+- 诊断截图、末尾复核工单、裁决及 Mac 提醒回执。
 
 `runtime/` 整体 Git ignore。
 
@@ -64,20 +64,23 @@ runtime/
 
 批次状态使用 `schemas/batch-state.schema.json` 描述，保存到该批运行目录的 `state/batch-state.json`。采集必须区分：
 
-- `incomplete`：中途中断/失败，保留批次下一页恢复位置和各群最近页，不得生成正式 current.md；
+- `incomplete`：采集中断、失败，或截图已采完、等待处理。保留批次恢复位置，正式收件箱在日包提交后生成；
 - `completed`：达到本轮停止条件且规范化/去重完成，可以生成 current.md；
 - `analyzed`：GPT 已处理 current.md，但不改变已完成消息，也不能用另一组记录改写现有 current.md。
 
 batch-state 当前唯一支持 schema v4：保留 `pending_capture` / 每群 `capture_complete`，并包含 `batch_kind = capture | incremental` 与每群不可变 `start_anchor`。留一行批次使用 `capture`。唯一页提交顺序仍为 **pending intent → capture side effect → durable 页（截图包或 raw OCR）→ record_page**；`record_page()` 只能消费与 group/page 完全匹配的 pending，随后清空 pending 并推进全 batch 的 `next_page_index`。只有所有群都 `capture_complete=true`，才允许整个 batch completed。
 
 恢复语义：
+- 只采集到末尾时，批次仍为 `incomplete`，同时 `capture_complete=true`、`pending_capture=null`。保存截图与收据，等待[离线处理](../OPERATING-SOP.md#只采集与离线处理)后登记日包来源；
 - `pending current` 且 raw 缺失且没有已保存截图：当前页捕获没有滚动副作用，可以重试同一页；
 - pending 对应截图包或 raw 已完整落盘：校验后晋升对应页，不重复 capture；
 - Swift 明确以 pre-scroll 专用退出码证明失败发生在发滚轮之前：允许只撤销该 pending，不推进 page_index、不计 NO_CHANGE；
-- `pending scroll` 且目标截图包和 raw 均缺失，但没有 pre-scroll 证据：同一 runner 进入有界重锚定，恢复证据只用来找回已存页；
+- `pending scroll` 且目标截图包和 raw 均缺失，但没有 pre-scroll 证据：同一 runner 按[滚动恢复规则](capture.md#post-scroll-捕获失败恢复)核对位置；
 - 单日重锚定在 `runtime/.../diagnostics/pending-scroll-recovery/` 写临时 probe/replay。截图模式同时保存各探测页实际送入识字的 PNG，滚动判定不确定时保存前后帧。定位成功后清理临时目录，失败保留现场。清 pending 的位置证据见[采集规则](capture.md#post-scroll-捕获失败恢复)；
 - 撤销 pending 后 state 仍停在原 `next_page_index`，采集 runner 必须从最后 durable 页重新执行一次真实 scroll/capture，失败目标页重新生成正式 raw 后才能 `record_page()`；任何重锚定证据不足都保持原 pending/incomplete；
 - 没有 pending 却出现 `next_page_index` 对应 raw：来源无法证明，必须停止，不得猜测晋升。
+
+末尾复核工单在日包的 `diagnostics/endpoint-review/<ID>/request.json`。ID 绑定批次、日期、群、待采页和该次 pending 的开始时间。工单保存必要截图及其 SHA-256，裁决前核对证据及原已存截图的哈希。经复核保存新页沿用先落盘再提交的顺序。经复核确认到尾时，在一次状态写入中同时清除 pending 并标记该群采集完成。只采集模式在此停下，其他模式继续识字和日包提交。工单证据、裁决和每页的提醒回执留在诊断目录。
 
 批次页恢复位置按 `capture-page.schema.json` 的 `page_index` 严格递进。同一未完成批次保留原页号、群和批次身份。
 

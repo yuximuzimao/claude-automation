@@ -38,6 +38,7 @@
 
 - `../src/README.md`：正式代码模块边界、依赖方向与当前门禁。
 - `../src/app/run_capture.py`：采集 runner，使用[单日采集参数](OPERATING-SOP.md#2-单日采集)。
+- `../src/app/capture_review.py`：末尾复核工单与提醒接入，操作见[异常时复核末尾](OPERATING-SOP.md#异常时复核末尾)。
 - `../src/app/run_analysis.py`：已审分析产物的正式发布入口；校验 batch/current/canonical/artifact hash，质量门禁通过后 staging render → immutable release → 原子 current 指针 → 最后 `mark_analyzed()`；支持幂等恢复和 release 回滚。
 - `../src/app/serve_analysis.py`：本机 `127.0.0.1` 阅读入口；CSRF/同源门禁下持久化用户“没用 / 存资料库”裁决，不修改 Silver 事实层。
 - `../src/analysis/system_qa_decisions.py`：系统 QA 建议 overlay、指纹失效及独立撤回状态；人工优先。
@@ -77,6 +78,7 @@
 - `runtime/analysis-work/system-qa-decisions-v1.json` / `system-qa-overrides-v1.json`：系统判断及撤回状态，与人工裁决分离。
 - `runtime/experiments/history-one-line/`：[留一行批次](rules/storage.md#留一行批次)的实际运行目录。
 - 留一行运行目录下的 `state/`：单日批次状态。
+- 留一行运行目录下的 `diagnostics/endpoint-review/`：异常末尾工单、证据与提醒回执。
 - `runtime/diagnostics/`：显式诊断临时产物与当前历史长跑日志；不作为正式数据源。
 
 ## 历史

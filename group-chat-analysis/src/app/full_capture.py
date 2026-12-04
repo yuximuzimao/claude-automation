@@ -16,6 +16,7 @@ from .run_capture import (
     CaptureRunConfig,
     CaptureRunResult,
     CaptureRunner,
+    EndpointVerdict,
     RecoveryRequired,
     StepExecutor,
     Now,
@@ -48,6 +49,9 @@ class FullCaptureConfig:
     short_step_pixels: int | None = None
     origin_pending_page: int | None = None
     one_line: bool = False
+    endpoint_verdict: EndpointVerdict | None = None
+    capture_only: bool = False
+    process_only: bool = False
 
 
 HistoryOpener = Callable[[GroupTarget], None]
@@ -157,6 +161,12 @@ class FullCaptureRunner:
             raise RecoveryRequired(
                 "history-date capture requires exactly one configured group"
             )
+        if self.config.process_only:
+            return self._runner_for(self.config.groups[0]).run()
+        if self.config.endpoint_verdict is not None:
+            if not state or state["batch_id"] != self.config.batch_id or not state["pending_capture"]:
+                raise RecoveryRequired("an endpoint verdict requires an active pending scroll")
+            return self._runner_for(self.config.groups[0]).run()
         if self.config.origin_pending_page is not None:
             index = self.config.origin_pending_page
             pending = (state or {}).get("pending_capture") or {}
@@ -212,7 +222,7 @@ class FullCaptureRunner:
                     self.history_opener(target)
 
             result = self._runner_for(target).run()
-            if result.status == "completed":
+            if result.status in {"completed", "captured"}:
                 return result
             state = self.state_store.load()
             if state is None:
@@ -262,6 +272,9 @@ class FullCaptureRunner:
                 short_step_pixels=self.config.short_step_pixels,
                 defer_ocr=True,
                 one_line=self.config.one_line,
+                endpoint_verdict=self.config.endpoint_verdict,
+                capture_only=self.config.capture_only,
+                process_only=self.config.process_only,
             ),
             step_executor=self.step_executor,
             now=self.now,

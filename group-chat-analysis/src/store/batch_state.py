@@ -406,9 +406,15 @@ class BatchStateStore:
         group_key: str,
         *,
         completed_at: str,
+        reviewed_pending: dict | None = None,
     ) -> dict:
         state = self._require_incomplete(batch_id)
-        if state["pending_capture"] is not None:
+        pending = state["pending_capture"]
+        if reviewed_pending is not None:
+            if pending != reviewed_pending or pending["mode"] != "scroll" or pending["group_key"] != group_key:
+                raise StateError("reviewed endpoint must match the pending scroll")
+            state["pending_capture"] = None
+        elif pending is not None:
             raise StateError("cannot complete group capture while capture is pending")
         if not self._valid_datetime(completed_at):
             raise StateError("completed_at must be a valid date-time")

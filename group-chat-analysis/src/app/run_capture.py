@@ -20,6 +20,9 @@ from typing import Callable
 from src.app.saved_frames import (FrameSession, _sync_dir, candidate_attempt, capture_owner, has_page, one_line_bottom_is_complete,
                                   publish_candidate, read_receipt, remove_processed_candidates, retain_seam)
 from src.app.runtime_deadline import Deadline, check_environment_deadline
+from src.app.capture_review import (
+    REVIEW_EXIT, VERDICTS, open_review, read_review, record_verdict, remind_user, request_path,
+)
 
 from src.app.pending_scroll_recovery import (
     RecoveryViewport, SavedPagePositions, fingerprint_distance, raw_pages_same_view, unique_rewind_anchor,
@@ -47,6 +50,24 @@ COVERAGE_UNRESOLVED_EXIT = 21
 
 class CoverageUnresolved(RecoveryRequired):
     """The target is safe but the available observations cannot establish a continuous path."""
+
+
+class SameViewUnresolved(CoverageUnresolved):
+    """The original page was verified, but the wheel result is still uncertain."""
+
+
+class CaptureReviewPending(CaptureRunError):
+    def __init__(self, path: Path, reminder: str | None = None):
+        self.path = path
+        self.reminder = reminder
+        super().__init__(str(path))
+
+
+@dataclass(frozen=True)
+class EndpointVerdict:
+    review_id: str
+    verdict: str
+    reason: str
 
 
 class CaptureNoChange(CaptureRunError):
@@ -98,6 +119,9 @@ class CaptureRunConfig:
     short_step_page: int | None = None
     short_step_pixels: int | None = None
     one_line: bool = False
+    endpoint_verdict: EndpointVerdict | None = None
+    capture_only: bool = False
+    process_only: bool = False
 
 
 ONE_LINE_OVERLAP_POINTS = 40
@@ -161,6 +185,11 @@ class CaptureRunner:
             self._frame_session.close()
             self._frame_session = None
 
+    def _finish_desktop_capture(self) -> None:
+        self._release_desktop()
+        if self.config.defer_ocr and not self.config.process_only:
+            print("DESKTOP_RELEASED", flush=True)
+
     def run(self) -> CaptureRunResult:
         try:
             return self._run()
@@ -171,12 +200,22 @@ class CaptureRunner:
         self._validate_config()
         self._confirm_end_page = None
         state = self.state_store.load()
+        if self.config.process_only and (
+                not state or state["batch_id"] != self.config.batch_id
+                or set(state["groups"]) != set(self.batch_group_keys) or state["pending_capture"] is not None
+                or not all(group["capture_complete"] for group in state["groups"].values())):
+            raise RecoveryRequired("processing-only requires all screenshot pages to be captured through the boundary")
+        approved_continue = False
+        if self.config.one_line:
+            state, approved_continue = self._apply_endpoint_verdict(state)
 
         if (
             state is not None
             and state["batch_id"] == self.config.batch_id
             and state["status"] in {"completed", "analyzed"}
         ):
+            if self.config.capture_only:
+                raise CaptureRunError("this batch already has a completed day package")
             return self._rebuild_completed(state)
 
         state = self.state_store.start_batch(
@@ -197,6 +236,7 @@ class CaptureRunner:
         range_extensions = 0
         new_pages = 0
         last_recovered_page: int | None = None
+        same_view_retries = 0
         retry_stride = None
 
         while True:
@@ -217,7 +257,8 @@ class CaptureRunner:
             ):
                 messages = 0
                 if self.config.one_line:
-                    self._release_desktop()
+                    self._finish_desktop_capture()
+                if self.config.one_line and not self.config.capture_only:
                     self._process_saved_frames()
                     records, _ = self._assemble_all_groups(state)
                     self._write_one_line_report(self.runtime_root / "one-line-preview.json", {
@@ -257,7 +298,21 @@ class CaptureRunner:
                 if pending["group_key"] != self.config.group_key:
                     raise RecoveryRequired("pending capture belongs to another group")
                 if mode == "scroll":
-                    if last_recovered_page == page_index:
+                    if self.config.capture_only:
+                        state, accepted_page = self._recover_screenshot_scroll(pending, allow_retry=same_view_retries == 0)
+                        new_pages += int(accepted_page)
+                        same_view_retries = 0 if accepted_page else 1
+                        no_change_streak = range_extensions = 0
+                        continue
+                    if approved_continue:
+                        saved_state = self._save_reviewed_view(pending)
+                        if saved_state is not None:
+                            state = saved_state
+                            new_pages += 1
+                            approved_continue = False
+                            continue
+                    allow_rewind = last_recovered_page != page_index
+                    if not allow_rewind and not self.config.one_line:
                         raise CoverageUnresolved(
                             f"page {page_index} is still uncertain after recovery and re-read; pending scroll preserved"
                         )
@@ -265,8 +320,16 @@ class CaptureRunner:
                     # while the existing re-anchor routine probes and verifies the saved origin.
                     self._release_desktop()
                     print(f"SCROLL_RECOVERY_START page={page_index}", flush=True)
-                    state = self.recover_pending_scroll_by_reanchor()
-                    last_recovered_page = page_index
+                    state, stayed_at_origin = self._recover_pending_scroll(
+                        allow_rewind=allow_rewind,
+                        allow_same_view_retry=same_view_retries == 0 or approved_continue,
+                        allow_review=self.config.one_line and not approved_continue,
+                    )
+                    approved_continue = False
+                    if stayed_at_origin:
+                        same_view_retries += 1
+                    else:
+                        last_recovered_page = page_index
                     self._confirm_end_page = None
                     no_change_streak = 0
                     range_extensions = 0
@@ -356,6 +419,7 @@ class CaptureRunner:
             )
             new_pages += 1
             self._confirm_end_page = None
+            same_view_retries = 0
             range_extensions = 0
             no_change_streak = 0
             state, anchor_found = self._mark_incremental_anchor_if_found(state)
@@ -365,11 +429,16 @@ class CaptureRunner:
         return self._finish_or_report_incomplete(state)
 
     def recover_pending_scroll_by_reanchor(self) -> dict:
+        return self._recover_pending_scroll(allow_rewind=True, allow_same_view_retry=True, allow_review=False)[0]
+
+    def _recover_pending_scroll(
+        self, *, allow_rewind: bool, allow_same_view_retry: bool, allow_review: bool,
+    ) -> tuple[dict, bool]:
         """Re-anchor an unknown post-scroll viewport without trusting its position.
 
-        Recovery never promotes the failed target page.  It captures the current
-        viewport as a probe, rewinds toward newer messages until two consecutive
-        probes uniquely match two consecutive already-durable pages, then replays
+        Recovery never promotes the failed target page. A one-line capture can
+        continue from a verified stationary origin. Otherwise, rewind until two
+        probes uniquely match two consecutive already-durable pages, then replay
         forward while verifying every durable page until the last known page is
         reached.  Only then is the original pending scroll cleared so the normal
         runner can re-read the missing target page from a known-safe viewport.
@@ -405,7 +474,7 @@ class CaptureRunner:
             # can be checked. Inspect its identities before disturbing the current window.
             for i in range(last_page_index + 1):
                 read_receipt(self._page_path(i), self.config.batch_id, self.config.group_key, i, self.config.expected_title)
-        if last_page_index < 1 and origin is None:
+        if last_page_index < 1 and origin is None and not self.config.one_line:
             raise CoverageUnresolved("pending-scroll re-anchor needs at least two durable pages")
         if has_page(self._page_path(pending_index)):
             raise RecoveryRequired("pending target raw already exists; use normal pending reconciliation")
@@ -451,9 +520,15 @@ class CaptureRunner:
             if origin and not have_images:
                 raise CoverageUnresolved("date-origin search requires verified saved tail images")
             if have_images:
-                self._recover_from_saved_images(durable_pages, probe_dir, pending_index, prior_pair, origin)
+                stayed_at_origin = self._recover_from_saved_images(
+                    durable_pages, probe_dir, pending_index, prior_pair, origin,
+                    allow_rewind=allow_rewind, allow_same_view_retry=allow_same_view_retry, allow_review=allow_review,
+                )
             else:
+                if not allow_rewind or last_page_index < 1:
+                    raise CoverageUnresolved(f"no verified recovery position for page {pending_index}; pending preserved")
                 self._recover_from_raw_pages(durable_pages, probe_dir, pending_index)
+                stayed_at_origin = False
             state = self.state_store.abort_pending_capture(
                 self.config.batch_id,
                 self.config.group_key,
@@ -464,9 +539,13 @@ class CaptureRunner:
             if origin:
                 local = self.runtime_root / "diagnostics/pending-scroll-recovery" / self.config.batch_id / self.config.group_key
                 shutil.rmtree(local, ignore_errors=True)
-            return state
-        except PostScrollUncertain as exc:
-            raise CoverageUnresolved("recovery wheel could not establish its position; pending preserved") from exc
+            return state, stayed_at_origin
+        except (CoverageUnresolved, PostScrollUncertain) as exc:
+            if allow_review and (probe_dir / f"probe-current-{pending_index:06d}.png").is_file():
+                self._request_endpoint_review(pending, probe_dir, exc)
+            if isinstance(exc, PostScrollUncertain):
+                raise CoverageUnresolved("recovery wheel could not establish its position; pending preserved") from exc
+            raise
         finally:
             if recovered or not self.config.defer_ocr:
                 shutil.rmtree(probe_dir, ignore_errors=True)
@@ -477,6 +556,233 @@ class CaptureRunner:
                         pass
             else:
                 print(f"RECOVERY_EVIDENCE {probe_dir}", flush=True)
+
+    def _request_endpoint_review(self, pending: dict, probe_dir: Path, error: Exception) -> None:
+        files = {file.name: file for file in sorted(probe_dir.glob("*.png"))
+                 if file.stem.startswith(("probe-current-", "same-view-", "extension-confirm-", "probe-rewind-"))}
+        self._hold_endpoint_review(pending, error, files)
+
+    def _latest_wheel_report(self, pending: dict) -> Path | None:
+        index = pending["page_index"]
+        started = datetime.fromisoformat(pending["started_at"])
+        wheel_artifacts = []
+        for file in (self.raw_dir / "scroll-failures").glob(f"page-{index:06d}-*/comparison.json"):
+            observed = datetime.fromisoformat(json.loads(file.read_text())["observedAt"])
+            if observed >= started.replace(microsecond=0) and file.stat().st_mtime >= started.timestamp():
+                wheel_artifacts.append((observed, file))
+        return max(wheel_artifacts)[1] if wheel_artifacts else None
+
+    def _hold_endpoint_review(self, pending: dict, error: Exception, files: dict[str, Path]) -> None:
+        index = pending["page_index"]
+        last = self._page_path(index - 1).with_suffix(".frame")
+        read_receipt(last, self.config.batch_id, self.config.group_key, index - 1, self.config.expected_title)
+        path = request_path(self.runtime_root, self.config.batch_id, self.config.expected_message_date, pending)
+        files = {"saved.png": last / "frame.png", **files}
+        latest = self._latest_wheel_report(pending)
+        if latest:
+            files.update({f"wheel-{name}": latest.parent / name for name in ("comparison.json", "before.png", "after.png")})
+        open_review(path, batch=self.config.batch_id, day=self.config.expected_message_date, pending=pending,
+                    origin_verified=isinstance(error, SameViewUnresolved), reason=str(error), files=files)
+        raise CaptureReviewPending(path) from error
+
+    def _recover_screenshot_scroll(self, pending: dict, *, allow_retry: bool) -> tuple[dict, bool]:
+        """Use verified screenshot receipts and the fixed date strip before body OCR is allowed."""
+        from PIL import Image
+
+        self._release_desktop()
+        index = pending["page_index"]
+        group, batch, title = self.config.group_key, self.config.batch_id, self.config.expected_title
+        last = self._page_path(index - 1).with_suffix(".frame")
+        receipt = read_receipt(last, batch, group, index - 1, title)
+        record = {"window": receipt["window"], "content_region": receipt["region"]}
+        columns = SavedPagePositions.columns(record)
+        saved_png = last / "frame.png"
+        original = RecoveryViewport.read(saved_png, record, columns)
+        with Image.open(saved_png) as source:
+            original_image = source.convert("RGBA")
+
+        def same_day(path, layout):
+            view = RecoveryViewport.read(path, layout, columns)
+            if view.size != original.size:
+                raise ValueError("screenshot geometry differs")
+            with Image.open(path) as source:
+                if _fixed_header_end(original_image, source.convert("RGBA"), original.pane_box, view.pane_box) is None:
+                    raise ValueError("fixed date strip cannot be verified")
+            return view
+
+        with tempfile.TemporaryDirectory(dir=self.runtime_root) as temporary:
+            probes = {}
+            try:
+                observations = []
+                for name in ("probe-current", "same-view"):
+                    frame = Path(temporary) / f"{name}-{index:06d}.frame"
+                    self.step_executor(self.config, "current", index, frame, None)
+                    meta = read_receipt(frame, batch, group, index, title)
+                    png = frame / "frame.png"
+                    probes[f"{frame.stem}.png"] = png
+                    observations.append(same_day(png, {"window": meta["window"], "content_region": meta["region"]}))
+                first, current = observations
+                if first.shifts_to(current, minimum_span=100) != {0}:
+                    raise ValueError("passive frames could not be aligned")
+                shifts = original.shifts_to(current, minimum_span=100)
+                if shifts == {0} and original.shifts_to(first, minimum_span=100) == {0}:
+                    if allow_retry:
+                        print(f"SAME_VIEW_RETRY page={index} saved_page={index-1} evidence=screenshots", flush=True)
+                        return self.state_store.abort_pending_capture(batch, group, index, updated_at=self.now()), False
+                    problem = SameViewUnresolved("post-wheel position remains unchanged across independent screenshots")
+                else:
+                    wheel_report = self._latest_wheel_report(pending)
+                    if len(shifts) == 1 and wheel_report:
+                        shift, = shifts
+                        before = same_day(wheel_report.parent / "before.png", record)
+                        after = same_day(wheel_report.parent / "after.png", record)
+                        wheel = self._one_line_wheel(last, index)
+                        scale = original.size[1] / receipt["window"]["frame_points"]["height"]
+                        if (0 < -shift <= round(wheel * scale) + 3 and original.shifts_to(before, minimum_span=100) == {0}
+                                and after.shifts_to(current, minimum_span=100) == {0}
+                                and original.equal_full_body_overlap(after, shift)
+                                and original.equal_full_body_overlap(current, shift)):
+                            output = self._page_path(index)
+                            self._write_one_line_report(frame / "seam.json", {
+                                "fromPage": index-1, "toPage": index, "fromPNG": receipt["pngSHA256"],
+                                "toPNG": meta["pngSHA256"], "shifts": [shift], "scrollPixels": wheel,
+                                "fullWidthOverlapRGBAEqual": True,
+                            })
+                            publish_candidate(frame, output)
+                            print(f"REVIEWED_FRAME page={index} shift={shift}", flush=True)
+                            return self.state_store.record_page(
+                                batch, group, index, updated_at=meta["capturedAt"],
+                            ), True
+                    problem = CoverageUnresolved("post-wheel screenshot does not establish continuous coverage")
+            except ValueError as exc:
+                problem = CoverageUnresolved(str(exc))
+            self._finish_desktop_capture()
+            self._hold_endpoint_review(pending, problem, probes)
+        raise AssertionError("endpoint review must suspend capture")
+
+    def _apply_endpoint_verdict(self, state: dict | None) -> tuple[dict | None, bool]:
+        decision = self.config.endpoint_verdict
+        pending = state.get("pending_capture") if state else None
+        path = (request_path(self.runtime_root, self.config.batch_id, self.config.expected_message_date, pending)
+                if pending and pending["mode"] == "scroll" else None)
+        if path is None or not path.is_file():
+            if decision:
+                raise RecoveryRequired("there is no active endpoint review for this verdict")
+            return state, False
+        if not decision:
+            raise CaptureReviewPending(path)
+        if (decision.review_id != path.parent.name or decision.verdict not in VERDICTS or not decision.reason.strip()
+                or state["batch_id"] != self.config.batch_id or pending["group_key"] != self.config.group_key
+                or has_page(self._page_path(pending["page_index"]))):
+            raise RecoveryRequired("endpoint verdict does not match the active missing page")
+        review = read_review(path, batch=self.config.batch_id, day=self.config.expected_message_date, pending=pending)
+        last = self._page_path(pending["page_index"] - 1)
+        receipt = read_receipt(last, self.config.batch_id, self.config.group_key, pending["page_index"] - 1,
+                               self.config.expected_title)
+        if review["evidence"]["saved.png"] != receipt["pngSHA256"]:
+            raise RecoveryRequired("endpoint review no longer matches the last saved screenshot")
+        if decision.verdict == "end":
+            if "wheel-after.png" not in review["evidence"] or not (
+                    review["origin_verified"] or (
+                        not self.config.capture_only and self._verify_review_origin(path, review))):
+                raise RecoveryRequired("endpoint completion requires a verified original page and post-wheel evidence")
+        record_verdict(path, decision.verdict, decision.reason, self.now())
+        print(f"CAPTURE_REVIEW_RESOLVED verdict={decision.verdict} request={path}", flush=True)
+        if decision.verdict == "uncertain":
+            reminder = remind_user(path, review)
+            raise CaptureReviewPending(path, reminder["status"])
+        if decision.verdict == "continue":
+            return state, True
+        return self.state_store.mark_group_capture_complete(
+            self.config.batch_id, self.config.group_key, completed_at=self.now(), reviewed_pending=pending,
+        ), False
+
+    def _verify_review_origin(self, path: Path, review: dict) -> bool:
+        evidence = review["evidence"]
+        names = sorted(name for name in evidence if name.startswith("extension-confirm-"))
+        names.extend(name for name in evidence if name.startswith("same-view-"))
+        if len(names) < 2:
+            return False
+        last = review["pending"]["page_index"] - 1
+        durable = self._load_expected_raw(self._page_path(last), last)
+        columns = SavedPagePositions.columns(durable)
+        frames = {}
+        for index in range(last, max(-1, last - 13), -1):
+            raw = self._page_path(index)
+            png = raw.with_suffix(".frame") / "frame.png"
+            if not png.is_file():
+                break
+            frames[index] = RecoveryViewport.read(png, self._load_expected_raw(raw, index), columns)
+        track = SavedPagePositions(frames)
+        for name in [*names[-2:], "wheel-after.png"]:
+            try:
+                view = RecoveryViewport.read(path.parent / name, durable, columns)
+            except ValueError:
+                return False
+            match = track.locate(view)
+            if match is None or (match.page, match.offset) != (last, 0):
+                return False
+        return True
+
+    def _save_reviewed_view(self, pending: dict) -> dict | None:
+        """Admit an already-visible next page before issuing any additional wheel."""
+        index = pending["page_index"]
+        path = request_path(self.runtime_root, self.config.batch_id, self.config.expected_message_date, pending)
+        review = read_review(path, batch=self.config.batch_id, day=self.config.expected_message_date, pending=pending)
+        if review["origin_verified"] or not {"wheel-before.png", "wheel-after.png"} <= review["evidence"].keys():
+            return None
+
+        previous = self._page_path(index - 1)
+        durable = self._load_expected_raw(previous, index - 1)
+        columns = SavedPagePositions.columns(durable)
+        saved = RecoveryViewport.read(path.parent / "saved.png", durable, columns)
+        before = RecoveryViewport.read(path.parent / "wheel-before.png", durable, columns)
+        if saved.shifts_to(before, minimum_span=100) != {0}:
+            return None
+        after = RecoveryViewport.read(path.parent / "wheel-after.png", durable, columns)
+        shifts = saved.shifts_to(after)
+        if len(shifts) != 1:
+            return None
+        shift, = shifts
+        previous_frame = previous.with_suffix(".frame")
+        wheel = self._one_line_wheel(previous_frame, index)
+        window = durable["window"]
+        scale = window["capture_size_pixels"]["height"] / window["frame_points"]["height"]
+        if not 0 < -shift <= round(wheel * scale) + 3 or not saved.equal_full_body_overlap(after, shift):
+            return None
+
+        with tempfile.TemporaryDirectory(dir=path.parent) as temporary:
+            trial = Path(temporary) / f"page-{index:06d}.json"
+            self.step_executor(self.config, "current", index, trial, None)
+            record = self._load_recovery_probe(trial, index)
+            png = trial.with_suffix(".png")
+            current = RecoveryViewport.read(png, record, columns)
+            if after.shifts_to(current, minimum_span=100) != {0} or not saved.equal_full_body_overlap(current, shift):
+                return None
+            output = self._page_path(index)
+            with candidate_attempt(output) as candidate:
+                candidate.mkdir(mode=0o700)
+                frame = candidate / "frame.png"
+                shutil.copyfile(png, frame)
+                with frame.open("rb") as pixels:
+                    digest = hashlib.file_digest(pixels, "sha256").hexdigest()
+                    os.fsync(pixels.fileno())
+                self._write_one_line_report(candidate / "meta.json", {
+                    "batchID": self.config.batch_id, "groupKey": self.config.group_key, "pageIndex": index,
+                    "capturedAt": record["captured_at"], "window": record["window"], "region": record["content_region"],
+                    "fingerprint": record["visual_fingerprint"], "pngSHA256": digest,
+                })
+                saved_receipt = read_receipt(previous_frame, self.config.batch_id, self.config.group_key, index - 1)
+                self._write_one_line_report(candidate / "seam.json", {
+                    "fromPage": index-1, "toPage": index, "fromPNG": saved_receipt["pngSHA256"], "toPNG": digest,
+                    "shifts": [shift], "scrollPixels": wheel, "fullWidthOverlapRGBAEqual": True,
+                })
+                publish_candidate(candidate, output)
+        state = self.state_store.record_page(
+            self.config.batch_id, self.config.group_key, index, updated_at=record["captured_at"],
+        )
+        print(f"REVIEWED_FRAME page={index} shift={shift}", flush=True)
+        return state
 
     def _load_recovery_probe(self, path: Path, index: int) -> dict:
         raw = self._load_expected_raw(path, index)
@@ -519,7 +825,10 @@ class CaptureRunner:
             previous = sample
         return False
 
-    def _recover_from_saved_images(self, durable_pages: dict, probe_dir: Path, pending_index: int, prior_pair=(), origin=None) -> None:
+    def _recover_from_saved_images(
+        self, durable_pages: dict, probe_dir: Path, pending_index: int, prior_pair=(), origin=None,
+        *, allow_rewind: bool, allow_same_view_retry: bool, allow_review: bool,
+    ) -> bool:
         last = pending_index - 1
         columns = SavedPagePositions.columns(durable_pages[last])
         frames = {}
@@ -571,9 +880,32 @@ class CaptureRunner:
         self.step_executor(self.config, "current", index, path, None)
         view = read_probe(path, index)
         raw = self._load_recovery_probe(path, index)
-        if origin is None and self.config.one_line and self._confirm_extension_before_rewind(path, pending_index):
-            print(f"DELAYED_HISTORY_EXTENSION_AT_RECOVERY page={pending_index}", flush=True)
-            return
+        if origin is None and self.config.one_line:
+            if self._confirm_extension_before_rewind(path, pending_index):
+                if not allow_same_view_retry:
+                    raise CoverageUnresolved(f"delayed history extension at page {pending_index}; pending preserved")
+                print(f"DELAYED_HISTORY_EXTENSION_AT_RECOVERY page={pending_index}", flush=True)
+                return True
+            samples = sorted(probe_dir.glob(f"extension-confirm-*-{index:06d}.json"))
+            if samples:
+                path = samples[-1]
+                raw = self._load_recovery_probe(path, index)
+                view = read_probe(path, index)
+            if exact_page(view, raw, last):
+                final = probe_dir / f"same-view-{index:06d}.json"
+                self.step_executor(self.config, "current", index, final, None)
+                final_raw = self._load_recovery_probe(final, index)
+                confirmed = read_probe(final, index)
+                if exact_page(confirmed, final_raw, last) and view.shifts_to(confirmed, minimum_span=100) == {0}:
+                    if not allow_same_view_retry:
+                        raise SameViewUnresolved(f"same-view retry limit reached at page {pending_index}; pending preserved")
+                    print(f"SAME_VIEW_RETRY page={pending_index} saved_page={last}", flush=True)
+                    return True
+                path, view, raw = final, confirmed, final_raw
+            if allow_review:
+                raise CoverageUnresolved("current viewport is not verified as the last saved page")
+        if origin is None and (not allow_rewind or last < 1):
+            raise CoverageUnresolved(f"page {pending_index} is still uncertain; pending scroll preserved")
         anchor = None
         if origin:
             if not bound_to(view, raw, *saved_page(0)):
@@ -688,6 +1020,7 @@ class CaptureRunner:
             raise RecoveryRequired("final date-origin probe has different visible text; prefix preserved")
         if not exact_page(read_probe(final, last), final_raw, last):
             raise CoverageUnresolved("final probe does not verify the original saved scroll origin; pending preserved")
+        return False
 
     def _recover_from_raw_pages(self, durable_pages: dict, probe_dir: Path, pending_index: int) -> None:
         last_page_index = pending_index - 1
@@ -801,7 +1134,11 @@ class CaptureRunner:
                 current_path=self.current_path,
             )
 
-        self._release_desktop()
+        self._finish_desktop_capture()
+        if self.config.capture_only:
+            return CaptureRunResult(
+                self.config.batch_id, "captured", self._captured_pages(state), 0, self.current_path,
+            )
         self._process_saved_frames()
         records, page_count = self._assemble_all_groups(state)
         self._validate_expected_message_date(records)
@@ -980,6 +1317,8 @@ class CaptureRunner:
         return str(self._load_expected_raw(raw, index)["captured_at"])
 
     def _process_saved_frames(self, recovery_indices: range | None = None) -> None:
+        if self.config.capture_only:
+            raise CaptureRunError("capture-only cannot run saved-frame OCR")
         groups = (self.config.group_key,) if recovery_indices is not None else self.batch_group_keys
         state = self.state_store.load()
         frames = []
@@ -1002,8 +1341,6 @@ class CaptureRunner:
                     slots.extend(self._index_from_path(path) for path in paths)
             if sorted(slots) != list(range(state["next_page_index"])):
                 raise RecoveryRequired("screenshot batch has missing or overlapping page slots")
-        if recovery_indices is None:
-            print("DESKTOP_RELEASED", flush=True)
         print(f"OFFLINE_OCR frames={len(frames)} recovery={recovery_indices is not None}", flush=True)
         started = time.monotonic()
         jobs = []
@@ -1380,7 +1717,8 @@ class CaptureRunner:
             self._capture_step_binary = self._build_capture_step()
         binary = self._capture_step_binary
         output.parent.mkdir(parents=True, exist_ok=True)
-        photo = config.defer_ocr and output == self._page_path(page_index)
+        passive_photo = config.capture_only and mode == "current" and output.suffix == ".frame"
+        photo = config.defer_ocr and (output == self._page_path(page_index) or passive_photo)
         command = [
             str(binary),
             "--mode", mode,
@@ -1412,7 +1750,8 @@ class CaptureRunner:
                 if self._frame_session is None:
                     self._frame_session = FrameSession(binary, self.project_root)
                 code, detail = self._frame_session.request(command[1:])
-            print(detail or f"FRAME page={page_index}", flush=True)
+            if not passive_photo:
+                print(detail or f"FRAME page={page_index}", flush=True)
         else:
             bound = Deadline.from_environment()
             result = subprocess.run(command, cwd=self.project_root, check=False, timeout=bound.remaining() if bound else None)
@@ -1463,9 +1802,23 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--scroll-pixels", type=int, default=630)
     parser.add_argument("--runtime-root", type=Path, default=Path("runtime"))
     parser.add_argument("--history-date", help="single-group full capture for one QQ history date (YYYY-MM-DD)")
-    parser.add_argument("--one-line", action="store_true", help="use a one-line overlap in an isolated history-date comparison")
+    parser.add_argument("--one-line", action="store_true", help="use the standard one-line single-day capture")
+    stage = parser.add_mutually_exclusive_group()
+    stage.add_argument("--capture-only", action="store_true", help="save window screenshots and defer chat OCR and assembly")
+    stage.add_argument("--process-only", action="store_true", help="process a fully captured day without opening QQ")
+    parser.add_argument("--endpoint-review-id", help="identifier printed by AWAITING_CAPTURE_REVIEW")
+    parser.add_argument("--endpoint-verdict", choices=VERDICTS, help="submit the supervising agent's endpoint judgment")
+    parser.add_argument("--endpoint-reason", help="concise observation supporting the endpoint judgment")
     parser.add_argument("--background", action="store_true", help="run history-date capture detached and return immediately")
     args = parser.parse_args()
+    if (args.capture_only or args.process_only) and not args.one_line:
+        parser.error("--capture-only and --process-only require --one-line")
+    review_fields = (args.endpoint_review_id, args.endpoint_verdict, args.endpoint_reason)
+    if any(value is not None for value in review_fields) and (
+            not args.one_line or not all(value and value.strip() for value in review_fields)):
+        parser.error("endpoint review requires --one-line, --endpoint-review-id, --endpoint-verdict and --endpoint-reason")
+    if args.endpoint_verdict and (args.process_only or (args.capture_only and args.endpoint_verdict == "continue")):
+        parser.error("this endpoint verdict may require capture recovery; use the standard one-line entry")
     if args.one_line and (
         not args.history_date or args.background or args.reacquire_date_origin is not None
         or args.expect_pending_page is not None or args.batch_id is not None
@@ -1632,7 +1985,10 @@ def main() -> None:
                 if args.reacquire_date_origin is not None:
                     config = replace(config, origin_pending_page=args.reacquire_date_origin)
                 if args.one_line:
-                    config = replace(config, one_line=True)
+                    decision = (EndpointVerdict(args.endpoint_review_id, args.endpoint_verdict, args.endpoint_reason)
+                                if args.endpoint_review_id else None)
+                    config = replace(config, one_line=True, endpoint_verdict=decision,
+                                     capture_only=args.capture_only, process_only=args.process_only)
                 if args.incremental:
                     from .incremental_capture import IncrementalCaptureRunner
 
@@ -1655,6 +2011,10 @@ def main() -> None:
                     runtime_root=args.runtime_root,
                 )
                 result = CaptureRunner(project_root, config).run()
+    except CaptureReviewPending as exc:
+        print(f"AWAITING_CAPTURE_REVIEW {json.dumps({'id': exc.path.parent.name, 'request': str(exc.path), 'reminder': exc.reminder})}",
+              flush=True)
+        raise SystemExit(REVIEW_EXIT) from exc
     except CoverageUnresolved as exc:
         print(f"COVERAGE_UNRESOLVED {exc}", file=sys.stderr, flush=True)
         raise SystemExit(COVERAGE_UNRESOLVED_EXIT) from exc
