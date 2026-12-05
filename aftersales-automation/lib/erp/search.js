@@ -174,7 +174,6 @@ function readErpOrderRow(row) {
   }
   const isReshipment = Array.from(row.querySelectorAll('.trade-icon__wrap span.trade-icon')).some(badge =>
     isVisible(badge) && badge.innerText.trim() === '补发'
-    && [badge.getAttribute('title'), badge.getAttribute('data-title')].includes('补发订单')
   );
   const internalId = (text.match(/\t(\d{9,12})\t/) || [])[1];
   const trackings = Array.from(text.matchAll(/(\S+)\n物流\n复制/g), match => match[1]);

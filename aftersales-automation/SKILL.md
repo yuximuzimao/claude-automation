@@ -230,4 +230,5 @@ await cdp.navigate(targetId, 'https://...');
 - [注入后登录态超时](docs/ops-queue.md#72-注入后登录态超时)，用于查多店扫描中断和人工处理边界。
 - [仅退款物流补传人工分支回归](test/infer/refund-only-unreported-shipment.test.js)，运行方式见 [测试指南 §9](docs/ops-testing.md#9-鲸灵准备发货无物流erp-已确认发出的人工分支)。
 - 查详情发货运单的来源和赠品采集范围，见[采集数据合约](docs/collect-schema.md#erpsearches--gifterpsearches-字段erp-search-采集)。排查「可见系统单号点不开」「暂无物流信息」或详情运单不符，见[ERP 订单详情弹窗](docs/ops-erp.md#3-erp-订单详情弹窗查物流)。
-- 定时扫描卡在 ERP 登录或漏提醒时，先看 [ERP 登录排查](docs/ops-erp.md#2-erp-登录状态检测与恢复)。回溯该故障、补发单排除、历史反馈或详情运单验证时，从[历史归档索引](docs/superpowers/archive/README.md)进入。
+- 定时扫描卡在 ERP 登录或漏提醒时，先看 [ERP 登录排查](docs/ops-erp.md#2-erp-登录状态检测与恢复)；回溯该故障、历史反馈或详情运单验证时，从[历史归档索引](docs/superpowers/archive/README.md)进入。
+- 查补发识别和原单验单，先看 [ERP 订单采集合约](docs/collect-schema.md#erpsearches--gifterpsearches-字段erp-search-采集)。回溯「页面显示补发但验单报交易号后缀」案例，见 [2026-12-05 实测记录](docs/superpowers/archive/2026-12-05-erp-reshipment-badge/neat-handoff.md)。

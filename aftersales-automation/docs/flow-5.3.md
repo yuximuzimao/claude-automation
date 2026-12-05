@@ -19,7 +19,7 @@ node cli.js read-ticket <工单号>
 
 ### Step 2：ERP 获取完整发货包裹列表
 
-> ⚠️ 以 ERP 行数为准，ERP 行数 > 鲸灵弹窗 tab 数时以 ERP 为准
+> 发货包裹以核验通过的 ERP 原单为准。ERP 查到的原单多于鲸灵物流弹窗的包裹时，逐一核对 ERP 原单运单。
 
 ```bash
 # 逐个搜主子订单号，记录所有行的快递单号及发货件数
@@ -29,7 +29,7 @@ node cli.js erp-search <主子订单号>
 node cli.js erp-search <赠品子订单号>
 ```
 
-每次搜索都要逐行核验“平台交易号”包含本次搜索的子订单号。合并订单格式如 `756292468；756311711`，包含搜索号即有效；任意一行缺失或不包含搜索号，整次采集失败并上报人工。
+每次查询按 [ERP 订单采集合约](collect-schema.md#erpsearches--gifterpsearches-字段erp-search-采集) 排除已确认的补发单并核验原单。采集失败时转人工。
 
 ### Step 2b：核验买家申请份数（⚠️ 多份发货必查）
 
@@ -53,9 +53,11 @@ ERP 实际发货套数 = ERP发货总件数 ÷ subItemNum（单品时分母=1）
 # 鲸灵物流（包含鲸灵弹窗各tab信息）
 node cli.js logistics <工单号>
 
-# ERP 物流（双源核查：鲸灵有时退回状态更新不及时）
-node cli.js erp-logistics 0
+# ERP 物流（按原单系统单号定位页面行后，传入可见行的索引）
+node cli.js erp-logistics <原单页面行索引>
 ```
+
+手动查物流时，先用采集结果里的 ERP 系统单号定位页面上的原单，再按[行号说明](ops-testing.md#2-步骤速查)传入当前页面的可见行索引。补发单可能排在原单前面。
 
 按[发货运单的退回证据](flow-5.2.md#发货运单的退回证据)逐个核对鲸灵和 ERP 的物流节点。
 

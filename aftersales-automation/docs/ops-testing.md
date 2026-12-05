@@ -27,7 +27,7 @@
 | JL-3 | `reject`（预检，不提交） | 拒绝退款 |
 | JL-4 | `approve`（预检，不提交） | 同意退款 |
 
-**ERP 行号说明**：`erp-logistics <行号>` 使用页面可见行位置。混入补发单时，`erp-search` 输出会排除补发行，输出位置不能直接传给 `erp-logistics`。原单物流核验使用现役工单采集入口和[采集合约](collect-schema.md#erpsearches--gifterpsearches-字段erp-search-采集)。本地回归覆盖 `test/erp/search-validation.test.js` 与 `test/jl/target-aware-collector.test.js`。
+**ERP 行号说明**：`erp-logistics <行号>` 使用页面可见行位置，从 `0` 开始。混入补发单时，`erp-search` 输出会排除补发行，输出位置不能直接传给 `erp-logistics`。原单物流核验使用现役工单采集入口和[采集合约](collect-schema.md#erpsearches--gifterpsearches-字段erp-search-采集)。本地回归覆盖 `test/erp/search-validation.test.js` 与 `test/jl/target-aware-collector.test.js`。
 
 ## 3. 典型用法
 

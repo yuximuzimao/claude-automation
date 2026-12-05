@@ -72,24 +72,27 @@ test('没有ERP补发标记时，交易号后缀不能作为排除行的依据',
 });
 
 test('只识别订单类型区域内可见的ERP补发标记', () => {
-  function readBadge(attributes, text = '补发', visible = true) {
+  function readBadge({ attributes = {}, text = '补发', visible = true, inOrderTypeArea = true } = {}) {
+    const badge = {
+      innerText: text,
+      getAttribute: name => attributes[name] ?? null,
+      getBoundingClientRect: () => ({ width: visible ? 30 : 0, height: 16 }),
+    };
     return readErpOrderRow({
       innerText: '待发货\n买家备注：请补发',
       getAttribute: () => null,
       querySelectorAll(selector) {
-        return selector === '.trade-icon__wrap span.trade-icon' ? [{
-          innerText: text,
-          getAttribute: name => attributes[name],
-          getBoundingClientRect: () => ({ width: visible ? 30 : 0, height: 16 }),
-        }] : [];
+        const badgeSelector = inOrderTypeArea ? '.trade-icon__wrap span.trade-icon' : '.js-tag-block span';
+        return selector === badgeSelector ? [badge] : [];
       },
     }).isReshipment;
   }
-  assert.equal(readBadge({ title: '补发订单' }), true);
-  assert.equal(readBadge({ 'data-title': '补发订单' }), true);
-  assert.equal(readBadge({ title: '补发订单' }, '补发', false), false);
-  assert.equal(readBadge({}, '补发'), false);
-  assert.equal(readBadge({ title: '补发订单' }, '请补发'), false);
+  assert.equal(readBadge(), true);
+  assert.equal(readBadge({ attributes: { title: '' } }), true);
+  assert.equal(readBadge({ attributes: { title: '补发订单' } }), true);
+  assert.equal(readBadge({ visible: false }), false);
+  assert.equal(readBadge({ attributes: { title: '补发订单' }, text: '请补发' }), false);
+  assert.equal(readBadge({ attributes: { 'data-title': '补发订单' }, inOrderTypeArea: false }), false);
 });
 
 test('物流按系统单号找到原单，列表重排、隐藏链接和补发行不会串单', () => {
