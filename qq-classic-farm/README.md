@@ -42,7 +42,7 @@ QQ / 微信坐标必须区分 `scene`、`fixed_ui` 和未分类的场景内 UI�
 田内脚本从已打开、无遮挡、土地无偏移的标准农场首页出发。
 
 - `scripts/farm_inventory.py`：QQ仓库捕获与库存校验回写，AI负责逐张读图，见[库存SOP](docs/inventory-sop.md)。
-- `scripts/farm_seed_details.py`：盘点或种植遇到陌生格时采集详情，核图后建档，见[待核格流程](docs/inventory-sop.md#待核格与新种子)。
+- `scripts/farm_seed_details.py`：盘点或种植遇到陌生格时在本次开仓内采详情，核图后离线建档，见[待核格流程](docs/inventory-sop.md#待核格与新种子)。
 - `scripts/farm_sell_crops.py`：QQ 果实批量出售和本地 OCR，调用见[执行工具](docs/execution-tools.md#6-卖作物与升地读数)。
 - `scripts/farm_window.py`：打开或关闭小程序。QQ 打开复用现有 Swift 入口。
 - `scripts/farm_fertilize_once.py`：检查一键务农和施肥勾选状态，再点普通肥一次；QQ 可选 `--kind organic` 识别有机肥。

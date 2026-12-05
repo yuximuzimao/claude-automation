@@ -4,7 +4,6 @@ import json
 from pathlib import Path
 import sys
 
-import numpy as np
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -71,14 +70,15 @@ def test_first_formal_scan_handles_presence_changes(enabled, visible, planned, b
         event.check_formal_stock(order,entries)
 
 
-def test_resume_uses_applied_snapshot_and_checks_again_before_any_click(tmp_path, monkeypatch):
+@pytest.mark.parametrize('amount, expected', [(24, [24]), (8, [8, 16])])
+def test_resume_uses_first_applied_snapshot_for_planting(tmp_path, monkeypatch, amount, expected):
     data = tmp_path/'data'
     data.mkdir()
     original = baseline()
     normal_plan = data/'operation-plan.json'
     normal_plan.write_text(json.dumps(original))
     (data/'ui-layout.json').write_text((ROOT/'data/ui-layout.json').read_text())
-    cards, stock = warehouse(8)
+    cards, stock = warehouse(amount)
     stamp = datetime.now(event.SHANGHAI).isoformat()
     seeds = []
     for c in cards:
@@ -94,15 +94,12 @@ def test_resume_uses_applied_snapshot_and_checks_again_before_any_click(tmp_path
     monkeypatch.setattr(event,'active',lambda: True)
     monkeypatch.setattr(plant, 'DEFAULT_PLAN', normal_plan)
     monkeypatch.setattr(details, 'read_order', lambda path: order)
-    monkeypatch.setattr(event,'quantity_marks', lambda o,c: np.array([o.get('count_changed',False)]))
-    def simulate(argv, first_order_check, before_first_seed):
+    def simulate(argv, before_first_seed):
         plan = json.loads(Path(argv[argv.index('--plan')+1]).read_text())
         entries = plant.plan_seed_entries(plan['qq']['planting'])
-        assert [e['quantity'] for e in entries] == [8,16]
-        first_order_check(order,entries)
+        assert [e['quantity'] for e in entries] == expected
+        assert argv[argv.index('--applied-inventory') + 1] == str(mf)
         before_first_seed()
-        with pytest.raises(ValueError,match='CHANGED_BEFORE_PLANT'):
-            first_order_check({**order, 'count_changed':True},entries)
         return 0
     monkeypatch.setattr(plant,'main',simulate)
     assert event.resume(mf,execute=True) == 0

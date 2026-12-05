@@ -11,11 +11,8 @@ import re
 import sys
 from zoneinfo import ZoneInfo
 
-import numpy as np
-from PIL import Image
-
 from farm_process import ActionCancelled, ActionCleanupError, MANAGED_ENV, run_action
-from farm_inventory import GRID, WAREHOUSE_SIZE, digest, locate_seed_cells, write_json
+from farm_inventory import digest, write_json
 
 ROOT = Path(__file__).resolve().parents[1]
 SHANGHAI = ZoneInfo("Asia/Shanghai")
@@ -93,35 +90,8 @@ def choose_planting(baseline, cards, stock):
     return plan
 
 
-def quantity_marks(order, card):
-    """Compare the already read number with the fresh card, including overlapping views."""
-    manifest = json.loads(Path(order["manifest"]).read_text())
-    last_page = 0
-    for index, view in enumerate(manifest["views"]):
-        path = Path(view["path"])
-        if digest(path) != view["sha256"]:
-            raise ValueError("QQ_EVENT_STOCK_IMAGE_CHANGED")
-        with Image.open(path) as source:
-            image = source.convert("RGB").resize(WAREHOUSE_SIZE, Image.Resampling.LANCZOS)
-        rows = locate_seed_cells(image)["rows"]
-        start = last_page - (order["overlap_rows"][index-1] if index else 0)
-        last_page = start + len(rows)
-        if not start < card["page"] <= last_page:
-            continue
-        cell = rows[card["page"]-start-1][card["slot"]-1]
-        x, y = cell["center"]
-        if y+43 > GRID[3]:
-            continue
-        patch = np.asarray(image.crop((x-32, y+25, x+44, y+43)))
-        ink = patch.max(axis=2) < 150
-        ys, xs = np.where(ink)
-        if len(ys) and ys.min() > 0 and ys.max() < ink.shape[0]-1 and xs.min() > 0:
-            return ink[ys.min():ys.max()+1, xs.min():xs.max()+1]
-    raise ValueError("QQ_EVENT_QUANTITY_NOT_FULLY_VISIBLE")
-
-
 def resume(manifest_path, *, execute=False):
-    from farm_plant_once import DEFAULT_PLAN, main as plant, parse_plan, plan_seed_entries
+    from farm_plant_once import DEFAULT_PLAN, main as plant, parse_plan
     from farm_seed_details import read_order
 
     require_active()
@@ -149,27 +119,14 @@ def resume(manifest_path, *, execute=False):
         print(json.dumps({"status": "event_plan_ok_no_click", "planting": plan["qq"]["planting"]}, ensure_ascii=False))
         return 0
 
-    selected = {e["seed_name"] for e in plan_seed_entries(plan["qq"]["planting"])}
-    original = {c["name"]: c for c in cards}
-    def verify(order, entries):
-        if order["status"] != "warehouse_order_confirmed":
-            return  # The ordinary planting guard reports unresolved cards and their evidence.
-        current = {c["name"]: c for c in order["entries"]}
-        require_active()
-        if (SEED in current) != (SEED in original) or not selected <= current.keys():
-            raise ValueError("QQ_EVENT_STOCK_CHANGED_BEFORE_PLANT")
-        for name in selected:
-            if not np.array_equal(quantity_marks(observed, original[name]), quantity_marks(order, current[name])):
-                raise ValueError("QQ_EVENT_STOCK_CHANGED_BEFORE_PLANT")
-
     # Reserve the verified evidence before any planting clicks. One receipt cannot sow twice.
     attempt = manifest_path.parent / "event-plant-attempt.json"
     with attempt.open("x") as f:
         json.dump({"started_at": datetime.now(SHANGHAI).isoformat(), "planting": plan["qq"]["planting"]}, f, ensure_ascii=False)
     used = manifest_path.parent / "event-used-plan.json"
     write_json(used, plan)
-    return plant(["--platform", "qq", "--plan", str(used), "--execute"],
-                 first_order_check=verify, before_first_seed=require_active)
+    return plant(["--platform", "qq", "--plan", str(used), "--execute",
+                  "--applied-inventory", str(manifest_path)], before_first_seed=require_active)
 
 
 if __name__ == "__main__":

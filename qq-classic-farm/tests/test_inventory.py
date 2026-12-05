@@ -121,6 +121,119 @@ def test_newly_owned_seed_keeps_reopen_marker(files):
     assert json.loads(pending.read_text())['status']=='recheck_order_after_reopen'
 
 
+def test_registered_capture_applies_original_order_in_same_window(files):
+    m, o, pending, cp = files
+    manifest = json.loads(m.read_text())
+    cp.write_text(cp.read_text() + ' ')
+    window = {'pid': 123, 'window_id': 456}
+    manifest.update(window=window, registered_catalog_sha256=inv.digest(cp),
+                    registered_seed_names=['A', 'B'])
+    inv.write_json(m, manifest)
+    data = obs([{'name': 'A', 'quantity': 5}, {'name': 'B', 'quantity': 2}])
+    inv.write_json(o, {**data, 'entries': data['entries'][::-1]})
+    with pytest.raises(ValueError, match='OBSERVATIONS_DIFFER_FROM_REGISTERED_ORDER'):
+        inv.apply_inventory(m, o)
+    inv.write_json(o, data)
+    assert inv.apply_inventory(m, o)['pending_remaining']
+    assert json.loads(pending.read_text())['window'] == window
+
+    # A later capture from the same open game can account for intervening
+    # consumption without claiming that the next window's order is verified.
+    manifest['catalog_sha256_before'] = inv.digest(cp)
+    manifest.pop('registered_catalog_sha256')
+    manifest.pop('registered_seed_names')
+    inv.write_json(m, manifest)
+    assert inv.apply_inventory(m, o)['pending_remaining']
+    assert json.loads(pending.read_text())['new_seed_names'] == ['B']
+
+
+def test_inventory_collects_details_before_the_only_close(tmp_path, monkeypatch):
+    from farm_seed_details import collect_details
+    import farm_seed_details as details
+
+    layout = inv.ROOT / 'data/ui-layout.json'
+    anchors = inv.ROOT / 'data/ui-anchors.json'
+    data = tmp_path / 'data'
+    data.mkdir()
+    for path in (layout, anchors):
+        (data / path.name).write_text(path.read_text())
+    (data / 'seed-catalog.json').write_text('{}')
+    monkeypatch.setattr(inv, 'ROOT', tmp_path)
+    image = Image.new('RGB', inv.WAREHOUSE_SIZE)
+    bottom = image.copy()
+    bottom.putpixel((0, 0), (255, 0, 0))
+    target = {'pid': 123, 'window_id': 456}
+    actions = []
+    monkeypatch.setattr(inv, 'HomeRecognizer', object)
+    monkeypatch.setattr(inv, 'live_check', lambda *a, **kw: {'ready_for_input': True})
+    monkeypatch.setattr(inv, 'farm_target', lambda *a: (None, target))
+    monkeypatch.setattr(inv, 'find_point', lambda _points, _platform, key: key)
+    monkeypatch.setattr(inv, 'click_point', lambda _target, point: actions.append(point))
+    monkeypatch.setattr(inv, 'scroll', lambda _target, direction: actions.append(direction))
+    frames = iter((image, image, bottom, bottom, bottom))
+    monkeypatch.setattr(inv, 'checked_image', lambda _layout: (next(frames), target))
+    monkeypatch.setattr(inv, 'recognize_capture', lambda *a: {'unresolved_count': 1})
+    monkeypatch.setattr(details, 'read_order', lambda _path, order: order)
+    reference = {'center': [85, 470], 'column': 1, 'icon_rect': [57, 446, 113, 494]}
+    visible = {'center': [85, 358], 'column': 1, 'icon_rect': [57, 334, 113, 382]}
+    monkeypatch.setattr(inv, 'locate_seed_cells', lambda shot: {
+        'rows': [[visible if shot.getpixel((0, 0))[0] else reference]],
+    })
+    monkeypatch.setattr(details, 'selected_detail', lambda _image, _cell: (85, 358) in actions)
+
+    def inspect(path, manifest, _order, *args):
+        assert not json.loads(path.read_text())['warehouse_closed']
+        entry = {'page': 1, 'slot': 1, 'view_index': 0, 'icon_rect': reference['icon_rect'], 'name': None}
+        return collect_details(path, manifest, {'entries': [entry]}, *args)
+
+    monkeypatch.setattr(details, 'collect_details', inspect)
+    monkeypatch.setattr(details, 'write_detail_report', lambda _path, _evidence, rows: {
+        'report': rows[0]['image'],
+    })
+    folder = tmp_path / 'capture'
+    def check_saved_before_ocr(report):
+        manifest = json.loads((folder / 'manifest.json').read_text())
+        assert manifest['warehouse_closed'] and manifest['seed_details'] == report['report']
+    monkeypatch.setattr(details, 'add_detail_ocr', check_saved_before_ocr)
+    captured = inv.capture_inventory(folder)
+    assert actions == ['warehouse', 'seed', 'top', 'bottom', (85, 358), 'close']
+    assert Path(captured['seed_details']).is_file()
+    assert json.loads(Path(captured['manifest']).read_text())['warehouse_closed']
+
+
+@pytest.mark.parametrize('window_id, quantity, error', [
+    (456, 2, None),
+    (789, 2, 'APPLIED_ORDER_REQUIRES_SAME_FARM_WINDOW'),
+    (456, 3, 'APPLIED_INVENTORY_INSUFFICIENT'),
+])
+def test_resume_applied_capture_checks_window_and_stock(files, monkeypatch, window_id, quantity, error):
+    import farm_plant_once as plant
+    import farm_seed_details as details
+
+    m, o, _, cp = files
+    manifest = json.loads(m.read_text())
+    manifest.update(window={'pid': 123, 'window_id': 456})
+    inv.write_json(m, manifest)
+    inv.write_json(o, obs([{'name': 'A', 'quantity': 5}, {'name': 'B', 'quantity': 2}]))
+    inv.apply_inventory(m, o)
+    monkeypatch.setattr(plant, 'ROOT', cp.parent.parent)
+    order = {'status': 'warehouse_order_confirmed', 'entries': [
+        {'name': 'A', 'page': 1, 'slot': 1}, {'name': 'B', 'page': 1, 'slot': 2},
+    ]}
+    monkeypatch.setattr(details, 'read_order', lambda path: order if path == m else None)
+
+    target = {'pid': 123, 'window_id': window_id}
+    entries = [{'seed_name': 'B', 'quantity': quantity}]
+    if error:
+        with pytest.raises(ValueError, match=error):
+            plant.read_applied_order(m, target, entries)
+    else:
+        assert plant.read_applied_order(m, target, entries) == order
+        order['entries'][1]['slot'] = 3
+        with pytest.raises(ValueError, match='APPLIED_ORDER_NO_LONGER_MATCHES'):
+            plant.read_applied_order(m, target, entries)
+
+
 def test_new_seed_obligation_survives_document_write_failure(files,monkeypatch):
     m,o,pending,cp=files
     inv.write_json(o,obs([{'name':'A','quantity':5},{'name':'B','quantity':2}]))

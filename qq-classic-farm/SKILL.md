@@ -58,7 +58,7 @@
 | `docs/inventory-sop.md` | 仓库捕获、AI读图、库存回写与待核标记处理 |
 | `data/.inventory-apply.lock` | 库存文件读改写的本地提交锁；不承担桌面互斥 |
 | `scripts/farm_seed_details.py` | QQ 待核格详情采集、四种品质辨占地及核图后建档，步骤见[库存 SOP](docs/inventory-sop.md#待核格与新种子) |
-| `scripts/farm_inventory.py` / `tests/test_inventory.py` | QQ完整库存捕获、离线识别仓库顺序和校验回写入口及无输入测试 |
+| `scripts/farm_inventory.py` / `tests/test_inventory.py` | QQ 完整库存捕获、同次采详情、离线识序及清单复用与回写测试 |
 | `scripts/farm_sell_crops.py` / `scripts/farm_ocr.swift` / `tests/test_sell_crops.py` | QQ 两页批量出售、Vision OCR 和无输入回归，见执行工具 §6 |
 | `assets/ui/warehouse/` / `assets/ui/warehouse/seed-icons/` | 仓库标题、种子页签、种子图标模板及截图来源 |
 | `docs/execution-tools.md` | 具体工具调用、返回判据、诊断/退出与缺失能力 |

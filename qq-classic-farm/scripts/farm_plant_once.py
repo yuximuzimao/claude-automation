@@ -99,13 +99,44 @@ def plan_seed_entries(planting):
 
 def read_qq_warehouse_order(folder):
     from farm_inventory import capture_inventory
-    from farm_seed_details import inspect_unresolved, read_order
+    from farm_seed_details import read_order
 
     captured = capture_inventory(folder, prepare=False, dismiss_crop_atlas_upgrade=True)
     manifest = Path(captured["manifest"])
-    order = read_order(manifest)
-    if order["status"] == "warehouse_order_needs_review":
-        order["seed_details"] = inspect_unresolved(manifest, order)["report"]
+    return read_order(manifest, captured["order"])
+
+
+def read_applied_order(path, target, entries):
+    from datetime import datetime, timedelta
+    from farm_inventory import digest, now
+    from farm_seed_details import read_order
+
+    manifest = json.loads(path.read_text())
+    age = datetime.fromisoformat(now()) - datetime.fromisoformat(manifest["captured_at"])
+    catalog = ROOT / "data/seed-catalog.json"
+    if (not timedelta(0) <= age <= timedelta(hours=1)
+            or manifest.get("applied_catalog_sha256") != digest(catalog)):
+        raise ValueError("APPLIED_ORDER_REQUIRES_FRESH_APPLIED_INVENTORY")
+    if manifest.get("window") != {key: target[key] for key in ("pid", "window_id")}:
+        raise ValueError("APPLIED_ORDER_REQUIRES_SAME_FARM_WINDOW")
+    order = read_order(path)
+    stock = {seed["name"]: q for seed in json.loads(catalog.read_text())["seeds"]
+             if (q := seed["observations"].get("qq", {})).get("quantity_latest_known", 0) > 0}
+    cards = order["entries"]
+    if (order["status"] != "warehouse_order_confirmed"
+            or set(stock) != {card["name"] for card in cards}
+            or any(stock[card["name"]].get("quantity_latest_known_at") != manifest["captured_at"]
+                   or stock[card["name"]].get("latest_warehouse_position")
+                   != {"page": card["page"], "slot": card["slot"]} for card in cards)):
+        raise ValueError("APPLIED_ORDER_NO_LONGER_MATCHES")
+    ordinary_field_size = 24 - 4 * sum("plot" in entry for entry in entries)
+    required = {}
+    for entry in entries:
+        name = entry["seed_name"]
+        count = 1 if "plot" in entry else entry.get("quantity", ordinary_field_size)
+        required[name] = required.get(name, 0) + count
+    if any(stock.get(name, {}).get("quantity_latest_known", 0) < count for name, count in required.items()):
+        raise ValueError("APPLIED_INVENTORY_INSUFFICIENT")
     return order
 
 
@@ -268,7 +299,7 @@ def parse_plan(plan, platform, policy, *, require_seed_names=False):
     return steps, daily
 
 
-def main(argv=None, *, first_order_check=None, before_first_seed=None):
+def main(argv=None, *, before_first_seed=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--platform", choices=("qq", "wechat"), required=True)
     parser.add_argument("--plan", type=Path, default=DEFAULT_PLAN, help="Local operation-plan JSON file.")
@@ -279,6 +310,8 @@ def main(argv=None, *, first_order_check=None, before_first_seed=None):
     parser.add_argument("--click-helper", type=Path, default=ROOT / "_sandbox/farm_click_batch")
     parser.add_argument("--reuse-radish-position", action="store_true",
                         help="Use the position verified earlier in this white-radish loop.")
+    parser.add_argument("--applied-inventory", type=Path,
+                        help="Use this window's applied capture before any seed changes.")
     args = parser.parse_args(argv)
 
     seed_selections = []
@@ -289,6 +322,8 @@ def main(argv=None, *, first_order_check=None, before_first_seed=None):
         steps, daily = parse_plan(plan, platform, layout["plot_policy"],
                                   require_seed_names=args.execute or args.check_plan)
         entries = plan_seed_entries(plan[platform]["planting"])
+        if args.applied_inventory and (not args.execute or platform != "qq" or args.reuse_radish_position):
+            raise ValueError("APPLIED_INVENTORY_REQUIRES_QQ_EXECUTE")
         if args.reuse_radish_position and (
             not args.execute or platform != "qq" or len(entries) != 1
             or entries[0]["seed_name"] != "白萝卜种子" or entries[0].get("quantity") != 24
@@ -361,18 +396,23 @@ def main(argv=None, *, first_order_check=None, before_first_seed=None):
                                                 "actions_sent": False})
                         return page, slot, page_items
                     folder = directory / f"stage-{index + 1:02}"
+                    reused_inventory = args.applied_inventory if index == 0 else None
+                    manifest = reused_inventory or folder / "manifest.json"
                     record = {"seed_name": names[index], "plot": steps[index][0],
-                              "warehouse_manifest": str(folder / "manifest.json"), "actions_sent": False}
+                              "warehouse_manifest": str(manifest.resolve()), "actions_sent": False}
                     seed_selections.append(record)
-                    order = read_qq_warehouse_order(folder)
+                    if reused_inventory:
+                        from farm_home_check import HomeRecognizer, live_check
+                        if not live_check(HomeRecognizer(), ROOT / "_sandbox/farm_home_window")["ready_for_input"]:
+                            raise ValueError("HOME_NOT_READY_FOR_APPLIED_ORDER")
+                        order = read_applied_order(manifest, target, entries)
+                    else:
+                        order = read_qq_warehouse_order(folder)
                     if order.get("seed_details"):
                         record["seed_details"] = order["seed_details"]
-                    if index == 0:
-                        if first_order_check is not None:
-                            first_order_check(order, entries)
-                        elif args.plan.resolve() == DEFAULT_PLAN.resolve():
-                            from farm_sweet_potato_event import check_formal_stock
-                            check_formal_stock(order, entries)
+                    if index == 0 and args.plan.resolve() == DEFAULT_PLAN.resolve():
+                        from farm_sweet_potato_event import check_formal_stock
+                        check_formal_stock(order, entries)
                     exhausted = names[index - 1] if index and not steps[index - 1][3] else None
                     page, slot, page_items = resolve_qq_seed_position(order, names[index:], exhausted)
                     card = next(e for e in order["entries"] if e["name"] == names[index])

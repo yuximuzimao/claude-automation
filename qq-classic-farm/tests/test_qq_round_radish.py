@@ -208,6 +208,7 @@ def test_radish_uses_both_fertilizers_before_harvest(monkeypatch, sample_catalog
     assert json.loads(capsys.readouterr().out)['level_up_dismissals'] == 2
     assert [c[0] for c in calls]==['farm_plant_once.py','farm_fertilize_once.py','farm_fertilize_once.py','farm_harvest_once.py']
     assert calls[2][3:5]==('--kind','organic')
+    assert '--radish' in calls[-1]
 
 
 def test_same_day_mature_skips_fertilizer_and_daily():
@@ -296,19 +297,31 @@ def test_ordinary_sequence_waits_and_stops_without_retry(monkeypatch):
     assert clicks==[(24,0),(0,100),(23,0)]
 
 
-@pytest.mark.parametrize('scenario', ['shifted', 'not_exhausted', 'unknown_first', 'gold_planned_as_ordinary'])
+@pytest.mark.parametrize('scenario', [
+    'shifted', 'not_exhausted', 'unknown_first', 'gold_planned_as_ordinary',
+    'applied_single', 'applied_mixed',
+])
 def test_qq_planting_uses_fresh_warehouse_before_each_seed(tmp_path, monkeypatch, capsys, scenario):
     import farm_plant_once as planting
+    import farm_home_check
 
     plan = tmp_path/'plan.json'
     first, second = '孔雀草种子', '欧石楠种子'
     empty = {'planting': {'special': [], 'ordinary': None},
              'daily': {'tasks': False, 'fertilizer_reward': False, 'share': False}}
+    ordinary = {'page': 1, 'slot': 1, 'seed_name': first, 'quantity': 2}
+    followups = [{'page': 1, 'slot': 1, 'seed_name': second, 'quantity': 22}]
+    if scenario == 'applied_single':
+        ordinary['quantity'] = 24
+        followups.clear()
     plan.write_text(json.dumps({'qq': {**empty, 'planting': {'special': [],
-        'ordinary': {'page': 1, 'slot': 1, 'seed_name': first, 'quantity': 2},
-        'ordinary_after_exhaustion': [{'page': 1, 'slot': 1, 'seed_name': second, 'quantity': 22}],
+        'ordinary': ordinary, 'ordinary_after_exhaustion': followups,
     }}, 'wechat': empty}))
-    monkeypatch.setattr(sys, 'argv', ['plant', '--platform', 'qq', '--plan', str(plan), '--execute'])
+    argv = ['plant', '--platform', 'qq', '--plan', str(plan), '--execute']
+    manifest = tmp_path / 'manifest.json'
+    if scenario.startswith('applied_'):
+        argv.extend(['--applied-inventory', str(manifest)])
+    monkeypatch.setattr(sys, 'argv', argv)
     monkeypatch.setattr(planting.tempfile, 'mkdtemp', lambda **kwargs: str(tmp_path))
     window = {'owner': 'QQ小程序', 'title': 'QQ经典农场', 'window_id': 2, 'pid': 3,
               'x': 40, 'y': 50, 'width': 603, 'height': 1111}
@@ -339,8 +352,15 @@ def test_qq_planting_uses_fresh_warehouse_before_each_seed(tmp_path, monkeypatch
         return {'status': 'warehouse_order_confirmed',
                 'entries': initial if folder.name == 'stage-01' or scenario == 'not_exhausted' else after}
 
+    def reuse(path, _target, _entries):
+        assert path == manifest
+        events.append('applied')
+        return {'status': 'warehouse_order_confirmed', 'entries': initial}
+
+    monkeypatch.setattr(farm_home_check, 'live_check', lambda *a: {'ready_for_input': True})
+    monkeypatch.setattr(planting, 'read_applied_order', reuse)
     monkeypatch.setattr(planting, 'read_qq_warehouse_order', scan)
-    assert planting.main() == (0 if scenario == 'shifted' else 2)
+    assert planting.main() == (0 if scenario in ('shifted', 'applied_single', 'applied_mixed') else 2)
     report = json.loads(capsys.readouterr().out)
     if scenario == 'gold_planned_as_ordinary':
         assert report['reason'] == f'QQ_SEED_FOOTPRINT_MISMATCH: {first}'
@@ -350,7 +370,13 @@ def test_qq_planting_uses_fresh_warehouse_before_each_seed(tmp_path, monkeypatch
         assert report['reason'] == 'QQ_WAREHOUSE_ORDER_NEEDS_REVIEW: 2:1'
         assert events == ['stage-01']
         return
-    assert events[:7] == ['stage-01', 'click', 'click', ('select', 1, 2), 'click', 'settled', 'stage-02']
+    first_source = 'applied' if scenario.startswith('applied_') else 'stage-01'
+    assert events[:6] == [first_source, 'click', 'click', ('select', 1, 2), 'click', 'settled']
+    if scenario == 'applied_single':
+        assert len(events) == 6
+        assert report['seed_selections'][0]['warehouse_manifest'] == str(manifest.resolve())
+        return
+    assert events[6] == 'stage-02'
     assert report['seed_selections'][0]['actions_sent'] is True
     if scenario == 'not_exhausted':
         assert 'QQ_PREVIOUS_SEED_NOT_EXHAUSTED' in report['reason']

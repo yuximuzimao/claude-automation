@@ -118,7 +118,7 @@ PY
 
 现役完整调用见[库存核对SOP](inventory-sop.md)：`python3.13 scripts/farm_inventory.py capture --execute`从首页进入仓库、完整截图并回首页；Agent用`tools.view_image`逐张读取，写完整observations后调用`farm_inventory.py apply --manifest ... --observations ... --execute`校验并回写。不是单靠脚本自动OCR，不能省略读图。
 
-该入口已完成两种起始状态的现场验收和数量回写；原基础工具由脚本内部复用，不再让定时Agent现拼点击/拖动。已定位的陌生种子由 `farm_seed_details.py` 采集详情、按品质辨占地，Agent 核图后用同一入口建档；命令及玩家资料交叉核对见[待核格流程](inventory-sop.md#待核格与新种子)。完整参数、pending处理、成功字段及限制以inventory-sop为唯一owner。
+该入口已完成两种起始状态的现场验收和数量回写；原基础工具由脚本内部复用，不再让定时Agent现拼点击/拖动。扫描定位陌生种子后，在同一次开仓内采详情并辨别占地，Agent 核图后用 `farm_seed_details.py` 建档；命令及玩家资料交叉核对见[待核格流程](inventory-sop.md#待核格与新种子)。完整参数、pending处理、成功字段及限制以inventory-sop为唯一owner。
 
 ## 6. 卖作物与升地读数
 

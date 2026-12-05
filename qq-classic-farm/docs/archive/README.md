@@ -2,6 +2,7 @@
 
 历史文件只用于追溯，不作为当前操作入口。当前阶段与现场状态以 ../CURRENT.md 为准；未完成事项以 ../../tasks/todo.md 为准。
 
+- [2026-12-05 QQ 农场仓库与接种衔接优化](neat/2026-12-05-qq-warehouse-handoff.md)：两类重复开仓的现场经过、首次清单复用和白萝卜等待调整。
 - [2026-12-01 QQ 农场 Todo 精简与阶段收尾](neat/2026-12-01-qq-todo-scope-cleanup.md)：记录三轮定时任务的实际结果、人工升地及最终保留的三项用户待办。
 - [2026-12-01 QQ 土地等级状态源收口](neat/2026-12-01-qq-land-grade-source-retirement.md)：退役未被消费的旧 `grade_state` 快照，明确当前逐块等级唯一来源。
 - [2026-11-29 QQ 一键种植开启识别修复与真机接续](neat/2026-11-29-qq-one-key-planting-resume.md)

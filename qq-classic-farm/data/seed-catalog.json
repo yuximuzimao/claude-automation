@@ -7,9 +7,9 @@
     "quantity_initial_snapshot is the warehouse inventory snapshot captured on 2026-10-22 before subsequent verified inventory changes.",
     "quantity_latest_known may differ where later verified planting, purchases, or other inventory changes occurred."
   ],
-  "seed_count_unique": 65,
+  "seed_count_unique": 67,
   "platform_entry_counts": {
-    "qq": 65,
+    "qq": 67,
     "wechat": 26
   },
   "seeds": [
@@ -2198,9 +2198,9 @@
           "mature_time": "12小时",
           "harvests": "1季",
           "yield_per_harvest": "10个/季",
-          "exp_per_harvest": "3433/季",
+          "exp_per_harvest": "3721/季",
           "income_per_harvest": "5万/季",
-          "seed_price_display": null,
+          "seed_price_display": "1000",
           "fruit_value_display": "5000/个",
           "raw_detail_rows": {
             "mature": "成熟：12小时",
@@ -2216,7 +2216,14 @@
           "latest_warehouse_position": {
             "page": 6,
             "slot": 3
-          }
+          },
+          "quantity_first_observed": 8,
+          "quantity_first_observed_at": "2026-12-05T02:42:00.760313+08:00",
+          "details_observed_at": "2026-12-05T02:42:00.760313+08:00",
+          "detail_source": "/Users/chat/claude/_sandbox/qq-planting-warehouse-mvql4fdd/stage-01/details-lvxxse3a/seed-10-3.png",
+          "card_grade": "blue",
+          "plots": 1,
+          "plots_source": "qq_warehouse_card"
         },
         "wechat": {
           "platform": "wechat",
@@ -3159,6 +3166,79 @@
           551,
           441,
           615
+        ]
+      }
+    },
+    {
+      "name": "金币果种子",
+      "observations": {
+        "qq": {
+          "platform": "qq",
+          "name": "金币果种子",
+          "quantity_first_observed": 12,
+          "quantity_first_observed_at": "2026-12-03T21:15:43.158101+08:00",
+          "mature_time": "12小时",
+          "harvests": "1季",
+          "exp_per_harvest": "863/季",
+          "yield_per_harvest": "392个/季",
+          "income_per_harvest": "19万/季",
+          "seed_price_display": "2000金币",
+          "fruit_value_display": "504金币/个",
+          "details_observed_at": "2026-12-03T21:15:43.158101+08:00",
+          "detail_source": "/Users/chat/claude/_sandbox/qq-planting-warehouse-f4nbd8ff/stage-01/details-0tnwy3he/seed-3-4.png",
+          "player_reference": {
+            "name": "金币果种子",
+            "url": "https://jsq.kekit.vip/items/g/plant",
+            "finding": "图鉴列一季，基础经验336，账号显示863"
+          },
+          "card_grade": "purple",
+          "plots": 1,
+          "plots_source": "qq_warehouse_card"
+        }
+      },
+      "image": "assets/seeds/seed-065.png",
+      "image_source": {
+        "file": "/Users/chat/claude/_sandbox/qq-planting-warehouse-f4nbd8ff/stage-01/details-0tnwy3he/seed-3-4.png",
+        "sha256": "ef058ae84dd0975d90ea5e87ffe4d19c1ca739e83e50b11c3344ef033cd305ee",
+        "rect": [
+          377,
+          551,
+          441,
+          615
+        ]
+      }
+    },
+    {
+      "name": "金魔方种子",
+      "observations": {
+        "qq": {
+          "platform": "qq",
+          "name": "金魔方种子",
+          "quantity_first_observed": 24,
+          "quantity_first_observed_at": "2026-12-03T21:15:44.989299+08:00",
+          "mature_time": "12小时",
+          "harvests": "1季",
+          "exp_per_harvest": "4316/季",
+          "yield_per_harvest": "10个/季",
+          "income_per_harvest": "60金豆豆/季",
+          "seed_price_display": "2000金币",
+          "fruit_value_display": "6金豆豆/个",
+          "details_observed_at": "2026-12-03T21:15:44.989299+08:00",
+          "detail_source": "/Users/chat/claude/_sandbox/qq-planting-warehouse-f4nbd8ff/stage-01/details-0tnwy3he/seed-4-1.png",
+          "card_grade": "purple",
+          "plots": 1,
+          "plots_source": "qq_warehouse_card"
+        }
+      },
+      "image": "assets/seeds/seed-066.png",
+      "image_source": {
+        "file": "/Users/chat/claude/_sandbox/qq-planting-warehouse-f4nbd8ff/stage-01/details-0tnwy3he/seed-4-1.png",
+        "sha256": "89acaf596c3173292c60604b242c03c5ed95277f906545a6b79b87960f87c013",
+        "rect": [
+          53,
+          663,
+          117,
+          727
         ]
       }
     }

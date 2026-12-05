@@ -21,6 +21,7 @@ from farm_vision import match_anchor
 
 ROOT = Path(__file__).resolve().parents[1]
 HARVEST_SETTLE_SECONDS = 2.8
+RADISH_HARVEST_SETTLE_SECONDS = 1.8
 LEVEL_UP_WAIT_SECONDS = 5
 LEVEL_UP_POLL_SECONDS = 0.5
 RADISH_POLL_SECONDS = 2
@@ -112,6 +113,7 @@ def main() -> int:
     parser.add_argument("--platform", choices=("qq", "wechat"), required=True)
     parser.add_argument("--planted-plan", type=Path, help="Plan verified as planted on this field, for four-plot harvest.")
     parser.add_argument("--ordinary-only", action="store_true", help="Explicitly confirm no four-plot crops (e.g. radish cycle).")
+    parser.add_argument("--radish", action="store_true", help="Use the QQ white-radish post-harvest settle time.")
     parser.add_argument("--wait-for-radish", action="store_true",
                         help="QQ radish only: wait for harvest after the fertilizer toolbar was dismissed.")
     parser.add_argument("--mature-confirmed", action="store_true", help="Natural maturity reached, or last-stage fertilizer completed successfully.")
@@ -142,6 +144,9 @@ def main() -> int:
             raise ValueError("CHOOSE_PLANTED_RECORD_OR_EXPLICIT_ORDINARY_ONLY")
         if args.wait_for_radish and not (platform == "qq" and args.ordinary_only and args.execute):
             raise ValueError("RADISH_WAIT_REQUIRES_QQ_ORDINARY_EXECUTE")
+        if args.radish and not (platform == "qq" and args.ordinary_only and args.execute):
+            raise ValueError("RADISH_HARVEST_REQUIRES_QQ_ORDINARY_EXECUTE")
+        settle_seconds = RADISH_HARVEST_SETTLE_SECONDS if args.radish else HARVEST_SETTLE_SECONDS
         plots, stars, sweet_potato = (
             validate_planted_plan(args.planted_plan, platform, layout, anchors, full_field=args.check_plan)
             if args.planted_plan else ([], [], False)
@@ -196,13 +201,13 @@ def main() -> int:
                 hand, score = locate_hand()
             click_batch(args.click_helper, "--execute", target, [action(hand)])
             ordinary_click_sent = True
-            sleep(HARVEST_SETTLE_SECONDS)
+            sleep(settle_seconds)
             if sweet_potato:
                 observe_harvest(target, capture, click_overlay, wait_for_level_up, receipt)
             elif platform == "qq":
                 receipt["level_up_dismissals"] += wait_for_level_up(check_level_up)
             result.update(status="harvest_click_sent_unverified", button_score=round(score, 3),
-                          special_clicks_sent=special_clicks, settle_seconds=HARVEST_SETTLE_SECONDS, **receipt)
+                          special_clicks_sent=special_clicks, settle_seconds=settle_seconds, **receipt)
         else:
             click_batch(args.click_helper, "--preflight", target, [action(point) for point in (*stars, hand)])
         print(json.dumps(result))

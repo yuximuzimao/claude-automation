@@ -2,6 +2,7 @@
 """QQ warehouse card grades and verified detail captures for unresolved seeds."""
 import argparse
 import fcntl
+import hashlib
 import re
 from io import BytesIO
 import json
@@ -37,8 +38,9 @@ def card_grade(image, center):
     return None
 
 
-def read_order(path):
-    order = inv.recognize_inventory(path)
+def read_order(path, order=None):
+    if order is None:
+        order = inv.recognize_inventory(path)
     manifest = json.loads(path.read_text())
     entries = {(e["page"], e["slot"]): e for e in order["entries"]}
     count = 0
@@ -85,11 +87,8 @@ def image_row(image, row):
     return [(c["icon_rect"], np.asarray(image.crop(c["icon_rect"]))) for c in row]
 
 
-def inspect_unresolved(path, order):
+def collect_details(path, manifest, order, image, target, layout):
     unknown = [e for e in order["entries"] if e["name"] is None]
-    if not unknown:
-        return {"status": "no_unresolved_seeds", "details": []}
-    manifest = json.loads(path.read_text())
     evidence = Path(tempfile.mkdtemp(prefix="details-", dir=path.parent))
     references = {}
     pending = {(e["page"], e["slot"]): e for e in unknown}
@@ -99,11 +98,17 @@ def inspect_unresolved(path, order):
     for page, entries in pages.items():
         view = manifest["views"][entries[0]["view_index"]]
         with Image.open(path.parent / view["path"]) as source:
-            image = source.convert("RGB").resize(inv.WAREHOUSE_SIZE, Image.Resampling.LANCZOS)
-        references[page] = [(e["icon_rect"], np.asarray(image.crop(e["icon_rect"]))) for e in entries]
+            reference_image = source.convert("RGB").resize(inv.WAREHOUSE_SIZE, Image.Resampling.LANCZOS)
+        references[page] = [(e["icon_rect"], np.asarray(reference_image.crop(e["icon_rect"]))) for e in entries]
 
     details = []
-    def inspect_view(image, target, layout):
+    def capture_same_window():
+        live, current_target = inv.checked_image(layout)
+        if current_target != target:
+            raise ValueError("WAREHOUSE_WINDOW_CHANGED_DURING_DETAILS")
+        return live
+
+    def inspect_view(image):
         for row in inv.locate_seed_cells(image)["rows"]:
             actual = image_row(image, row)
             matches = [page for page, ref in references.items() if inv.same_icon_row(ref, actual)]
@@ -118,14 +123,14 @@ def inspect_unresolved(path, order):
                 x, y = cell["center"]
                 if y-32 < inv.GRID[1] or y+32 >= inv.GRID[3]:
                     continue
-                live, target = inv.checked_image(layout)
+                live = capture_same_window()
                 current = [r for r in inv.locate_seed_cells(live)["rows"]
                            if r == row and inv.same_icon_row(references[page], image_row(live, r))]
                 if len(current) != 1:
                     raise ValueError("WAREHOUSE_DETAIL_ROW_CHANGED")
                 if not selected_detail(live, cell):
                     inv.click_point(target, (x, y))
-                image, target = inv.checked_image(layout)
+                image = capture_same_window()
                 if (not inv.same_icon_row(actual, image_row(image, row))
                         or not selected_detail(image, cell)):
                     raise ValueError(f"SEED_DETAIL_SELECTION_UNCONFIRMED: {key}")
@@ -142,16 +147,42 @@ def inspect_unresolved(path, order):
                                     plots=GRADES[grade][1] if grade else None))
                 del pending[key]
                 inv.write_json(evidence / "selected.json", details)
-        return image, target
+        return image
 
-    captured = inv.capture_inventory(evidence / "warehouse", on_view=inspect_view)
+    # The first scan ended at the bottom. Walk back only as far as needed.
+    for index in range(20):
+        image = inspect_view(image)
+        if not pending or index == 19:
+            break
+        inv.scroll(target, "top")
+        next_image = capture_same_window()
+        if inv.same_grid(image, next_image):
+            break
+        image = next_image
     if pending:
         raise ValueError(f"SEED_DETAIL_SLOTS_NOT_CONFIRMED: {list(pending)}; evidence={evidence}")
+    return evidence, details
+
+
+def write_detail_report(path, evidence, details):
     report = {"status": "seed_details_captured", "manifest": str(path.resolve()), "details": details,
-              "warehouse_closed": captured["warehouse_closed"], "report": str((evidence / "report.json").resolve())}
+              "warehouse_closed": True, "report": str((evidence / "report.json").resolve()),
+              "observations": str((evidence / "observations.json").resolve())}
+    save_detail_report(report)
+    return report
+
+
+def save_detail_report(report):
+    records = [{"page": d["page"], "slot": d["slot"], "name": d.get("ocr_name", ""),
+                "quantity": None, **{key: None for key in DETAIL_FIELDS}} for d in report["details"]]
+    inv.write_json(Path(report["observations"]), records)
+    inv.write_json(Path(report["report"]), report)
+
+
+def add_detail_ocr(report):
     from farm_sell_crops import ocr
-    records = []
-    for detail in details:
+    evidence = Path(report["report"]).parent
+    for detail in report["details"]:
         with Image.open(detail["image"]) as shot:
             try:
                 lines = ocr(shot, evidence / f"ocr-{detail['page']}-{detail['slot']}.png",
@@ -164,12 +195,7 @@ def inspect_unresolved(path, order):
                     detail["ocr_name"] = titles[0]
             except (OSError, ValueError, subprocess.SubprocessError) as exc:
                 detail["ocr_unavailable"] = str(exc)
-        records.append({"page": detail["page"], "slot": detail["slot"], "name": detail.get("ocr_name", ""),
-                        "quantity": None, **{key: None for key in DETAIL_FIELDS}})
-    inv.write_json(evidence / "observations.json", records)
-    report["observations"] = str((evidence / "observations.json").resolve())
-    inv.write_json(evidence / "report.json", report)
-    return report
+    save_detail_report(report)
 
 
 DETAIL_FIELDS = ("mature_time", "harvests", "exp_per_harvest", "yield_per_harvest",
@@ -198,6 +224,15 @@ def register_details(report_path, observations_path):
     with (root / "data/.inventory-apply.lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         catalog_path = root / "data/seed-catalog.json"
+        manifest_path = Path(report["manifest"])
+        manifest = json.loads(manifest_path.read_text())
+        registration = {"report_sha256": inv.digest(report_path), "observations_sha256": inv.digest(observations_path)}
+        pending = manifest.get("registration_pending", {})
+        resumable_hash = (pending.get("catalog_sha256") if
+                          all(pending.get(k) == v for k, v in registration.items()) else None)
+        if (manifest.get("applied_catalog_sha256")
+                or inv.digest(catalog_path) not in (manifest["catalog_sha256_before"], resumable_hash)):
+            raise ValueError("CATALOG_CHANGED_SINCE_CAPTURE")
         catalog = json.loads(catalog_path.read_text())
         icons = root / "assets/ui/warehouse/seed-icons"
         sources = json.loads((icons / "sources.json").read_text())
@@ -283,7 +318,6 @@ def register_details(report_path, observations_path):
         if any(inv.identify_seed(icon, templates)["name"] != name for name, icon in checks):
             raise ValueError("NEW_TEMPLATE_IDENTITY_CONFLICT")
         # Recheck all previously resolved cells with the proposed templates before publishing.
-        manifest_path = Path(report["manifest"])
         before = inv.recognize_inventory(manifest_path)
         after = inv.recognize_inventory(manifest_path, icons=templates)
         resolved = {(r["page"],r["slot"]):r["name"] for r in records}
@@ -298,6 +332,11 @@ def register_details(report_path, observations_path):
                           lambda m: f"{m[1]}{len(catalog['seeds'])}{m[2]}", doc.read_text(), count=1)
         # Each asset is complete before publication. Identical content is safe to replay.
         # Write images after the catalog mapping so readers never encounter an unmapped template.
+        registration["catalog_sha256"] = hashlib.sha256(
+            json.dumps(catalog, ensure_ascii=False, indent=2).encode()
+        ).hexdigest()
+        manifest["registration_pending"] = registration
+        inv.write_json(manifest_path, manifest)
         inv.write_json(catalog_path, catalog)
         for path, blob in files.items():
             with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as temp:
@@ -310,8 +349,13 @@ def register_details(report_path, observations_path):
         doc.write_text(markdown)
         if doc.read_text() != markdown:
             raise ValueError("MARKDOWN_READBACK_FAILED")
+        manifest["registered_catalog_sha256"] = inv.digest(catalog_path)
+        manifest["registered_seed_names"] = [entry["name"] for entry in after["entries"]]
+        del manifest["registration_pending"]
+        inv.write_json(manifest_path, manifest)
         return {"status":"seed_details_registered", "names":names,
-                "next":"Recapture inventory and apply actual quantities."}
+                "manifest": str(manifest_path.resolve()),
+                "next":"Read quantities from the original capture and apply that manifest."}
 
 
 def main():
@@ -320,7 +364,7 @@ def main():
     inputs.add_argument("--manifest", type=Path)
     inputs.add_argument("--register", type=Path, help="Selected-card report for offline registration.")
     parser.add_argument("--observations", type=Path)
-    parser.add_argument("--execute", action="store_true", help="Collect selected cards from the open QQ farm.")
+    parser.add_argument("--execute", action="store_true", help="Write verified seed details to the local catalog.")
     args = parser.parse_args()
     try:
         if args.register:
@@ -328,8 +372,9 @@ def main():
                 raise ValueError("REGISTER_REQUIRES_OBSERVATIONS_AND_EXECUTE")
             result = register_details(args.register, args.observations)
         else:
-            order = read_order(args.manifest)
-            result = inspect_unresolved(args.manifest, order) if args.execute else order
+            if args.execute:
+                raise ValueError("DETAIL_CAPTURE_RUNS_INSIDE_FARM_INVENTORY_CAPTURE")
+            result = read_order(args.manifest)
         print(json.dumps(result, ensure_ascii=False))
         return 0
     except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError, inv.FertilizerStop) as exc:

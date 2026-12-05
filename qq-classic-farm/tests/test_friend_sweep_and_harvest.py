@@ -65,8 +65,16 @@ def test_special_harvest_uses_confirmed_point_without_images():
         special_points([1, 13], config)
 
 
-@pytest.mark.parametrize("harvest_x,show_farm", [(204, True), (252, False), (None, True)])
-def test_qq_harvest_clicks_hand_across_button_slots(harvest_x, show_farm, monkeypatch, capsys):
+@pytest.mark.parametrize("harvest_x,show_farm,radish_args,settle_seconds", [
+    (204, True, [], 2.8),
+    (252, False, [], 2.8),
+    (None, True, [], None),
+    (252, False, ["--radish"], 1.8),
+    (252, False, ["--radish", "--wait-for-radish"], 1.8),
+])
+def test_qq_harvest_clicks_hand_across_button_slots(
+    harvest_x, show_farm, radish_args, settle_seconds, monkeypatch, capsys,
+):
     screenshot = np.zeros((1111, 603), dtype=np.float32)
     if harvest_x is not None:
         template = load_gray(ROOT / "assets/ui/onekey-harvest.png")
@@ -78,7 +86,7 @@ def test_qq_harvest_clicks_hand_across_button_slots(harvest_x, show_farm, monkey
         screenshot[727:727+height, 296:296+width] = template
 
     frame = WindowFrame("QQ小程序", "QQ经典农场", 979, 165, 603, 1111)
-    monkeypatch.setattr(sys, "argv", ["harvest", "--platform", "qq", "--ordinary-only", "--execute"])
+    monkeypatch.setattr(sys, "argv", ["harvest", "--platform", "qq", "--ordinary-only", "--execute", *radish_args])
     monkeypatch.setattr(harvest, "farm_target", lambda *_: (frame, {"frame": {}}))
 
     def capture_region(_canvas, rect):
@@ -86,10 +94,17 @@ def test_qq_harvest_clicks_hand_across_button_slots(harvest_x, show_farm, monkey
         return screenshot[y0:y1, x0:x1]
 
     monkeypatch.setattr(harvest, "capture_region", capture_region)
-    monkeypatch.setattr(harvest, "sleep", lambda _: None)
-    monkeypatch.setattr(harvest, "wait_for_level_up", lambda _: False)
+    events = []
+    monkeypatch.setattr(harvest, "sleep", lambda seconds: events.append(("wait", seconds)))
+    monkeypatch.setattr(harvest, "wait_for_level_up", lambda _: events.append("check_level_up") or False)
     clicks = []
-    monkeypatch.setattr(harvest, "click_batch", lambda *args: clicks.extend(args[-1]))
+
+    def click_batch(_helper, mode, _target, actions):
+        if mode == "--execute":
+            clicks.extend(actions)
+            events.append("click")
+
+    monkeypatch.setattr(harvest, "click_batch", click_batch)
 
     result = harvest.main()
     reply = json.loads(capsys.readouterr().out)
@@ -97,10 +112,14 @@ def test_qq_harvest_clicks_hand_across_button_slots(harvest_x, show_farm, monkey
         assert result == 2
         assert reply["reason"] == "HARVEST_BUTTON_NOT_FOUND"
         assert clicks == []
+        assert events == []
     else:
         assert result == 0
         assert len(clicks) == 1
         assert (clicks[0]["x"], clicks[0]["y"]) == pytest.approx((harvest_x + 44.5, 824))
+        before_click = [("wait", 2)] if "--wait-for-radish" in radish_args else []
+        assert events == [*before_click, "click", ("wait", settle_seconds), "check_level_up"]
+        assert reply["settle_seconds"] == settle_seconds
 
 
 def test_daily_task_resolves_same_dual_button_target(monkeypatch, capsys):

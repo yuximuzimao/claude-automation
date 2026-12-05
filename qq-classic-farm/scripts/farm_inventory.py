@@ -176,6 +176,10 @@ def recognize_inventory(manifest_path, *, icons=None):
     if (manifest.get('platform') != 'qq'
             or not all(manifest.get(k) is True for k in ('top_confirmed', 'bottom_confirmed', 'warehouse_closed'))):
         raise ValueError('INCOMPLETE_CAPTURE_MANIFEST')
+    return recognize_capture(manifest_path, manifest, icons=icons)
+
+
+def recognize_capture(manifest_path, manifest, *, icons=None):
     views = manifest['views']
     if not views or [v['index'] for v in views] != list(range(len(views))):
         raise ValueError('INVALID_CAPTURE_VIEW_ORDER')
@@ -248,7 +252,9 @@ def scroll(target,direction):
         raise ValueError('WAREHOUSE_SCROLL_FAILED: '+(p.stdout or p.stderr))
     sleep(.8)
 
-def capture_inventory(folder,already_open=False,*,prepare=True,on_view=None,dismiss_crop_atlas_upgrade=False):
+def capture_inventory(folder,already_open=False,*,prepare=True,dismiss_crop_atlas_upgrade=False):
+    from farm_seed_details import add_detail_ocr, collect_details, read_order, write_detail_report
+
     folder.mkdir(parents=True,exist_ok=False)
     layout=json.loads((ROOT/'data/ui-layout.json').read_text())
     fixed=json.loads((ROOT/'data/ui-anchors.json').read_text())['fixed_points']
@@ -264,31 +270,50 @@ def capture_inventory(folder,already_open=False,*,prepare=True,on_view=None,dism
         click_point(target,find_point(fixed['home']['points'],'qq','warehouse'))
         click_point(target,find_point(fixed['scenes']['warehouse']['points'],'qq','seed'))
     image,target=checked_image(layout)
+    warehouse_window = {key: target[key] for key in ('pid', 'window_id')}
+
+    def capture_same_warehouse():
+        shot, current = checked_image(layout)
+        if any(current[key] != value for key, value in warehouse_window.items()):
+            raise ValueError('WAREHOUSE_WINDOW_CHANGED_DURING_CAPTURE')
+        return shot, current
+
     # Only successful bounded scrolling is repeated; a failed input stops immediately.
     for _ in range(12):
-        scroll(target,'top');next_image,target=checked_image(layout)
+        scroll(target,'top');next_image,target=capture_same_warehouse()
         if same_grid(image,next_image):image=next_image;break
         image=next_image
     else:raise ValueError('WAREHOUSE_TOP_NOT_REACHED')
     views=[]
     for index in range(20):
-        if on_view is not None:
-            image,target=on_view(image,target,layout)
         path=folder/f'view-{index:02d}.png';image.save(path)
         views.append({'index':index,'path':str(path.resolve()),'sha256':digest(path)})
-        scroll(target,'bottom');next_image,target=checked_image(layout)
+        scroll(target,'bottom');next_image,target=capture_same_warehouse()
         if same_grid(image,next_image):
             end=folder/'bottom-confirm.png';next_image.save(end);break
         image=next_image
     else:raise ValueError('WAREHOUSE_BOTTOM_NOT_REACHED')
+    manifest={'version':1,'platform':'qq','captured_at':now(),'top_confirmed':True,'bottom_confirmed':True,
+              'warehouse_closed':False,'window':warehouse_window,'catalog_sha256_before':before_hash,'views':views,
+              'bottom_confirmation':{'path':str(end.resolve()),'sha256':digest(end)}}
+    path=folder/'manifest.json';write_json(path,manifest)
+    order = recognize_capture(path, manifest)
+    if order['unresolved_count']:
+        order = read_order(path, order)
+        evidence, details = collect_details(path, manifest, order, next_image, target, layout)
     click_point(target,find_point(fixed['scenes']['warehouse']['points'],'qq','close'))
     if not live_check(HomeRecognizer(),ROOT/'_sandbox/farm_home_window')['ready_for_input']:
         raise ValueError('WAREHOUSE_CLOSE_NOT_HOME')
-    manifest={'version':1,'platform':'qq','captured_at':now(),'top_confirmed':True,'bottom_confirmed':True,
-              'warehouse_closed':True,'catalog_sha256_before':before_hash,'views':views,
-              'bottom_confirmation':{'path':str(end.resolve()),'sha256':digest(end)}}
-    path=folder/'manifest.json';write_json(path,manifest)
+    manifest['warehouse_closed'] = True
+    if order['unresolved_count']:
+        report = write_detail_report(path, evidence, details)
+        manifest['seed_details'] = report['report']
+    write_json(path,manifest)
+    if 'seed_details' in manifest:
+        order['seed_details'] = manifest['seed_details']
+        add_detail_ocr(report)
     return {'status':'inventory_capture_complete','manifest':str(path.resolve()),'views':views,'warehouse_closed':True,
+            'order':order, **({'seed_details': manifest['seed_details']} if 'seed_details' in manifest else {}),
             'next':'Read every image with view_image, deduplicate overlap, write observations JSON, then apply.'}
 
 def update_catalog(catalog,observations,stamp):
@@ -354,20 +379,34 @@ def _apply_inventory(manifest_path,observations_path,after_reopen=False):
     if manifest.get('applied_catalog_sha256'):
         if digest(catalog_path)==manifest['applied_catalog_sha256'] and digest(observations_path)==manifest.get('applied_observations_sha256'):return {'status':'inventory_already_applied','manifest':str(manifest_path)}
         raise ValueError('CATALOG_CHANGED_AFTER_APPLY')
-    if digest(catalog_path)!=manifest['catalog_sha256_before']:raise ValueError('CATALOG_CHANGED_SINCE_CAPTURE')
+    if manifest.get('registration_pending'):
+        raise ValueError('SEED_REGISTRATION_INCOMPLETE')
+    expected_hash = manifest.get('registered_catalog_sha256', manifest['catalog_sha256_before'])
+    if digest(catalog_path)!=expected_hash:raise ValueError('CATALOG_CHANGED_SINCE_CAPTURE')
+    if 'registered_seed_names' in manifest:
+        if [row['name'] for row in observations['entries']] != manifest['registered_seed_names']:
+            raise ValueError('OBSERVATIONS_DIFFER_FROM_REGISTERED_ORDER')
     state=json.loads(pending.read_text()) if pending.exists() else None
     if state and state.get('platform')!='qq':raise ValueError('PENDING_PLATFORM_MISMATCH')
-    if state and state.get('status')=='recheck_order_after_reopen' and not after_reopen:raise ValueError('REOPEN_ORDER_CONFIRMATION_REQUIRED')
+    awaiting_reopen = state and state.get('status') == 'recheck_order_after_reopen'
+    if awaiting_reopen:
+        same_window = bool(state.get('window') and state['window'] == manifest.get('window'))
+        if not after_reopen and not same_window:
+            raise ValueError('REOPEN_ORDER_CONFIRMATION_REQUIRED')
+        if after_reopen and same_window:
+            raise ValueError('REOPEN_REQUIRES_NEW_WAREHOUSE_WINDOW')
     catalog=json.loads(catalog_path.read_text());updated,changes=update_catalog(catalog,observations,manifest['captured_at'])
     document=update_markdown(doc_path.read_text(),observations['entries'],manifest['captured_at'])
     added=[c['name'] for c in changes if c['before']==0 and c['after']>0]
     # Persist the re-open obligation BEFORE quantities become positive. If a
     # later write fails, recapturing must not erase the fact that a new seed arrived.
     if added and not after_reopen:
-        write_json(pending,{'platform':'qq','status':'recheck_order_after_reopen','new_seed_names':added,'at':now()})
+        names = list(dict.fromkeys((state.get('new_seed_names', []) if awaiting_reopen else []) + added))
+        write_json(pending,{'platform':'qq','status':'recheck_order_after_reopen',
+                            'new_seed_names':names,'window':manifest.get('window'),'at':now()})
     write_json(catalog_path,updated);doc_path.write_text(document)
     if doc_path.read_text()!=document:raise ValueError('MARKDOWN_READBACK_FAILED')
-    if (not added or after_reopen) and pending.exists():pending.unlink()
+    if (after_reopen or not (added or awaiting_reopen)) and pending.exists():pending.unlink()
     manifest.update(applied_at=now(),applied_catalog_sha256=digest(catalog_path),applied_observations_sha256=digest(observations_path),changes=changes);write_json(manifest_path,manifest)
     return {'status':'inventory_applied','changes':changes,'entries':len(observations['entries']),
             'total_quantity':sum(e['quantity'] for e in observations['entries']),'pending_remaining':pending.exists()}
@@ -398,6 +437,7 @@ def main():
         elif args.action=='capture':
             folder=args.output_dir or ROOT.parent/'_sandbox'/('qq-inventory-'+datetime.now().strftime('%Y%m%d-%H%M%S-%f'))
             result=capture_inventory(folder,args.already_open)
+            result.pop('order')
         else:
             if args.manifest is None or args.observations is None:raise ValueError('MANIFEST_AND_OBSERVATIONS_REQUIRED')
             result=apply_inventory(args.manifest,args.observations,args.after_reopen)

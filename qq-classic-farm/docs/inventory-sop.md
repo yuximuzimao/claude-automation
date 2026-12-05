@@ -17,7 +17,7 @@
 python3.13 scripts/farm_inventory.py capture --execute
 ```
 
-返回0且`status=inventory_capture_complete`，读取manifest绝对路径和views数组。正常流程会打开仓库→种子，核对仓库标题和选中页签；向顶部滚动直至内容稳定，再逐段向下（重叠部分用于去重），底部滚动不再变化后保存确认图；关闭仓库并检查回到首页。最多12次顶部滚动、20个向下视图；任何动作失败即停，不自动重试，不把达到上限算读完。
+返回0且`status=inventory_capture_complete`，读取manifest绝对路径和views数组。正常流程会打开仓库→种子，核对仓库标题和选中页签；向顶部滚动直至内容稳定，再逐段向下（重叠部分用于去重），底部滚动不再变化后保存确认图。有待核格时在关闭仓库前采详情，再关闭仓库并确认回到首页。最多12次顶部滚动、20个向下视图；任何动作失败即停，不自动重试，不把达到上限算读完。
 
 默认输出工作区`_sandbox/qq-inventory-日期时间/`。manifest包括首尾确认、每张图片及SHA256、盘点前catalog指纹、捕获时间和warehouse_closed。没有完整manifest不进入apply。
 
@@ -57,15 +57,7 @@ reviewed_views按本次manifest真实索引填写；上例的3个索引不是固
 
 ### 待核格与新种子
 
-**触发。** 完整盘点先运行 §2 的 `recognize`。返回 2 时读取 JSON 的 `status`。`warehouse_order_needs_review` 已经定位待核格，取全部 `name=null` 的条目；`stopped` 表示连顺序都未核清，先处理原报错。已识别但上次库存为零的种子可直接按 §4 实读入账。「新」角标、候选名和旧库存数量均不能确定身份。若种植脚本内部先报告 `QQ_WAREHOUSE_ORDER_NEEDS_REVIEW`，从那次捕获的 manifest 定位格子，先保留原田内步骤的完成回执，按操作 SOP 选择可接续的步骤。
-
-**取详情。** 使用本次完整捕获的 manifest，从自己农场首页串行执行：
-
-```sh
-python3.13 scripts/farm_seed_details.py --manifest "$MANIFEST" --execute
-```
-
-无未知项返回 `no_unresolved_seeds`。否则脚本重新进入仓库种子页，按整行图标与列定位每个待核格，核对绿色选框与下方详情图标，保存完整原图、数量所在格位、品质色条、时间和指纹。关仓回首页后生成 `seed_details_captured` 回执，包含 `report`、各格图片、详情 OCR 辅助文字和待填写的 `observations`。种植脚本自己发现陌生格时已经调用相同入口，优先读取未落种段回执的 `seed_details`，从填表接续。脚本明确停止时保全已采图片，按执行工具 §4 处理。离线回放去掉 `--execute` 即可，只输出识别结果。
+**触发和取详情。** 首次扫描在种子页完成顺序拼接。发现待核格时保留原页槽，从当前屏按整行图标和列定位，必要时只向上滚到剩余目标。每格核对绿色选框与下方详情图标，再保存详情原图、截取位置、品质色条、时间与指纹。全部采完才关闭仓库并回首页。仓库扫描和种植预检都使用这个入口，原 `manifest` 保留首次扫描，`seed_details` 指向详情报告。回首页后先保存关仓状态和报告，再做辅助 OCR。OCR 中断时，若本次清单已确认关仓且详情报告完整，可直接人工读图接续。已识别但上次库存为零的种子可按 §4 实读入账。「新」角标和候选名只能辅助定位。采集停止时保全证据，按工具 §4 处理。
 
 **四色和占地。** 按用户确认的 QQ 规则，金色占 2×2 四格，粉色（紫色）、蓝色和白色各占一格。脚本取格子底部横条中央，与选中绿框、“新”角标和种子图案分开；截断行优先从重叠屏补取，可读时返回 `card_grade` 和 `plots`。同一个图标画的是金色果实，也须以卡片品质条判定。文字和数量只从已选格及对应详情读取。
 
@@ -79,8 +71,8 @@ python3.13 scripts/farm_seed_details.py --manifest "$MANIFEST" --execute
 python3.13 scripts/farm_seed_details.py --register "$REPORT" --observations "$DETAIL_OBSERVATIONS" --execute
 ```
 
-4. 收到 `seed_details_registered` 后重新执行 §2 捕获完整仓库，确认所有格子均识别，再按 §3 和 §4 读本批数量、回写和读回。详情观察表与全库盘点观察文件格式不同。重开核序按 §4 区分本轮是否真实重开过小程序。已完成核库后从[操作 SOP](operation-sop.md#4-正式种植与耗尽补种)核对唯一计划，按 CURRENT 的活动优先级与实际可用数接续。新种子的首季、再生及阶段时刻按规划底表与当前游戏证据计算；只有总成熟时长时沿用已有缺阶段回退规则，不凭空拆阶段或按色条推断季数。
-5. 若在田内动作中途发现新种子，先保留 `completed_stages`、萝卜计数及各段 `actions_sent`。若收获已成功、首次萝卜选种尚未发出，核清空田后用 `farm_radish_xp.py --rounds 5 --execute` 按当天计数补剩余轮次，再用 `farm_plant_once.py --platform qq --execute` 接正式种植；若萝卜已完成且正式种植首段未发出，只执行后者。完成后按实种回执记账、补当日日常及单次续排。耗尽补种已落地的部分与已收获季次不重放。缺少可靠的部分种植接续入口时，记录实际已种数量和待补地块，安全关窗。
+4. 收到 `seed_details_registered` 后使用回执中的原 `manifest`。按 §3 读首次扫描的全库数量和顺序，再按 §4 写回。详情观察表与全库盘点观察文件格式不同。建档发布中断且原清单有 `registration_pending` 时，查明中断原因后使用原报告和原详情观察表接续发布。首次扫描至恢复落种之间若有播种、购买、领奖入库、实际重开或其它种子变动，依新现场按 §2 采集。
+5. 收获已完成、田地已确认空、白萝卜首次落种尚未发出时，用 `farm_radish_xp.py --rounds 5 --applied-inventory "$MANIFEST" --execute` 补剩余轮数。发生白萝卜消耗后，正式接种从当时库存进入 [操作 SOP](operation-sop.md#4-正式种植与耗尽补种)。若待核发生于正式接种首段且尚未落种，直接用 `farm_plant_once.py --platform qq --applied-inventory "$MANIFEST" --execute`；活动有效且实读有红薯时走[活动接续](events/2026-qq-sweet-potato.md#正式接种时的分支)。复用入口要求原窗口身份和已应用清单有效。仓库已盘点并入账且期间种子无变动时，常规扫描清单同样可复用，落种前按已入账的数量和页槽核对用种。已成功的收获、萝卜和种植段按回执保留，缺少可靠的部分种植接续入口时记录实种和待补范围，按工具 §4 安全退出。
 
 ## 4. 写回与读回
 
@@ -92,7 +84,7 @@ python3.13 scripts/farm_inventory.py apply --manifest /本次绝对路径/manife
 
 apply使用`data/.inventory-apply.lock`的非阻塞文件锁，在锁内重查数据指纹并完成写回；已有提交占用时返回INVENTORY_APPLY_BUSY，不自动重试。这只保护库存文件提交，不是桌面互斥。新种子的重开核序义务先写pending，再改数量；后续写入中断不会因数量已变正而丢失待核要求。
 
-成功输出`inventory_applied`、changes、entries、total_quantity、pending_remaining。实际值覆盖旧值，不在实读值上再叠加同一轮增减；同步seed-catalog.json与文档QQ表和最近盘点时间，微信内容不变。新增已建档种子若尚未重开确认则保留recheck_order_after_reopen标记；已核清且无待确认顺序则清除QQ待核标记。相同manifest和观察文件再次apply返回inventory_already_applied，不重复写入；已更改的观察不得靠重复apply冒充成功。
+成功输出`inventory_applied`、changes、entries、total_quantity、pending_remaining。实际值覆盖旧值，不在实读值上再叠加同一轮增减；同步seed-catalog.json与文档QQ表和最近盘点时间，微信内容不变。新增已建档种子时记录本次窗口身份及 `recheck_order_after_reopen`。同一窗口可按实读继续本轮，并保留标记；下次实际重开时按 §1 核清并清除标记。相同manifest和观察文件再次apply返回inventory_already_applied，不重复写入；已更改的观察不得靠重复apply冒充成功。
 
 apply只更新库存/顺序，不生成种植计划、不扣未来库存，也不改实种记录。完成后按operation-sop§4重新核对唯一计划，尤其是耗尽/新增引起的页槽变化；确认计划后才允许后续田内操作或安排下一轮。
 

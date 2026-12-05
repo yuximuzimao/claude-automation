@@ -133,6 +133,8 @@ def main():
     parser.add_argument("--rounds", type=int, default=DEFAULT_ROUNDS)
     parser.add_argument("--execute", action="store_true")
     parser.add_argument("--progress-file", type=Path, default=PROGRESS_PATH)
+    parser.add_argument("--applied-inventory", type=Path,
+                        help="Resume the first unsown round from the applied new-seed capture.")
     args = parser.parse_args()
 
     if not 1 <= args.rounds <= 5:
@@ -166,7 +168,11 @@ def main():
                 plan.write_text(json.dumps(planting_plan, ensure_ascii=False), encoding="utf-8")
             for number in range(1, rounds + 1):
                 stage = "plant"
-                reuse = ("--reuse-radish-position",) if number > 1 else ()
+                reuse = ()
+                if number > 1:
+                    reuse = ("--reuse-radish-position",)
+                elif args.applied_inventory:
+                    reuse = ("--applied-inventory", str(args.applied_inventory.resolve()))
                 output = run_script("farm_plant_once.py", "--platform", "qq", "--plan", str(plan), "--execute", *reuse)
                 reply = json.loads(output)
                 selection, = reply["seed_selections"]
@@ -189,7 +195,7 @@ def main():
                     natural_maturity_rounds.append(number)
                     harvest_options = ("--wait-for-radish",)
                 stage = "harvest"
-                harvest = run_script("farm_harvest_once.py", "--platform", "qq", "--ordinary-only",
+                harvest = run_script("farm_harvest_once.py", "--platform", "qq", "--ordinary-only", "--radish",
                                      *harvest_options, "--execute")
                 stage = "save_progress"
                 # Count only a harvest that returned success. An ambiguous round

@@ -32,7 +32,7 @@ QQ 使用本机 Codex 的单次收种任务接续。先按批次催熟、收获�
 
 从根 AGENTS/CLAUDE、项目 SKILL、CURRENT、operation-sop 进入。核对实种记录、已收季数与唯一计划；已完成动作不重放。微信封存。先查启动时间，再开窗→首页 prepare，只有 ready_for_input=true 才继续。
 
-CURRENT或pending要求核清仓鼠购买时，转[操作SOP§6](operation-sop.md#6-仓鼠末尾收尾)及[工具§5](execution-tools.md#5-库存核对入口)。按inventory-sop使用farm_inventory capture、tools.view_image逐张读图和apply；核实顺序后才校验计划、进入田内。不能临时组合点击或改用cua.getState。出现已定位待核格时，按[库存 SOP 的待核格流程](inventory-sop.md#待核格与新种子)采详情、用四色及玩家实测核对、建档、重扫，完成后接续本轮。仍无法核实的字段保留证据。当前实种记录不得用下一批计划替代。
+CURRENT或pending要求核清仓鼠购买时，转[操作SOP§6](operation-sop.md#6-仓鼠末尾收尾)及[工具§5](execution-tools.md#5-库存核对入口)。按inventory-sop使用farm_inventory capture、tools.view_image逐张读图和apply；核实顺序后才校验计划、进入田内。不能临时组合点击或改用cua.getState。出现已定位待核格时，按[库存 SOP 的待核格流程](inventory-sop.md#待核格与新种子)用本次开仓的详情和原扫描建档、入账，再按已完成步骤接续本轮。仍无法核实的字段保留证据。当前实种记录不得用下一批计划替代。
 
 末季收净并接种用 `python3.13 scripts/farm_qq_round.py --field-state <tail或mature> --daily-radish --harvest-plan <CURRENT完整实种记录绝对路径> --execute`，例行日常在正式接种后单独处理。阶段选择和 `--daily-radish` 的读数时点、空田接续限制见[操作 SOP](operation-sop.md#5-脚本组合与收尾)。
 
