@@ -320,6 +320,7 @@ class BatchStateStore:
         page_index: int,
         *,
         updated_at: str,
+        capture_complete: bool = False,
     ) -> dict:
         state = self._require_incomplete(batch_id)
         if not self._valid_datetime(updated_at):
@@ -338,8 +339,12 @@ class BatchStateStore:
             raise StateError("record_page requires a matching pending_capture")
         if pending["group_key"] != group_key or pending["page_index"] != page_index:
             raise StateError("record_page does not match pending_capture")
+        if capture_complete and pending["mode"] != "scroll":
+            raise StateError("a final pending page must follow a scroll")
 
         group["last_page_index"] = page_index
+        if capture_complete:
+            group["capture_complete"] = True
         state["pending_capture"] = None
         state["next_page_index"] = page_index + 1
         state["updated_at"] = updated_at
@@ -406,13 +411,13 @@ class BatchStateStore:
         group_key: str,
         *,
         completed_at: str,
-        reviewed_pending: dict | None = None,
+        pending_scroll: dict | None = None,
     ) -> dict:
         state = self._require_incomplete(batch_id)
         pending = state["pending_capture"]
-        if reviewed_pending is not None:
-            if pending != reviewed_pending or pending["mode"] != "scroll" or pending["group_key"] != group_key:
-                raise StateError("reviewed endpoint must match the pending scroll")
+        if pending_scroll is not None:
+            if pending != pending_scroll or pending["mode"] != "scroll" or pending["group_key"] != group_key:
+                raise StateError("end of day must match the pending scroll")
             state["pending_capture"] = None
         elif pending is not None:
             raise StateError("cannot complete group capture while capture is pending")

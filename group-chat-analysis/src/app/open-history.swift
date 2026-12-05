@@ -16,8 +16,6 @@ struct OpenHistoryArguments {
         }
         guard
             let groupKey = values["--group-key"], !groupKey.isEmpty,
-            let conversationPrefix = values["--conversation-prefix"], !conversationPrefix.isEmpty,
-            let headerContains = values["--header-contains"], !headerContains.isEmpty,
             let expectedHistoryTitle = values["--expected-history-title"], !expectedHistoryTitle.isEmpty
         else {
             throw OpenHistoryCLIError.invalidArguments
@@ -25,8 +23,6 @@ struct OpenHistoryArguments {
         return OpenHistoryArguments(
             target: QQConversationTarget(
                 groupKey: groupKey,
-                conversationPrefix: conversationPrefix,
-                headerContains: headerContains,
                 expectedHistoryTitle: expectedHistoryTitle
             )
         )
@@ -37,7 +33,7 @@ enum OpenHistoryCLIError: Error, CustomStringConvertible {
     case invalidArguments
 
     var description: String {
-        "Usage: open-history --group-key <key> --conversation-prefix <visible unique prefix> --header-contains <selected-header text> --expected-history-title <exact title>"
+        "Usage: open-history --group-key <key> --expected-history-title <exact title> [--diagnose true]"
     }
 }
 

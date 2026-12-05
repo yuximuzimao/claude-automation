@@ -74,8 +74,8 @@ class IncrementalCaptureTests(unittest.TestCase):
         self.root = Path(self.tempdir.name)
         self.runtime = self.root / "runtime"
         self.groups = (
-            GroupTarget("group-a", "A", "群A", "group-a"),
-            GroupTarget("group-b", "B", "群B", "group-b"),
+            GroupTarget("group-a", "group-a"),
+            GroupTarget("group-b", "group-b"),
         )
         self.clock_index = 0
 

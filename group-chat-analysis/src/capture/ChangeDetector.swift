@@ -40,6 +40,7 @@ struct SparseRGBMAD {
     struct Sample {
         let mean: Double
         let distributedChange: Bool
+        let changedBounds: CGRect?
     }
 
     static func measure(_ lhs: CGImage, _ rhs: CGImage, region: CaptureBBox, step: Int = 8) throws -> Double {
@@ -67,6 +68,7 @@ struct SparseRGBMAD {
         var total = 0.0
         var channels = 0
         var firstChangedRow = bounds.y.upperBound, lastChangedRow = -1
+        var minX = bounds.x.upperBound, maxX = -1, minY = bounds.y.upperBound, maxY = -1
         for y in stride(from: bounds.y.lowerBound, to: bounds.y.upperBound, by: max(1, step)) {
             var changedOnRow = 0
             for x in stride(from: bounds.x.lowerBound, to: bounds.x.upperBound, by: max(1, step)) {
@@ -76,7 +78,11 @@ struct SparseRGBMAD {
                 let db = abs(Int(left[offset + 2]) - Int(right[offset + 2]))
                 total += Double(dr + dg + db)
                 channels += 3
-                if max(dr, dg, db) >= 24 { changedOnRow += 1 }
+                if max(dr, dg, db) >= 24 {
+                    changedOnRow += 1
+                    minX = min(minX, x); maxX = max(maxX, x)
+                    minY = min(minY, y); maxY = max(maxY, y)
+                }
             }
             if changedOnRow >= 2 {
                 firstChangedRow = min(firstChangedRow, y)
@@ -86,7 +92,11 @@ struct SparseRGBMAD {
         guard channels > 0 else {
             throw PixelDiffError.invalidRegion
         }
-        return Sample(mean: total / Double(channels), distributedChange: lastChangedRow-firstChangedRow > bounds.y.count/3)
+        let changedBounds = maxX >= minX
+            ? CGRect(x: minX, y: minY, width: maxX - minX + 1, height: maxY - minY + 1)
+            : nil
+        return Sample(mean: total / Double(channels), distributedChange: lastChangedRow-firstChangedRow > bounds.y.count/3,
+                      changedBounds: changedBounds)
     }
 
     fileprivate static func rgbaBytes(
@@ -458,28 +468,59 @@ struct ScrollChangeDetector {
         return extended ? .extendedRange : .sameEnd
     }
 
-    static func waitForDelayedHistoryExtension(
-        saved: CGImage, baseline: CGImage, first: CGImage, region: CaptureBBox,
-        attempts: Int = 10, interval: UInt64 = 1_000_000_000,
-        capture: () async throws -> CGImage
-    ) async throws -> Bool {
-        guard let before = HistoryScrollThumb.locate(in: baseline, region: region),
-              before.rows.upperBound >= baseline.height - 10 else { return false }
-        var previous = first
-        for _ in 0..<attempts {
-            try await Task.sleep(nanoseconds: interval)
-            let current = try await capture()
-            if let thumb = HistoryScrollThumb.locate(in: current, region: region),
-               thumb.extendsHistory(from: before, allowPinnedEnd: true),
-               try stationaryEndpoint(
-                   saved: saved, baseline: baseline, final: previous, confirmed: current, region: region,
-                   allowSparseMediaWitness: true, allowPinnedEnd: true
-               ) == .extendedRange {
-                return true
-            }
-            previous = current
+    // A small strip of newly exposed text can leave the whole-pane MAD below the
+    // full-page threshold. Require the new dark strokes to persist in both samples.
+    static func bottomContentAppeared(baseline: CGImage, previous: CGImage, current: CGImage,
+                                      region: CaptureBBox) throws -> Bool {
+        guard previous.width == baseline.width, current.width == baseline.width,
+              previous.height == baseline.height, current.height == baseline.height else { return false }
+        let tail = CaptureBBox(x: region.x, y: region.y, width: region.width, height: region.height * 0.10)
+        let bounds = try tail.bitmapRanges(width: baseline.width, height: baseline.height)
+        let width = bounds.x.count, height = bounds.y.count
+        let rect = CGRect(x: bounds.x.lowerBound, y: bounds.y.lowerBound, width: width, height: height)
+        let rasters = try [baseline, previous, current].compactMap { image -> [UInt8]? in
+            guard let crop = image.cropping(to: rect) else { return nil }
+            return try SparseRGBMAD.rgbaBytes(crop, width: width, height: height)
         }
-        return false
+        guard rasters.count == 3 else { return false }
+        let old = rasters[0], first = rasters[1], last = rasters[2]
+        var added = 0, removed = 0, rows = 0
+        var minAddedRow = height, maxAddedRow = -1
+        for y in stride(from: 0, to: height, by: 2) {
+            var addedOnRow = 0
+            for x in stride(from: 0, to: width, by: 2) {
+                let i = (y * width + x) * 4
+                guard (0..<3).allSatisfy({ abs(Int(first[i+$0]) - Int(last[i+$0])) <= 8 }) else { continue }
+                if (0..<3).allSatisfy({ old[i+$0] >= 200 && Int(old[i+$0]) - Int(last[i+$0]) >= 32 }) {
+                    addedOnRow += 1
+                }
+                if (0..<3).allSatisfy({ last[i+$0] >= 200 && Int(last[i+$0]) - Int(old[i+$0]) >= 32 }) {
+                    removed += 1
+                }
+            }
+            if addedOnRow >= 2 {
+                rows += 1
+                minAddedRow = min(minAddedRow, y)
+                maxAddedRow = max(maxAddedRow, y)
+            }
+            added += addedOnRow
+        }
+        return rows >= 2 && added >= 12 && removed * 4 < added && maxAddedRow - minAddedRow <= max(4, height / 2)
+    }
+
+    // A local animated patch is a no-progress observation, not proof of day-end.
+    static func localAnimationOnly(baseline: CGImage, previous: CGImage, current: CGImage,
+                                   region: CaptureBBox) throws -> Bool {
+        guard previous.width == baseline.width, current.width == baseline.width,
+              previous.height == baseline.height, current.height == baseline.height,
+              hasVerticalDetail(baseline, region: region) else { return false }
+        let a = try SparseRGBMAD.sample(baseline, previous, region: region)
+        let b = try SparseRGBMAD.sample(baseline, current, region: region)
+        let motion = try SparseRGBMAD.sample(previous, current, region: region)
+        guard let motionBounds = motion.changedBounds else { return false }
+        let changes = [a.changedBounds, b.changedBounds].compactMap { $0 }.reduce(motionBounds) { $0.union($1) }
+        return changes.width <= Double(baseline.width) * region.width / 3
+            && changes.height <= Double(baseline.height) * region.height / 3
     }
 
     static func waitForStableChange(
@@ -488,9 +529,11 @@ struct ScrollChangeDetector {
         direction: HistoryScrollDirection = .towardHistory,
         hasTextAnchor: Bool = true,
         imageOnly: Bool = false,
+        oneLine: Bool = false,
         capture: @escaping () async throws -> CGImage
     ) async throws -> ScrollStabilityResult {
         let baselineThumb = HistoryScrollThumb.locate(in: baseline, region: region)
+        var previousThumb = baselineThumb
         var thumbMoved = false
         var previousShift = 0
         var consistentThumb = baselineThumb != nil
@@ -547,6 +590,7 @@ struct ScrollChangeDetector {
             }
             let stableNow = adjacentMAD <= quietThreshold ||
                 (adjacentMAD <= dynamicNoiseThreshold && adjacentSameViewport)
+            let currentThumb = HistoryScrollThumb.locate(in: current, region: region)
             if everChanged && baselineMAD >= changedThreshold && stableNow && (!imageOnly || baselineSample.distributedChange) {
                 return .changedAndStable(
                     current,
@@ -554,7 +598,21 @@ struct ScrollChangeDetector {
                     adjacentMAD: adjacentMAD
                 )
             }
-            if let baselineThumb, let thumb = HistoryScrollThumb.locate(in: current, region: region) {
+            if oneLine, checkpoint >= 500, let baselineThumb,
+               baselineThumb.rows.upperBound >= baseline.height - 10,
+               let currentThumb, currentThumb == previousThumb {
+                if currentThumb.extendsHistory(from: baselineThumb, allowPinnedEnd: true)
+                    && (stableNow || !baselineSample.distributedChange && adjacentSameViewport) {
+                    print("HISTORY_EXTENSION_CAPTURED")
+                    return .changedAndStable(current, baselineMAD: baselineMAD, adjacentMAD: adjacentMAD)
+                }
+            }
+            if oneLine, checkpoint >= 500, baselineSameViewport, currentThumb == previousThumb, currentThumb == baselineThumb,
+               try bottomContentAppeared(baseline: baseline, previous: previous, current: current, region: region) {
+                print("BOTTOM_CONTENT_CAPTURED")
+                return .changedAndStable(current, baselineMAD: baselineMAD, adjacentMAD: adjacentMAD)
+            }
+            if let baselineThumb, let thumb = currentThumb {
                 let shift = thumb.displacement(from: baselineThumb, direction: direction)
                 if shift == nil || abs(shift ?? 0) >= 2 { thumbMoved = true }
                 if consistentThumb, let shift,
@@ -577,7 +635,7 @@ struct ScrollChangeDetector {
             // Without a text anchor, quiet pixels alone cannot end history.
             if !thumbMoved && checkpoint >= 500 && allBaselineWithinDynamicNoise && allBaselineSameViewport {
                 if hasTextAnchor && !imageOnly { return .noChange(maxBaselineMAD: maxBaselineMAD) }
-                if imageOnly && adjacentMAD <= quietThreshold {
+                if imageOnly && !oneLine && adjacentMAD <= quietThreshold {
                     // Native images, independent confirmation and scrollbar checks are
                     // performed together by the saved-frame path, including quiet hints.
                     let thumb = HistoryScrollThumb.detect(in: current, region: region)
@@ -591,6 +649,7 @@ struct ScrollChangeDetector {
             }
             if checkpoint == checkpointsMilliseconds.last { lastPairStart = previous }
             previous = current
+            previousThumb = currentThumb
             previousFingerprint = currentFingerprint
         }
 

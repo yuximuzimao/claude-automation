@@ -74,6 +74,7 @@ enum CaptureStepCLIError: Error, CustomStringConvertible {
     case previousRawRequired
     case previousRawMismatch(String)
     case scrollNoChange(Double)
+    case scrollPossibleEnd
     case scrollUncertain(Double, Double?)
 
     var description: String {
@@ -86,6 +87,8 @@ enum CaptureStepCLIError: Error, CustomStringConvertible {
             return "Previous raw page is not the expected predecessor for this capture mode: \(reason)"
         case let .scrollNoChange(mad):
             return "Scroll produced no confirmed change (max baseline MAD=\(String(format: "%.4f", mad)))."
+        case .scrollPossibleEnd:
+            return "Local animation only; no confirmed scroll progress."
         case let .scrollUncertain(baseline, adjacent):
             return "Scroll stability uncertain (baseline=\(String(format: "%.4f", baseline)), adjacent=\(adjacent.map { String(format: "%.4f", $0) } ?? "n/a"))."
         }
@@ -184,19 +187,21 @@ extension SavedFrame {
                 }
                 let stability = try await ScrollChangeDetector.waitForStableChange(
                     baseline: baseline, region: region, hasTextAnchor: false, imageOnly: true,
-                    capture: liveSample)
+                    oneLine: args.oneLine && previousURL.pathExtension == "frame", capture: liveSample)
                 switch stability {
                 case let .changedAndStable(final, _, _): image = final
                 case let .noChange(mad): throw CaptureStepCLIError.scrollNoChange(mad)
                 case let .uncertain(final, previousSample, mad, adjacent):
                     var endpointConfirmed = false
+                    var possibleEnd = false
+                    var expandedImage: CGImage?
                     defer {
                         if !endpointConfirmed {
                             do {
                                 let path = try ScrollFailureComparison.save(
                                     before: baseline, previousSample: previousSample, after: final, region: region, baselineMAD: mad,
                                     adjacentMAD: adjacent, pageOutput: URL(fileURLWithPath: args.outputPath))
-                                print("SCROLL_FAILURE_EVIDENCE \(path.path)")
+                                print("\(possibleEnd ? "END_CHECK_EVIDENCE" : "SCROLL_FAILURE_EVIDENCE") \(path.path)")
                             } catch {
                                 print("SCROLL_FAILURE_EVIDENCE_WRITE_FAILED \(error)")
                             }
@@ -220,30 +225,45 @@ extension SavedFrame {
                         case .extendedRange where previousURL.pathExtension == "frame":
                             logScrollRange(confirmed)
                             endpointConfirmed = true
-                            throw SavedFrameError.historyRangeExtended
+                            if args.oneLine {
+                                print("HISTORY_EXTENSION_CAPTURED")
+                                expandedImage = confirmed
+                            } else {
+                                throw SavedFrameError.historyRangeExtended
+                            }
                         case .extendedRange: break
                         case .sameEnd:
+                            if args.oneLine, try ScrollChangeDetector.localAnimationOnly(
+                                baseline: baseline, previous: previousSample, current: confirmed, region: region
+                            ) {
+                                possibleEnd = true
+                                throw CaptureStepCLIError.scrollPossibleEnd
+                            }
                             endpointConfirmed = true
                             throw CaptureStepCLIError.scrollNoChange(mad)
                         case nil: break
                         }
-                        if args.oneLine && previousURL.pathExtension == "frame" {
-                            var latest = confirmed
-                            let extended = try await ScrollChangeDetector.waitForDelayedHistoryExtension(
-                                saved: saved, baseline: baseline, first: confirmed, region: region
-                            ) {
-                                latest = try await liveSample()
-                                return latest
+                        if args.oneLine, expandedImage == nil {
+                            let beforeThumb = HistoryScrollThumb.detect(in: baseline, region: region)
+                            let afterThumb = HistoryScrollThumb.detect(in: confirmed, region: region)
+                            let canBeAtEnd: Bool
+                            switch beforeThumb {
+                            case .present(let thumb): canBeAtEnd = thumb.rows.upperBound >= baseline.height - 10
+                            case .absent: canBeAtEnd = true
+                            case .ambiguous: canBeAtEnd = false
                             }
-                            if extended {
-                                logScrollRange(latest)
-                                print("DELAYED_HISTORY_EXTENSION confirmed by passive snapshots")
-                                endpointConfirmed = true
-                                throw SavedFrameError.historyRangeExtended
+                            if canBeAtEnd, beforeThumb == afterThumb,
+                               beforeThumb == HistoryScrollThumb.detect(in: final, region: region),
+                               try ScrollChangeDetector.localAnimationOnly(
+                                   baseline: baseline, previous: final, current: confirmed, region: region
+                               ) {
+                                possibleEnd = true
+                                throw CaptureStepCLIError.scrollPossibleEnd
                             }
                         }
                     }
-                    throw CaptureStepCLIError.scrollUncertain(mad, adjacent)
+                    guard let expandedImage else { throw CaptureStepCLIError.scrollUncertain(mad, adjacent) }
+                    image = expandedImage
                 }
             }
             let window = QQHistoryCapture.windowInfo(target, image: image, expectedTitle: args.expectedTitle)
@@ -289,6 +309,10 @@ private func runFrameSession() async {
             placed = true
             code = 10
             detail = "NO_CHANGE max_baseline_mad=\(mad)"
+        } catch CaptureStepCLIError.scrollPossibleEnd {
+            placed = true
+            code = 14
+            detail = "NO_PROGRESS_LOCAL_ANIMATION"
         } catch let CaptureStepCLIError.scrollUncertain(baseline, adjacent) {
             code = 13
             detail = CaptureStepCLIError.scrollUncertain(baseline, adjacent).description
@@ -306,7 +330,7 @@ private func runFrameSession() async {
         let clean = detail.components(separatedBy: .newlines).joined(separator: " ")
         print("FRAME_RESULT \(code) \(clean)")
         fflush(stdout)
-        if code != 0 && code != 10 && code != 12 { return }
+        if code != 0 && code != 10 && code != 12 && code != 14 { return }
     }
 }
 

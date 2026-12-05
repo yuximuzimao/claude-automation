@@ -30,7 +30,6 @@
 | `schemas/analysis-result.schema.json` | immutable analysis release 的结果索引契约 | 改正式分析结果时 |
 | `src/README.md` | 代码模块职责与依赖方向 | 开始实现或调整模块时 |
 | `src/app/run_capture.py` | 唯一采集 runner。执行参数只读[单日采集 SOP](docs/OPERATING-SOP.md#2-单日采集) | 改采集/恢复 CLI 时 |
-| `src/app/capture_review.py` | 末尾复核工单、裁决留档及 Mac 提醒回执 | 改[异常末尾复核](docs/OPERATING-SOP.md#异常时复核末尾)时 |
 | `src/app/runtime_deadline.py` | 采集与发布共用的截止检查及限时进程组 | 改运行截止或取消边界时 |
 | `src/analysis/daily_semantic_delta.py` | 已审语义JSON的来源验证、备份journal与确定性应用 | 单日语义产物应用，不代替模型判断 |
 | `src/analysis/reading_batches.py` | 真实release新增QA阅读批、历史及独立已看完 | 本批新增视图与连续日包合批 |
@@ -41,9 +40,9 @@
 | `src/app/full_capture.py` | 目标群及日期的采集编排 | 改单日编排时 |
 | `src/app/capture-step.swift` | 截图会话、离线 OCR 和单步诊断 | 改桌面/后台执行边界时 |
 | `src/capture/SavedFrame.swift` / `src/app/saved_frames.py` | PNG 原子写入、截图收据、工作进程和恢复校验 | 改两阶段采集时 |
-| `src/app/open-history.swift` | 内部安全打开目标群聊天记录窗口 | 改两群切换入口时 |
+| `src/app/open-history.swift` | 核验已点选的群并打开聊天记录窗口 | 改群点选后交接时 |
 | `src/app/select-history-date.swift` | history-date 模式内部日期定位 CLI 适配器 | 改日期定位时 |
-| `src/capture/ConversationSwitcher.swift` | 会话 OCR 定位、目标复核、聊天记录 tooltip/窗口门禁 | 改 QQ 群切换安全逻辑时 |
+| `src/capture/ConversationSwitcher.swift` | 已选群头部核验、聊天记录 tooltip 和同名窗口门禁 | 改 QQ 群选择后的核验时 |
 | `src/capture/HistoryDateSelector.swift` | 日期筛选、月份导航、日期格计算与双重 OCR 复核 | 改 QQ 日期筛选逻辑时 |
 | `src/capture/QQWindowInputGuard.swift` | 开历史、选日期与采集滚动的输入点位保护 | 改点击、滚轮或长图滚动区命中校验时 |
 | `src/capture/` | AX/SCK/Vision/变化检测/dhash/raw 写入 | 改 QQ 捕获与滚动时 |

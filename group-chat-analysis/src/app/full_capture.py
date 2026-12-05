@@ -16,7 +16,6 @@ from .run_capture import (
     CaptureRunConfig,
     CaptureRunResult,
     CaptureRunner,
-    EndpointVerdict,
     RecoveryRequired,
     StepExecutor,
     Now,
@@ -27,8 +26,6 @@ from .run_capture import (
 @dataclass(frozen=True)
 class GroupTarget:
     group_key: str
-    conversation_prefix: str
-    header_contains: str
     history_title: str
 
 
@@ -49,7 +46,7 @@ class FullCaptureConfig:
     short_step_pixels: int | None = None
     origin_pending_page: int | None = None
     one_line: bool = False
-    endpoint_verdict: EndpointVerdict | None = None
+    pending_scroll_action: tuple[str, int] | None = None
     capture_only: bool = False
     process_only: bool = False
 
@@ -81,9 +78,7 @@ def load_local_full_capture_config(
         targets = tuple(
             GroupTarget(
                 group_key=str(item["group_key"]),
-                conversation_prefix=str(item["conversation_prefix"]),
-                header_contains=str(item["header_contains"]),
-                history_title=str(item["history_title"]),
+                history_title=item["history_title"],
             )
             for item in groups
             if group_key is None or item.get("group_key") == group_key
@@ -110,6 +105,7 @@ def load_local_full_capture_config(
         or not config.batch_id
         or any(not key for key in keys)
         or len(set(keys)) != len(keys)
+        or any(not isinstance(target.history_title, str) or not target.history_title.strip() for target in targets)
         or config.window_width <= 100
         or config.window_height <= 100
         or config.scroll_pixels <= 0
@@ -163,9 +159,7 @@ class FullCaptureRunner:
             )
         if self.config.process_only:
             return self._runner_for(self.config.groups[0]).run()
-        if self.config.endpoint_verdict is not None:
-            if not state or state["batch_id"] != self.config.batch_id or not state["pending_capture"]:
-                raise RecoveryRequired("an endpoint verdict requires an active pending scroll")
+        if self.config.pending_scroll_action is not None:
             return self._runner_for(self.config.groups[0]).run()
         if self.config.origin_pending_page is not None:
             index = self.config.origin_pending_page
@@ -272,7 +266,7 @@ class FullCaptureRunner:
                 short_step_pixels=self.config.short_step_pixels,
                 defer_ocr=True,
                 one_line=self.config.one_line,
-                endpoint_verdict=self.config.endpoint_verdict,
+                pending_scroll_action=self.config.pending_scroll_action,
                 capture_only=self.config.capture_only,
                 process_only=self.config.process_only,
             ),
@@ -287,9 +281,6 @@ class FullCaptureRunner:
         command = [
             str(self._select_history_date_binary),
             "--date", target_date,
-            "--group-key", target.group_key,
-            "--conversation-prefix", target.conversation_prefix,
-            "--header-contains", target.header_contains,
             "--expected-title", target.history_title,
             "--window-x", str(self.config.window_x),
             "--window-y", str(self.config.window_y),
@@ -315,8 +306,6 @@ class FullCaptureRunner:
         command = [
             str(self._open_history_binary),
             "--group-key", target.group_key,
-            "--conversation-prefix", target.conversation_prefix,
-            "--header-contains", target.header_contains,
             "--expected-history-title", target.history_title,
         ]
         subprocess.run(command, cwd=self.project_root, check=True)

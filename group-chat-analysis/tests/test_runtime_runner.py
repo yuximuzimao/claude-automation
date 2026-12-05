@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from datetime import date
+import hashlib
 import json
 from pathlib import Path
 import tempfile
@@ -23,6 +25,7 @@ from src.app.run_capture import (
     start_history_background,
 )
 from src.store import BatchStateStore
+from src.store.history_day_source import history_day_source
 
 
 def raw_page(batch: str, group: str, page_index: int) -> dict:
@@ -157,7 +160,7 @@ class RuntimeRunnerTests(unittest.TestCase):
                 parse_args()
 
     def test_one_line_cli_uses_a_separate_bounded_foreground_batch(self) -> None:
-        argv = ["run_capture", "--history-date", "2026-09-24", "--group-key", "group-a", "--one-line"]
+        argv = ["run_capture", "--history-date", "2026-09-24", "--group-key", "wow-infinite-time", "--one-line"]
         with patch("sys.argv", argv):
             args = parse_args()
         self.assertEqual(args.batch_id, "history-20260924-one-line")
@@ -170,6 +173,55 @@ class RuntimeRunnerTests(unittest.TestCase):
             with self.subTest(flags=flags), patch("sys.argv", argv + flags):
                 with self.assertRaises(SystemExit):
                     parse_args()
+
+    def test_pending_scroll_cli_accepts_operator_action_in_capture_only_mode(self) -> None:
+        argv = ["run_capture", "--history-date", "2026-09-24", "--group-key", "wow-infinite-2", "--one-line"]
+        for flag, action in (("--continue-from", "continue"), ("--finish-at", "end")):
+            with self.subTest(flag=flag), patch("sys.argv", [*argv, "--capture-only", flag, "12"]):
+                args = parse_args()
+                self.assertTrue(args.capture_only)
+                self.assertEqual(args.pending_scroll_action, (action, 12))
+        for flags in (["--continue-from", "0"], ["--process-only", "--finish-at", "12"],
+                      ["--continue-from", "12", "--finish-at", "12"]):
+            with self.subTest(flags=flags), patch("sys.argv", [*argv, *flags]), self.assertRaises(SystemExit):
+                parse_args()
+
+    def test_second_group_uses_its_own_day_storage_for_capture_and_processing(self) -> None:
+        argv = ["run_capture", "--history-date", "2026-09-24", "--group-key", "wow-infinite-2", "--one-line"]
+        for flags in ([], ["--capture-only"], ["--process-only"]):
+            with self.subTest(flags=flags), patch("sys.argv", argv + flags):
+                args = parse_args()
+                self.assertEqual(args.batch_id, "history-20260924-wow-infinite-2-one-line")
+                self.assertEqual(args.runtime_root, Path("runtime/experiments/history-one-line/wow-infinite-2/2026-09-24"))
+        with patch("sys.argv", argv + ["--runtime-root", "runtime/experiments/history-one-line/2026-09-24"]):
+            with self.assertRaises(SystemExit):
+                parse_args()
+
+    def test_history_day_selection_is_isolated_by_group(self) -> None:
+        day = date(2026, 9, 24)
+        group = "wow-infinite-2"
+        source = self.root / "experiments/history-one-line" / group / day.isoformat()
+        batch = "history-20260924-wow-infinite-2-one-line"
+        messages = source / "messages/messages.jsonl"
+        messages.parent.mkdir(parents=True)
+        messages.write_bytes(b"")
+        state = source / "state/batch-state.json"
+        state.parent.mkdir()
+        status = {"batch_id": batch, "status": "completed", "pending_capture": None}
+        state.write_text(json.dumps({**status, "groups": {group: {}}}))
+        selection = self.root / "history-days" / group / day.isoformat() / "selected-source.json"
+        selection.parent.mkdir(parents=True)
+        selection.write_text(json.dumps({
+            "schema_version": 1, "date": day.isoformat(), "batch_id": batch,
+            "capture_runtime": source.relative_to(self.root).as_posix(),
+            "messages_sha256": hashlib.sha256(b"").hexdigest(),
+        }))
+        self.assertEqual(history_day_source(self.root, day, group_key=group), (source.resolve(), batch))
+        self.assertEqual(history_day_source(self.root, day),
+                         (self.root / "history-days/2026-09-24", "history-20260924-full"))
+        state.write_text(json.dumps({**status, "groups": {"wow-infinite-time": {}}}))
+        with self.assertRaisesRegex(ValueError, "belongs to another group"):
+            history_day_source(self.root, day, group_key=group)
 
     def test_one_line_budget_produces_preview_without_completing_the_day(self) -> None:
         config = CaptureRunConfig(

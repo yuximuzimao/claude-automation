@@ -278,29 +278,43 @@ private func testLazyHistoryExtension() throws {
     }
 }
 
-private func testDelayedHistoryExtensionNeedsTwoMatchingSamples() async throws {
+private func testOneLineCapturesStableHistoryProgress() async throws {
     let pane = CaptureBBox(x: 0, y: 0.05, width: 0.8, height: 0.9)
     let start = try imageWithScrollbar([157..<177], landmarkOffset: 0)
     let expanded = try imageWithScrollbar([151..<173], landmarkOffset: 0)
-    let moved = try imageWithScrollbar([151..<173], landmarkOffset: 3)
-    let pinned = try imageWithScrollbar([152..<177], landmarkOffset: 0)
-    let pinnedMoved = try imageWithScrollbar([152..<177], landmarkOffset: 3)
-    let extendedTowardBottom = try imageWithScrollbar([152..<179], landmarkOffset: 0)
-    for (samples, expected) in [([start, start, expanded, expanded], true),
-                                ([start, start, pinned, pinned], true),
-                                ([start, start, pinnedMoved, pinnedMoved], false),
-                                ([start, start, extendedTowardBottom, extendedTowardBottom], false),
-                                ([start, expanded, start, expanded], false),
-                                ([start, start, moved, moved], false)] {
+    let partial = try imageWithScrollbar([157..<177], landmarkOffset: 0,
+                                         divider: (160..<164, 18..<38, 70))
+    for target in [expanded, partial] {
         var next = 0
-        let result = try await ScrollChangeDetector.waitForDelayedHistoryExtension(
-            saved: start, baseline: start, first: start, region: pane, attempts: samples.count, interval: 0
+        let result = try await ScrollChangeDetector.waitForStableChange(
+            baseline: start, region: pane, hasTextAnchor: false, imageOnly: true, oneLine: true
         ) {
             defer { next += 1 }
-            return samples[next]
+            return next < 2 ? start : target
         }
-        try expect(result == expected, "only two stable extended samples at the original position may resume")
+        guard case .changedAndStable = result else { throw TestFailure.failed("save each stable part of newly loaded history") }
+        try expect(next == 4, "follow the normal short sampling cadence once the new state is stable")
     }
+    var next = 0
+    let inconsistent = try await ScrollChangeDetector.waitForStableChange(
+        baseline: start, region: pane, hasTextAnchor: false, imageOnly: true, oneLine: true
+    ) {
+        defer { next += 1 }
+        return next % 2 == 0 ? expanded : start
+    }
+    guard case .uncertain = inconsistent else { throw TestFailure.failed("a transient thumb change is not progress") }
+}
+
+private func testOneLineRecognizesLocalAnimationWithoutLosingAViewportShift() throws {
+    let pane = CaptureBBox(x: 0, y: 0.05, width: 0.8, height: 0.9)
+    let before = try imageWithScrollbar([157..<177], landmarkOffset: 0, media: 245)
+    let first = try imageWithScrollbar([157..<177], landmarkOffset: 0, media: 130)
+    let second = try imageWithScrollbar([157..<177], landmarkOffset: 0, media: 60)
+    let shifted = try imageWithScrollbar([157..<177], landmarkOffset: 5, media: 60)
+    let animation = try ScrollChangeDetector.localAnimationOnly(baseline: before, previous: first, current: second, region: pane)
+    let movement = try ScrollChangeDetector.localAnimationOnly(baseline: before, previous: first, current: shifted, region: pane)
+    try expect(animation, "a changed media tile should count toward a possible day-end")
+    try expect(!movement, "moving content throughout the pane must not count as animation-only")
 }
 
 private func testStationaryContentWithLocalDynamics() throws {
@@ -530,65 +544,27 @@ private func testQQWindowInputGuard() throws {
 }
 
 private func testConversationSwitcherPureGates() throws {
-    let blocks = [
-        block(0, "魔兽世界2无限国服备战..", x: 0.10, y: 0.48, width: 0.15, height: 0.02),
-        block(1, "魔兽世界2无限国服备战总群（1777）", x: 0.33, y: 0.91, width: 0.21, height: 0.02),
-        block(2, "群聊成员 1777", x: 0.86, y: 0.66, width: 0.09, height: 0.02),
-    ]
-    let candidate = try QQConversationSwitcher.conversationCandidate(
-        from: blocks,
-        prefix: "魔兽世界2无限国服备战"
-    )
-    try expect(candidate.blockIndex == 0, "only the safe left-list candidate may be selected")
-
-    let target = QQConversationTarget(
-        groupKey: "group-b",
-        conversationPrefix: "魔兽世界2无限国服备战",
-        headerContains: "国服备战总群",
-        expectedHistoryTitle: "魔兽世界2无限国服备战总群"
-    )
-    try expect(
-        QQConversationSwitcher.verifiesTarget(blocks, target: target),
-        "selected target must be verified by its stable header text"
-    )
-    let plusTarget = QQConversationTarget(groupKey: "plus", conversationPrefix: "演示世界远征+经典服", headerContains: "远征+经典服玩家群", expectedHistoryTitle: "演示世界远征+经典服玩家群")
-    try expect(QQConversationSwitcher.verifiesTarget([block(3, "演示世界远征＋经典服玩家群（123）", x: 0.313, y: 0.914, width: 0.234, height: 0.022)], target: plusTarget), "fullwidth plus in verified header is the same punctuation")
-    try expect(!QQConversationSwitcher.verifiesTarget([block(3, "演示世界远征＋经典服玩家群", x: 0.313, y: 0.45, width: 0.234, height: 0.022)], target: plusTarget), "normalizing punctuation must not accept body text")
-    let wrongHeader = QQConversationTarget(
-        groupKey: "group-b",
-        conversationPrefix: target.conversationPrefix,
-        headerContains: "另一个群",
-        expectedHistoryTitle: target.expectedHistoryTitle
-    )
-    try expect(
-        !QQConversationSwitcher.verifiesTarget(blocks, target: wrongHeader),
-        "wrong header text must reject target verification"
-    )
-    let bodyOnly = [
-        block(0, "刚才有人提到国服备战总群", x: 0.36, y: 0.45, width: 0.20, height: 0.02),
-    ]
-    try expect(
-        !QQConversationSwitcher.verifiesTarget(bodyOnly, target: target),
-        "matching text in chat body must not verify the selected target"
-    )
-    try expect(
-        QQConversationSwitcher.isVerifiedHistoryTooltip(["聊天记录"]),
-        "exact chat-history tooltip must pass"
-    )
-    try expect(
-        !QQConversationSwitcher.isVerifiedHistoryTooltip(["语音通话"]),
-        "unrelated tooltip must fail"
-    )
-
-    do {
-        _ = try QQConversationSwitcher.conversationCandidate(
-            from: [block(0, "魔兽世界2无限国服备战", x: 0.45, y: 0.48, width: 0.15)],
-            prefix: "魔兽世界2无限国服备战"
-        )
-        throw TestFailure.failed("matching text outside the left list must not be clickable")
-    } catch ConversationSwitchError.unsafeConversationCandidate {
-        // Expected.
+    let target = QQConversationTarget(groupKey: "group-b", expectedHistoryTitle: "演示世界2无限组队总群")
+    let plusTarget = QQConversationTarget(groupKey: "plus", expectedHistoryTitle: "演示世界无限+时光服玩家群")
+    let frame = CGRect(x: 1200, y: 60, width: 1200, height: 900)
+    let heading = CGPoint(x: 1690, y: 120)
+    try expect(QQConversationSwitcher.verifiesTitle("演示世界无限＋时光服玩家群（123）", at: heading, in: frame, target: plusTarget), "allow fullwidth plus and changing member count")
+    try expect(!QQConversationSwitcher.verifiesTitle("演示世界无限+时光服玩家群", at: heading, in: frame, target: target), "a different group must reject the handoff")
+    for point in [CGPoint(x: 1310, y: 120), CGPoint(x: 1690, y: 530)] {
+        try expect(!QQConversationSwitcher.verifiesTitle(target.expectedHistoryTitle, at: point, in: frame, target: target), "sidebar and body matches cannot verify the header")
     }
+
+    for (title, matches) in [
+        ("演示世界2无限组队总群", true),
+        ("演示世界2无限组队总群 (952)", true),
+        ("演示世界2无限组队总群分群 (952)", false),
+        ("演示世界2无限组队总群（副群）", false),
+        ("无限组队总群", false),
+    ] {
+        try expect(QQConversationSwitcher.verifiesTitle(title, at: heading, in: frame, target: target) == matches, "verify the full selected title: \(title)")
+    }
+    try expect(QQConversationSwitcher.isVerifiedHistoryTooltip(["聊天记录"]), "exact chat-history tooltip must pass")
+    try expect(!QQConversationSwitcher.isVerifiedHistoryTooltip(["语音通话"]), "unrelated tooltip must fail")
 }
 
 private func testMAD() throws {
@@ -956,7 +932,8 @@ struct CapturePureTestsMain {
             try testScrollAnchorOnImagePage()
             try await testUniformImageDoesNotEndHistory()
             try testLazyHistoryExtension()
-            try await testDelayedHistoryExtensionNeedsTwoMatchingSamples()
+            try await testOneLineCapturesStableHistoryProgress()
+            try testOneLineRecognizesLocalAnimationWithoutLosingAViewportShift()
             try testStationaryContentWithLocalDynamics()
             try testEdgeDividerTopology()
             try testPeriodicHiddenEndpoint()

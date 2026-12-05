@@ -38,7 +38,6 @@
 
 - `../src/README.md`：正式代码模块边界、依赖方向与当前门禁。
 - `../src/app/run_capture.py`：采集 runner，使用[单日采集参数](OPERATING-SOP.md#2-单日采集)。
-- `../src/app/capture_review.py`：末尾复核工单与提醒接入，操作见[异常时复核末尾](OPERATING-SOP.md#异常时复核末尾)。
 - `../src/app/run_analysis.py`：已审分析产物的正式发布入口；校验 batch/current/canonical/artifact hash，质量门禁通过后 staging render → immutable release → 原子 current 指针 → 最后 `mark_analyzed()`；支持幂等恢复和 release 回滚。
 - `../src/app/serve_analysis.py`：本机 `127.0.0.1` 阅读入口；CSRF/同源门禁下持久化用户“没用 / 存资料库”裁决，不修改 Silver 事实层。
 - `../src/analysis/system_qa_decisions.py`：系统 QA 建议 overlay、指纹失效及独立撤回状态；人工优先。
@@ -49,7 +48,7 @@
 - `../src/capture/SavedFrame.swift` / `../src/app/saved_frames.py`：暂存 PNG 及其收据、会话协议和完整性校验。
 - `../src/app/open-history.swift`：内部安全打开目标群聊天记录窗口。
 - `../src/app/select-history-date.swift`：history-date 模式内部日期定位适配器。
-- `../src/capture/ConversationSwitcher.swift`：会话 OCR 定位、目标复核、`聊天记录` tooltip 与历史窗口标题门禁。
+- `../src/capture/ConversationSwitcher.swift`：已选群头部核验、`聊天记录` tooltip 和同名历史窗口门禁。
 - `../src/capture/QQWindowInputGuard.swift`：开历史与选日期共用的鼠标点位保护。
 - `../src/capture/`：AX/SCK/Vision、正文区域、滚动和末端检测、视口指纹与捕获文件写入。
 - `../src/normalize/page_reconstruct.py`：单页 bbox→视觉行→消息/fragment/media unknown。
@@ -78,7 +77,7 @@
 - `runtime/analysis-work/system-qa-decisions-v1.json` / `system-qa-overrides-v1.json`：系统判断及撤回状态，与人工裁决分离。
 - `runtime/experiments/history-one-line/`：[留一行批次](rules/storage.md#留一行批次)的实际运行目录。
 - 留一行运行目录下的 `state/`：单日批次状态。
-- 留一行运行目录下的 `diagnostics/endpoint-review/`：异常末尾工单、证据与提醒回执。
+- 留一行运行目录下的 `diagnostics/scroll-pause/`：滚动停在断点时输出的截图证据。
 - `runtime/diagnostics/`：显式诊断临时产物与当前历史长跑日志；不作为正式数据源。
 
 ## 历史

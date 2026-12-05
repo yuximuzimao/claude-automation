@@ -5,8 +5,6 @@ import ScreenCaptureKit
 
 struct QQConversationTarget {
     let groupKey: String
-    let conversationPrefix: String
-    let headerContains: String
     let expectedHistoryTitle: String
 }
 
@@ -15,9 +13,7 @@ enum ConversationSwitchError: Error, CustomStringConvertible {
     case accessibilityNotTrusted
     case mainAXWindowNotFound
     case mainSCKWindowNotFound
-    case conversationCandidateCount(Int)
-    case unsafeConversationCandidate
-    case targetVerificationFailed
+    case targetVerificationFailed(String)
     case historyTooltipNotVerified([String])
     case historyWindowCloseFailed(String)
     case historyWindowNotReady(String)
@@ -32,12 +28,8 @@ enum ConversationSwitchError: Error, CustomStringConvertible {
             return "Could not identify the unique main QQ AXWindow."
         case .mainSCKWindowNotFound:
             return "Could not identify the unique visible main QQ SCK window."
-        case let .conversationCandidateCount(count):
-            return "Target conversation was not uniquely visible in the left QQ conversation list (count=\(count))."
-        case .unsafeConversationCandidate:
-            return "Target conversation OCR candidate was outside the verified left-list safety region."
-        case .targetVerificationFailed:
-            return "QQ main view did not verify the selected target group after switching."
+        case let .targetVerificationFailed(title):
+            return "QQ main view did not verify the selected group: \(title). Select that conversation in QQ before running capture."
         case let .historyTooltipNotVerified(texts):
             return "Chat-history tooltip verification failed: \(texts)"
         case let .historyWindowCloseFailed(title):
@@ -64,17 +56,18 @@ struct QQConversationSwitcher {
     static func diagnoseMain(_ target: QQConversationTarget) async throws {
         _ = NSApplication.shared
         let window = try await exactMainSCKWindow()
-        let blocks = try recognizeText(try await capture(window))
-        print("MAIN_FRAME \(window.frame) target_verified=\(verifiesTarget(blocks, target: target))")
+        guard let pid = window.owningApplication?.processID else {
+            throw ConversationSwitchError.qqNotRunning
+        }
+        let axWindow = try exactMainAXWindow(pid: pid)
+        let verified = verifiesSelectedHeader(axWindow, frame: window.frame, target: target)
+        print("MAIN_FRAME \(window.frame) target_verified=\(verified)")
         let point = historyPoint(in: window.frame)
         do {
             try QQWindowInputGuard.requireExposed(window, at: point)
             print("HISTORY_CONTROL exposed=true window=\(window.windowID) point=\(point)")
         } catch {
             print("HISTORY_CONTROL exposed=false window=\(window.windowID) point=\(point) reason=\(error)")
-        }
-        for block in blocks where block.bbox.y + block.bbox.height / 2 > 0.80 || compact(block.text).contains(compact(target.conversationPrefix)) {
-            print("MAIN_OCR text=\(block.text) bbox=\(block.bbox)")
         }
     }
 
@@ -89,100 +82,86 @@ struct QQConversationSwitcher {
             throw ConversationSwitchError.accessibilityNotTrusted
         }
 
-        try await closeExistingHistoryWindow(
-            pid: qq.processIdentifier,
-            exactTitle: target.expectedHistoryTitle
-        )
+        _ = NSApplication.shared
         let axWindow = try exactMainAXWindow(pid: qq.processIdentifier)
+        qq.activate(options: [])
+        _ = AXUIElementPerformAction(axWindow, kAXRaiseAction as CFString)
+        try await Task.sleep(nanoseconds: 500_000_000)
+        let mainWindow = try await exactMainSCKWindow()
+        guard verifiesSelectedHeader(axWindow, frame: mainWindow.frame, target: target) else {
+            throw ConversationSwitchError.targetVerificationFailed(target.expectedHistoryTitle)
+        }
+
+        try await closeExistingHistoryWindow(pid: qq.processIdentifier, exactTitle: target.expectedHistoryTitle)
         _ = AXUIElementPerformAction(axWindow, kAXRaiseAction as CFString)
         qq.activate(options: [])
         try await Task.sleep(nanoseconds: 500_000_000)
-
-        let mainWindow = try await exactMainSCKWindow()
-        let before = try await capture(mainWindow)
-        let blocks = try recognizeText(before)
-        // Reuse a user-selected target group when QQ is already showing it.
-        // We still require the same stable header verification before touching
-        // the history control; this avoids an unnecessary left-list click.
-        if !verifiesTarget(blocks, target: target) {
-            let candidate = try conversationCandidate(
-                from: blocks,
-                prefix: target.conversationPrefix
-            )
-            let candidatePoint = screenPoint(for: candidate.bbox, in: mainWindow.frame)
-            try postClick(candidatePoint, in: mainWindow)
-            try await Task.sleep(nanoseconds: 500_000_000)
-        }
-
-        // QQ can finish switching its header after the list click has returned.
-        // Re-read the same main window without posting another click.
-        var selectedWindow = try await exactMainSCKWindow()
-        var selectedBlocks = try recognizeText(try await capture(selectedWindow))
-        for delay in [250, 500, 750] where !verifiesTarget(selectedBlocks, target: target) {
-            try await Task.sleep(nanoseconds: UInt64(delay) * 1_000_000)
-            selectedWindow = try await exactMainSCKWindow()
-            guard selectedWindow.windowID == mainWindow.windowID else {
-                throw ConversationSwitchError.targetVerificationFailed
-            }
-            selectedBlocks = try recognizeText(try await capture(selectedWindow))
-        }
-        guard selectedWindow.windowID == mainWindow.windowID, verifiesTarget(selectedBlocks, target: target) else {
-            throw ConversationSwitchError.targetVerificationFailed
+        let selectedWindow = try await exactMainSCKWindow()
+        guard selectedWindow.windowID == mainWindow.windowID,
+              verifiesSelectedHeader(axWindow, frame: selectedWindow.frame, target: target) else {
+            throw ConversationSwitchError.targetVerificationFailed(target.expectedHistoryTitle)
         }
 
         let historyPoint = Self.historyPoint(in: selectedWindow.frame)
         try QQWindowInputGuard.requireExposed(selectedWindow, at: historyPoint)
         postMouseMove(historyPoint)
         try await Task.sleep(nanoseconds: 1_000_000_000)
-        let tooltipTexts = try recognizeTooltip(try await capture(selectedWindow))
+        let hoveredWindow = try await exactMainSCKWindow()
+        guard hoveredWindow.windowID == selectedWindow.windowID,
+              hoveredWindow.frame == selectedWindow.frame,
+              verifiesSelectedHeader(axWindow, frame: hoveredWindow.frame, target: target) else {
+            throw ConversationSwitchError.targetVerificationFailed(target.expectedHistoryTitle)
+        }
+        let tooltipTexts = try recognizeTooltip(try await capture(hoveredWindow))
         guard isVerifiedHistoryTooltip(tooltipTexts) else {
             throw ConversationSwitchError.historyTooltipNotVerified(tooltipTexts)
+        }
+        guard verifiesSelectedHeader(axWindow, frame: hoveredWindow.frame, target: target) else {
+            throw ConversationSwitchError.targetVerificationFailed(target.expectedHistoryTitle)
         }
         try postClick(historyPoint, in: selectedWindow)
 
         try await waitForHistoryWindow(exactTitle: target.expectedHistoryTitle)
     }
 
-    static func conversationCandidate(
-        from blocks: [CaptureOCRBlock],
-        prefix: String
-    ) throws -> CaptureOCRBlock {
-        var safeMatches: [CaptureOCRBlock] = []
-        var textMatches = 0
-        for block in blocks {
-            guard compact(block.text).contains(compact(prefix)) else { continue }
-            textMatches += 1
-            let centerX = block.bbox.x + block.bbox.width / 2.0
-            let centerY = block.bbox.y + block.bbox.height / 2.0
-            if centerX >= 0.05,
-               centerX <= 0.30,
-               centerY >= 0.05,
-               centerY <= 0.90,
-               block.bbox.width >= 0.04,
-               block.bbox.height >= 0.008 {
-                safeMatches.append(block)
-            }
-        }
-        guard safeMatches.count == 1, let match = safeMatches.first else {
-            if textMatches > 0 && safeMatches.isEmpty {
-                throw ConversationSwitchError.unsafeConversationCandidate
-            }
-            throw ConversationSwitchError.conversationCandidateCount(safeMatches.count)
-        }
-        return match
+    static func verifiesTitle(_ text: String, at point: CGPoint, in frame: CGRect, target: QQConversationTarget) -> Bool {
+        let relativeX = (point.x - frame.minX) / frame.width
+        let relativeY = (point.y - frame.minY) / frame.height
+        guard relativeX > 0.25, relativeX < 0.80, relativeY >= 0, relativeY < 0.15 else { return false }
+        let expected = compact(target.expectedHistoryTitle)
+        let title = compact(text).replacingOccurrences(
+            of: #"(?:\([0-9]+\)|（[0-9]+）)$"#, with: "", options: .regularExpression
+        )
+        return !expected.isEmpty && title == expected
     }
 
-    static func verifiesTarget(
-        _ blocks: [CaptureOCRBlock],
-        target: QQConversationTarget
-    ) -> Bool {
-        let expected = compact(target.headerContains)
-        return blocks.contains { block in
-            let centerX = block.bbox.x + block.bbox.width / 2.0
-            let centerY = block.bbox.y + block.bbox.height / 2.0
-            let inHeaderBand = centerX > 0.25 && centerX < 0.80 && centerY > 0.85
-            return inHeaderBand && compact(block.text).contains(expected)
+    private static func axAttribute(_ element: AXUIElement, _ name: String) -> CFTypeRef? {
+        var value: CFTypeRef?
+        guard AXUIElementCopyAttributeValue(element, name as CFString, &value) == .success else { return nil }
+        return value
+    }
+
+    private static func verifiesSelectedHeader(_ window: AXUIElement, frame: CGRect, target: QQConversationTarget) -> Bool {
+        var stack = [window]
+        var matches = 0
+        while let element = stack.popLast() {
+            stack.append(contentsOf: axAttribute(element, kAXChildrenAttribute) as? [AXUIElement] ?? [])
+            guard axAttribute(element, kAXRoleAttribute) as? String == kAXButtonRole,
+                  let title = axAttribute(element, kAXDescriptionAttribute) as? String,
+                  let position = axAttribute(element, kAXPositionAttribute), CFGetTypeID(position) == AXValueGetTypeID(),
+                  let size = axAttribute(element, kAXSizeAttribute), CFGetTypeID(size) == AXValueGetTypeID() else { continue }
+            var origin = CGPoint.zero
+            var extent = CGSize.zero
+            guard AXValueGetValue(unsafeBitCast(position, to: AXValue.self), .cgPoint, &origin),
+                  AXValueGetValue(unsafeBitCast(size, to: AXValue.self), .cgSize, &extent),
+                  extent.width > 0, extent.height > 0 else { continue }
+            let center = CGPoint(x: origin.x + extent.width / 2, y: origin.y + extent.height / 2)
+            if verifiesTitle(title, at: center, in: frame, target: target) {
+                matches += 1
+            }
+            if matches > 1 { return false }
         }
+        return matches == 1
     }
 
     static func isVerifiedHistoryTooltip(_ texts: [String]) -> Bool {
@@ -325,14 +304,6 @@ struct QQConversationSwitcher {
         )
     }
 
-    private static func recognizeText(_ image: CGImage) throws -> [CaptureOCRBlock] {
-        try VisionTextRecognizer.recognizeBlocks(
-            image,
-            orientation: .up,
-            usesLanguageCorrection: true
-        )
-    }
-
     private static func recognizeTooltip(_ image: CGImage) throws -> [String] {
         try VisionTextRecognizer.recognizeStrings(
             image,
@@ -368,15 +339,6 @@ struct QQConversationSwitcher {
             }
         }
         throw ConversationSwitchError.historyWindowNotReady(exactTitle)
-    }
-
-    private static func screenPoint(for bbox: CaptureBBox, in frame: CGRect) -> CGPoint {
-        let midX = bbox.x + bbox.width / 2.0
-        let midY = bbox.y + bbox.height / 2.0
-        return CGPoint(
-            x: frame.origin.x + midX * frame.width,
-            y: frame.origin.y + (1.0 - midY) * frame.height
-        )
     }
 
     private static func postMouseMove(_ point: CGPoint) {

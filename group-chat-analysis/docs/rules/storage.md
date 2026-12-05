@@ -19,7 +19,7 @@
 - 采集锚点；
 - 当前分析输入；
 - GPT分析报告；
-- 诊断截图、末尾复核工单、裁决及 Mac 提醒回执。
+- 诊断截图、滚轮前后证据和临时位置探测。
 
 `runtime/` 整体 Git ignore。
 
@@ -28,7 +28,9 @@
 ```text
 runtime/
   experiments/history-one-line/YYYY-MM-DD/  # 留一行批次的 raw、messages、inbox、state
+  experiments/history-one-line/<group_key>/YYYY-MM-DD/  # 其它群的留一行日包
   history-days/YYYY-MM-DD/                  # 已有历史日包与日期选用记录
+  history-days/<group_key>/YYYY-MM-DD/      # 其它群的日期选用记录
   diagnostics/                             # 私密运行日志与故障证据
   reports/                                 # GPT 分析结果
 ```
@@ -37,9 +39,9 @@ runtime/
 
 ## 按日期选用日包
 
-单日批次的 canonical 是该批 `messages/messages.jsonl`。新采日期按[留一行批次](#留一行批次)读回目录与状态。已登记日期用 `src.store.history_day_source.history_day_source(runtime, day)` 解析；没有登记时该解析器仍返回旧目录 `runtime/history-days/YYYY-MM-DD/` 及旧批次 ID，读取时要核对确有已完成日包。直接运行单日命令不会生成选用记录。
+单日批次的 canonical 是该批 `messages/messages.jsonl`。新采日期按[留一行批次](#留一行批次)读回目录与状态。已登记日期用 `src.store.history_day_source.history_day_source(runtime, day, group_key=GROUP_KEY)` 解析。时光群沿用 `runtime/history-days/YYYY-MM-DD/`，其它群在 `history-days/` 下再加一层 `group_key`。没有登记时，读取返回的默认目录前要核对确有已完成日包。直接运行单日命令不会生成选用记录。
 
-完成新日包后，核对群、日期、日末日志、连续原始页、消息和 inbox，再原子保存 `runtime/history-days/YYYY-MM-DD/selected-source.json`。字段使用 `schema_version: 1`、`date`、`batch_id`、`capture_runtime`（相对主 `runtime/` 的路径，例如 `experiments/history-one-line/YYYY-MM-DD`）与 `messages_sha256`（对该批 `messages/messages.jsonl` 计算 SHA-256）。写入后用同一解析器读回目录、批次 ID 和消息校验结果。已登记的完整来源和旧目录中的证据按原批次保留。
+完成新日包后，核对群、日期、日末日志、连续原始页、消息和 inbox，再原子保存该群日期目录下的 `selected-source.json`。字段使用 `schema_version: 1`、`date`、`batch_id`、`capture_runtime`（相对主 `runtime/` 的路径）与 `messages_sha256`（对该批 `messages/messages.jsonl` 计算 SHA-256）。写入后用同一解析器读回目录和批次 ID，并确认批次状态中的群与消息哈希匹配。已登记的完整来源和旧目录中的证据按原批次保留。
 
 后续采集检查、分析及阅读批使用相同的选用目录和批次 ID。源状态或消息哈希不一致时先核对现场。
 
@@ -80,7 +82,7 @@ batch-state 当前唯一支持 schema v4：保留 `pending_capture` / 每群 `ca
 - 撤销 pending 后 state 仍停在原 `next_page_index`，采集 runner 必须从最后 durable 页重新执行一次真实 scroll/capture，失败目标页重新生成正式 raw 后才能 `record_page()`；任何重锚定证据不足都保持原 pending/incomplete；
 - 没有 pending 却出现 `next_page_index` 对应 raw：来源无法证明，必须停止，不得猜测晋升。
 
-末尾复核工单在日包的 `diagnostics/endpoint-review/<ID>/request.json`。ID 绑定批次、日期、群、待采页和该次 pending 的开始时间。工单保存必要截图及其 SHA-256，裁决前核对证据及原已存截图的哈希。经复核保存新页沿用先落盘再提交的顺序。经复核确认到尾时，在一次状态写入中同时清除 pending 并标记该群采集完成。只采集模式在此停下，其他模式继续识字和日包提交。工单证据、裁决和每页的提醒回执留在诊断目录。
+无法自动续采时，脚本输出原状态路径、已存页、滚轮证据与 `diagnostics/scroll-pause/` 下的临时截图路径。判断与继续方式见[异常复核](../OPERATING-SOP.md#异常时复核末尾)。保存最后一屏时须先落盘，再一次写入页号、清除 pending 并标记该群采集完成。已落盘的待采页可在相同命令重进时直接提交。
 
 批次页恢复位置按 `capture-page.schema.json` 的 `page_index` 严格递进。同一未完成批次保留原页号、群和批次身份。
 
@@ -89,7 +91,7 @@ batch-state 当前唯一支持 schema v4：保留 `pending_capture` / 每群 `ca
 ## 生命周期
 
 - 单日采集的每份 `raw/<batch>/<group>/page-NNNNNN.frame/` 内含 `frame.png` 与 `meta.json`。仅采集目标 QQ 历史窗，临时目录权限 0700；PNG 与收据 fsync 后原子改名，按批次、群、页号、尺寸和 SHA-256 读回才能推进 state。桌面结束后本地 Vision 批量生成同名 raw JSON，沿用截图时间。OCR、消息提交或收件箱写入失败时保留截图；提交及收件箱校验成功后删除。下次从原批次重跑即可继续，已转好的页核验后复用。
-- 截图模式的滚动判断失败时，同群 raw 目录下的 `scroll-failures/page-NNNNNN-<UUID>/` 单独保存 `before.png`（发滚轮前）和 `after.png`（最后一次采样）。`comparison.json` 为「滚动前至最终帧」和「最后两次采样」各记一组采样 MAD 和逐像素差异。尺寸相同时分别统计整窗及聊天区内 RGBA 发生变化的像素数；尺寸不同则记录原始尺寸和无法逐点比较的原因。日志 `SCROLL_FAILURE_EVIDENCE` 给出路径，写入失败会打印 `SCROLL_FAILURE_EVIDENCE_WRITE_FAILED`。恢复与 OCR 只消费正式页。完成消息及收件箱校验后，清理本批诊断 PNG，保留数字记录。
+- 截图模式的滚动判断失败时，同群 raw 目录下的 `scroll-failures/page-NNNNNN-<UUID>/` 单独保存 `before.png`（发滚轮前）和 `after.png`（最后一次采样）。`comparison.json` 为「滚动前至最终帧」和「最后两次采样」各记一组采样 MAD 和逐像素差异。尺寸相同时分别统计整窗及聊天区内 RGBA 发生变化的像素数；尺寸不同则记录原始尺寸和无法逐点比较的原因。日志 `SCROLL_FAILURE_EVIDENCE` 给出不确定滚动的路径，`END_CHECK_EVIDENCE` 给出仅局部动画的原位证据；写入失败会打印 `SCROLL_FAILURE_EVIDENCE_WRITE_FAILED`。恢复与 OCR 只消费正式页。完成消息及收件箱校验后，清理本批诊断 PNG，保留数字记录。
 - raw OCR：按 `schemas/capture-page.schema.json` 保存单页 records，至少保留到对应 batch 完成并通过基本验证；后续保留周期可再决定。
 - normalized messages：长期本地保留，用于历史复查与分析来源核验。
 - current.md：随各自日包保留，可从该批原始 OCR 和 canonical 重建。
@@ -97,9 +99,9 @@ batch-state 当前唯一支持 schema v4：保留 `pending_capture` / 每群 `ca
 
 ### 留一行批次
 
-`--one-line` 使用独立批次 `history-YYYYMMDD-one-line` 与私密目录 `runtime/experiments/history-one-line/YYYY-MM-DD/`。分片保留截图、OCR 和 `one-line-preview.json`，续采时复用已核对的 OCR；预览随分片更新。到头并完成日期及提交校验后生成该批的 messages/state/inbox，按共同生命周期清理运行截图。每次组装同步保存待核片段到该群 raw 目录的 `unresolved-fragments.json`。
+时光群的 `--one-line` 沿用 `history-YYYYMMDD-one-line` 和 `runtime/experiments/history-one-line/YYYY-MM-DD/`。其它群使用 `history-YYYYMMDD-<group_key>-one-line` 和 `runtime/experiments/history-one-line/<group_key>/YYYY-MM-DD/`。分片保留截图、OCR 和 `one-line-preview.json`，续采时复用已核对的 OCR；预览随分片更新。到头并完成日期及提交校验后生成该批的 messages/state/inbox，按共同生命周期清理运行截图。每次组装同步保存待核片段到该群 raw 目录的 `unresolved-fragments.json`。
 
-留一行复测的自选 runtime 须位于 `runtime/experiments/history-one-line/` 下。用原图确认完整的屏底发言，在批次提交前原子持久化至同群 raw 目录的 `confirmed-bottom-edges.json`。凭据绑定相邻两份 OCR 原始页哈希，确保清图后仍可按相同证据重建。
+留一行复测的自选 runtime 须与该群正常的日期目录同级。用原图确认完整的屏底发言，在批次提交前原子持久化至同群 raw 目录的 `confirmed-bottom-edges.json`。凭据绑定相邻两份 OCR 原始页哈希，确保清图后仍可按相同证据重建。
 
 ## 原子性
 

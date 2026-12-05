@@ -17,14 +17,12 @@
   "groups": [
     {
       "group_key": "stable-local-key",
-      "conversation_prefix": "会话列表中可唯一识别的前缀",
-      "header_contains": "选中后聊天头部必须包含的稳定片段",
       "history_title": "聊天记录窗口的精确标题"
     }
   ]
 }
 ```
 
-成员人数等会变化的数据不作为长期身份配置；可以在诊断时作为额外证据，但不能因为人数变化就把同一目标群判成另一群。
+`history_title` 填 QQ 群全名，供主窗头部和历史窗核验。成员数由 QQ 界面动态显示，配置只填写群名。现用群和 key 见[单日采集](../docs/OPERATING-SOP.md#2-单日采集)。
 
 现役「留一行」按[采集规则](../docs/rules/capture.md#滚动)从实际正文区计算步长。`scroll_pixels` 仍是配置格式中的旧字段。

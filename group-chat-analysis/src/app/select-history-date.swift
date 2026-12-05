@@ -2,7 +2,6 @@ import Foundation
 
 struct SelectHistoryDateArguments {
     let targetDate: String
-    let target: QQConversationTarget
     let expectedTitle: String
     let geometry: WindowTargetGeometry
 
@@ -19,9 +18,6 @@ struct SelectHistoryDateArguments {
         }
         guard
             let targetDate = values["--date"], !targetDate.isEmpty,
-            let groupKey = values["--group-key"], !groupKey.isEmpty,
-            let conversationPrefix = values["--conversation-prefix"], !conversationPrefix.isEmpty,
-            let headerContains = values["--header-contains"], !headerContains.isEmpty,
             let expectedTitle = values["--expected-title"], !expectedTitle.isEmpty,
             let x = values["--window-x"].flatMap(Double.init),
             let y = values["--window-y"].flatMap(Double.init),
@@ -32,12 +28,6 @@ struct SelectHistoryDateArguments {
         }
         return SelectHistoryDateArguments(
             targetDate: targetDate,
-            target: QQConversationTarget(
-                groupKey: groupKey,
-                conversationPrefix: conversationPrefix,
-                headerContains: headerContains,
-                expectedHistoryTitle: expectedTitle
-            ),
             expectedTitle: expectedTitle,
             geometry: WindowTargetGeometry(x: x, y: y, width: width, height: height)
         )
@@ -48,7 +38,7 @@ enum SelectHistoryDateCLIError: Error, CustomStringConvertible {
     case invalidArguments
 
     var description: String {
-        "Usage: select-history-date --date YYYY-MM-DD --group-key <key> --conversation-prefix <text> --header-contains <text> --expected-title <exact title> --window-x <x> --window-y <y> --window-width <w> --window-height <h>"
+        "Usage: select-history-date --date YYYY-MM-DD --expected-title <exact title> --window-x <x> --window-y <y> --window-width <w> --window-height <h>"
     }
 }
 
@@ -66,18 +56,7 @@ struct SelectHistoryDateMain {
     static func main() async {
         do {
             let args = try SelectHistoryDateArguments.parse(CommandLine.arguments)
-            let result: HistoryDateSelectionResult
-            do {
-                result = try await select(args)
-            } catch let error as WindowPreparationError {
-                switch error {
-                case .exactWindowNotFound, .sckWindowNotFound:
-                    try await QQConversationSwitcher.openHistory(args.target)
-                    result = try await select(args)
-                default:
-                    throw error
-                }
-            }
+            let result = try await select(args)
             print(
                 "DATE_SELECTED target=\(result.target) row=\(result.row) column=\(result.column) month_steps=\(result.monthSteps)"
             )

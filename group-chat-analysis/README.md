@@ -21,7 +21,7 @@
 - 文档导航：`docs/INDEX.md`
 - 完整运行与任务分类：`docs/OPERATING-SOP.md`
 - [单日采集](docs/OPERATING-SOP.md#2-单日采集)及[多日串行调用](docs/OPERATING-SOP.md#3-多日串行调用)
-- [异常末尾复核与 Mac 提醒](docs/OPERATING-SOP.md#异常时复核末尾)
+- [异常断点、续采和日末确认](docs/OPERATING-SOP.md#异常时复核末尾)
 - 当前待办：`tasks/todo.md`
 - 架构：`docs/ARCHITECTURE.md`
 - [按日期选用日包和分析输入](docs/rules/storage.md#按日期选用日包)

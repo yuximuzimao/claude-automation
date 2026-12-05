@@ -15,7 +15,8 @@ from unittest.mock import Mock, patch
 from PIL import Image
 
 from src.app.full_capture import FullCaptureConfig, FullCaptureRunner, GroupTarget
-from src.app.run_capture import CaptureReviewPending, CaptureRunner, EndpointVerdict, PostScrollUncertain, RecoveryRequired
+from src.app.run_capture import CapturePaused, CaptureRunner, PostScrollUncertain, RecoveryRequired
+from src.store import BatchStateStore
 from tests.test_full_capture import raw_page
 
 
@@ -45,7 +46,7 @@ class ReplayDesktop:
         self.false_origin_target = None
         self.updated_origin_row = None
         self.config = FullCaptureConfig(
-            batch_id="batch", groups=(GroupTarget(self.group, "g", "group", self.group),),
+            batch_id="batch", groups=(GroupTarget(self.group, self.group),),
             window_x=0, window_y=0, window_width=self.width, window_height=self.height,
             runtime_root=root, scroll_pixels=self.stride, history_date="2026-01-01")
 
@@ -94,14 +95,15 @@ class ReplayDesktop:
             code = calls.pop(0) if calls else (10 if index == self.pages else 0)
             self.formal.append((index, code))
             self.wheel_sizes.append((index, int(opts["--scroll-pixels"])))
-        if code == 13:
+        if code in {13, 14}:
             evidence = output.parent / "scroll-failures" / f"page-{index:06d}-{len(self.formal)}"
             evidence.mkdir(parents=True)
             self.png(evidence / "before.png", self.cursor)
-            self.cursor = min(self.cursor + self.uncertain_shift, (self.pages - 1) * self.stride)
+            if code == 13:
+                self.cursor = min(self.cursor + self.uncertain_shift, (self.pages - 1) * self.stride)
             self.png(evidence / "after.png", self.cursor)
             (evidence / "comparison.json").write_text(json.dumps({"observedAt": datetime.now(timezone.utc).isoformat()}))
-            return code, "Scroll stability uncertain"
+            return code, "NO_PROGRESS_LOCAL_ANIMATION" if code == 14 else "Scroll stability uncertain"
         if code:
             return code, f"injected result {code}"
         if opts["--mode"] == "scroll":
@@ -372,90 +374,134 @@ class InlineScrollRecoveryTests(unittest.TestCase):
         self.assertEqual([code for i, code in run.formal if i == 1], [13, 0])
         self.assertEqual([code for i, code in run.formal if i == run.pages], [10] * 4 + [13] + [10] * 5)
 
-    def test_endpoint_verdict_finishes_a_bound_pending_scroll_without_another_wheel(self):
+    def test_local_animation_hands_off_only_after_five_normal_wheels(self):
+        run = self.desktop()
+        run.config = replace(run.config, one_line=True, capture_only=True)
+        run.faults = {run.pages: [14] * 5}
+        with patch.object(CaptureRunner, "_one_line_wheel", return_value=run.stride):
+            with self.assertRaisesRegex(CapturePaused, "5 wheels without progress") as paused:
+                run.run()
+        self.assertEqual([code for page, code in run.formal if page == run.pages], [14] * 5)
+        self.assertEqual([size for page, size in run.wheel_sizes if page == run.pages], [run.stride] * 5)
+        self.assertEqual(run.state["pending_capture"]["page_index"], run.pages)
+        self.assertFalse(run.state["groups"][run.group]["capture_complete"])
+        self.assertEqual(run.sessions, 1)
+        self.assertTrue((Path(paused.exception.details["wheel_evidence"]) / "after.png").is_file())
+
+    def test_new_content_resets_the_animation_and_no_progress_counts(self):
+        run = self.desktop()
+        run.config = replace(run.config, one_line=True, capture_only=True)
+        run.faults = {3: [14] * 4}
+        with patch.object(CaptureRunner, "_one_line_wheel", return_value=run.stride):
+            self.assertEqual(run.run().status, "captured")
+        self.assertEqual([code for page, code in run.formal if page == 3], [14] * 4 + [0])
+        self.assertEqual([code for page, code in run.formal if page == run.pages], [10] * 5)
+        self.assertEqual(run.sessions, 1)
+
+    def test_paused_capture_reports_evidence_and_waits_for_a_matching_page(self):
         run = self.desktop()
         run.config = replace(run.config, one_line=True)
         run.uncertain_shift = 0
         run.faults = {run.pages: [13, 13]}
         with patch.object(CaptureRunner, "_one_line_wheel", return_value=run.stride):
-            with self.assertRaises(CaptureReviewPending) as raised:
+            with self.assertRaises(CapturePaused) as raised:
                 run.run()
-            request = json.loads(raised.exception.path.read_text())
-            self.assertTrue(request["origin_verified"])
-            self.assertIn("wheel-after.png", request["evidence"])
+            evidence = raised.exception.details
+            self.assertEqual(evidence["page_index"], run.pages)
+            self.assertEqual(evidence["date"], run.config.history_date)
+            self.assertTrue(Path(evidence["last_saved"]).is_file())
+            self.assertTrue((Path(evidence["wheel_evidence"]) / "after.png").is_file())
+            self.assertTrue(evidence["observations"])
+            self.assertTrue(all(Path(path).is_file() for path in evidence["observations"]))
             self.assertEqual(run.state["pending_capture"]["page_index"], run.pages)
-            with self.assertRaises(CaptureReviewPending):
+            wheels = list(run.formal)
+            with self.assertRaises(CapturePaused) as reopened:
                 run.run()
-            run.config = replace(run.config, endpoint_verdict=EndpointVerdict("stale", "end", "Test evidence"))
-            with self.assertRaisesRegex(RecoveryRequired, "does not match"):
+            self.assertEqual(reopened.exception.details["observations"], evidence["observations"])
+            run.config = replace(run.config, pending_scroll_action=("end", run.pages - 1))
+            with self.assertRaisesRegex(RecoveryRequired, "does not match the active pending scroll"):
                 run.run()
-            run.config = replace(run.config, endpoint_verdict=EndpointVerdict(request["id"], "end", "Test evidence"))
+            run.config = replace(run.config, pending_scroll_action=("end", run.pages))
             self.assertEqual(run.run().status, "completed")
-        self.assertNotIn("probe-rewind-", " ".join(run.probes))
-        self.assertEqual([code for i, code in run.formal if i == run.pages], [13, 13])
+        self.assertEqual(run.formal, wheels)
         self.assertIsNone(run.state["pending_capture"])
 
-    def test_endpoint_continue_reanchors_if_the_next_screen_cannot_be_certified(self):
+    def test_capture_only_continue_saves_the_visible_next_screen_without_ocr(self):
         run = self.desktop()
-        run.config = replace(run.config, one_line=True)
-        run.uncertain_shift = 0
-        run.faults = {3: [13]}
-        native = run.native_command
-
-        def move_during_probe(command, **kwargs):
-            opts = dict(zip(command[1::2], command[2::2]))
-            name = Path(opts.get("--output", "")).name
-            if name == "same-view-000003.json":
-                run.cursor += 40
-            return native(command, **kwargs)
-
-        with patch.object(CaptureRunner, "_one_line_wheel", return_value=run.stride), \
-             patch.object(run, "native_command", side_effect=move_during_probe):
-            with self.assertRaises(CaptureReviewPending) as raised:
-                run.run()
-            self.assertNotIn("probe-rewind-01-000002", run.probes)
-            request = json.loads(raised.exception.path.read_text())
-            self.assertFalse(request["origin_verified"])
-            run.config = replace(run.config, endpoint_verdict=EndpointVerdict(request["id"], "end", "unsafe"))
-            with self.assertRaisesRegex(RecoveryRequired, "requires a verified original page"):
-                run.run()
-            run.config = replace(run.config, endpoint_verdict=EndpointVerdict(request["id"], "continue", "Test evidence"))
-            self.assertEqual(run.run().status, "completed")
-        self.assertIn("probe-rewind-01-000002", run.probes)
-        self.assertNotIn("SAME_VIEW_RETRY", run.logs.getvalue())
-
-    def test_endpoint_continue_saves_an_already_visible_next_page_before_scrolling_again(self):
-        run = self.desktop()
-        run.config = replace(run.config, one_line=True)
+        run.config = replace(run.config, one_line=True, capture_only=True)
         run.uncertain_shift = run.stride
         run.faults = {3: [13]}
-        with patch.object(CaptureRunner, "_one_line_wheel", return_value=run.stride):
-            with self.assertRaises(CaptureReviewPending) as raised:
+        with patch.object(CaptureRunner, "_one_line_wheel", return_value=run.stride), \
+             patch("src.app.run_capture._fixed_header_end", return_value=40), \
+             patch("src.app.pending_scroll_recovery.RecoveryViewport.equal_full_body_overlap", return_value=False):
+            with self.assertRaises(CapturePaused):
                 run.run()
-            request = json.loads(raised.exception.path.read_text())
-            run.config = replace(run.config, endpoint_verdict=EndpointVerdict(request["id"], "continue", "Test evidence"))
-            self.assertEqual(run.run().status, "completed")
+            run.config = replace(run.config, pending_scroll_action=("continue", 3))
+            self.assertEqual(run.run().status, "captured")
         self.assertEqual([code for i, code in run.formal if i == 3], [13])
-        self.assertIn("REVIEWED_FRAME page=3", run.logs.getvalue())
+        self.assertTrue((run.raw / "page-000003.frame").is_dir())
+        self.assertFalse(list(run.raw.glob("page-*.json")))
+        self.assertNotIn("OFFLINE_OCR", run.logs.getvalue())
         self.assertIsNone(run.state["pending_capture"])
 
-    def test_uncertain_endpoint_remains_pending_after_requesting_a_mac_reminder(self):
+    def test_capture_only_continue_checks_date_and_resumes_with_a_normal_wheel(self):
         run = self.desktop()
-        run.config = replace(run.config, one_line=True)
+        run.config = replace(run.config, one_line=True, capture_only=True)
         run.uncertain_shift = 0
-        run.faults = {run.pages: [13, 13]}
+        run.faults = {3: [13, 13]}
         with patch.object(CaptureRunner, "_one_line_wheel", return_value=run.stride):
-            with self.assertRaises(CaptureReviewPending) as raised:
-                run.run()
-            request = json.loads(raised.exception.path.read_text())
-            run.config = replace(run.config, endpoint_verdict=EndpointVerdict(request["id"], "uncertain", "Test evidence"))
-            with patch("src.app.run_capture.remind_user", return_value={"status": "verified"}) as remind:
-                with self.assertRaises(CaptureReviewPending) as escalated:
+            with patch("src.app.run_capture._fixed_header_end", return_value=40):
+                with self.assertRaises(CapturePaused):
                     run.run()
-            remind.assert_called_once()
-        self.assertEqual(escalated.exception.reminder, "verified")
-        self.assertEqual(run.state["pending_capture"]["page_index"], run.pages)
-        self.assertEqual([code for i, code in run.formal if i == run.pages], [13, 13])
+            run.config = replace(run.config, pending_scroll_action=("continue", 3))
+            before = list(run.formal)
+            with patch("src.app.run_capture._fixed_header_end", return_value=None):
+                with self.assertRaisesRegex(CapturePaused, "verify the selected history date"):
+                    run.run()
+            self.assertEqual(run.formal, before)
+            self.assertEqual(run.state["pending_capture"]["page_index"], 3)
+            with patch("src.app.run_capture._fixed_header_end", return_value=40):
+                self.assertEqual(run.run().status, "captured")
+        self.assertEqual([s for page, s in run.wheel_sizes if page == 3], [run.stride] * 3)
+        self.assertNotIn("OFFLINE_OCR", run.logs.getvalue())
+
+    def test_screenshot_worker_error_reports_the_existing_breakpoint(self):
+        run = self.desktop()
+        run.config = replace(run.config, one_line=True, capture_only=True)
+        run.faults = {3: [1]}
+        with patch.object(CaptureRunner, "_one_line_wheel", return_value=run.stride):
+            with self.assertRaises(CapturePaused) as raised:
+                run.run()
+            evidence = raised.exception.details
+            self.assertEqual((evidence["page_index"], evidence["reason"]), (3, "injected result 1"))
+            self.assertTrue(Path(evidence["last_saved"]).is_file())
+            self.assertEqual(run.state["pending_capture"]["page_index"], 3)
+
+    def test_capture_only_finish_preserves_the_visible_tail_if_state_write_is_interrupted(self):
+        run = self.desktop()
+        run.config = replace(run.config, one_line=True, capture_only=True)
+        tail = run.pages - 1
+        run.uncertain_shift = run.stride
+        run.faults = {tail: [13]}
+        with patch.object(CaptureRunner, "_one_line_wheel", return_value=run.stride), \
+             patch("src.app.run_capture._fixed_header_end", return_value=40), \
+             patch("src.app.pending_scroll_recovery.RecoveryViewport.equal_full_body_overlap", return_value=False):
+            with self.assertRaises(CapturePaused):
+                run.run()
+            wheels = list(run.formal)
+            run.config = replace(run.config, pending_scroll_action=("end", tail))
+            with patch.object(BatchStateStore, "record_page", side_effect=OSError("injected state write failure")):
+                with self.assertRaisesRegex(OSError, "injected state write failure"):
+                    run.run()
+            self.assertTrue((run.raw / f"page-{tail:06d}.frame").is_dir())
+            self.assertEqual(run.state["pending_capture"]["page_index"], tail)
+            result = run.run()
+            self.assertEqual((result.status, result.pages), ("captured", run.pages))
+            self.assertEqual(run.run().status, "captured")
+        self.assertEqual(run.formal, wheels)
+        self.assertTrue(run.state["groups"][run.group]["capture_complete"])
+        self.assertIsNone(run.state["pending_capture"])
+        self.assertNotIn("OFFLINE_OCR", run.logs.getvalue())
 
     def test_capture_only_releases_desktop_then_processing_uses_saved_frames_without_qq(self):
         run = self.desktop()
@@ -481,23 +527,21 @@ class InlineScrollRecoveryTests(unittest.TestCase):
         self.assertIn("OFFLINE_OCR", run.logs.getvalue())
         self.assertEqual(run.logs.getvalue().count("DESKTOP_RELEASED"), 1)
 
-    def test_capture_only_reviews_an_uncertain_scroll_without_starting_ocr(self):
+    def test_capture_only_pause_does_not_start_ocr_or_allow_processing(self):
         run = self.desktop()
         run.config = replace(run.config, one_line=True, capture_only=True)
         run.faults = {run.pages: [13, 13]}
         run.uncertain_shift = 0
         with patch.object(CaptureRunner, "_one_line_wheel", return_value=run.stride), \
              patch("src.app.run_capture._fixed_header_end", return_value=40):
-            with self.assertRaises(CaptureReviewPending) as paused:
+            with self.assertRaises(CapturePaused):
                 run.run()
-            review = json.loads(paused.exception.path.read_text())
-            self.assertTrue(review["origin_verified"])
             self.assertEqual(run.state["pending_capture"]["page_index"], run.pages)
             run.config = replace(run.config, capture_only=False, process_only=True)
             with self.assertRaisesRegex(RecoveryRequired, "requires all screenshot pages"):
                 run.run()
             run.config = replace(run.config, capture_only=True, process_only=False,
-                                 endpoint_verdict=EndpointVerdict(review["id"], "end", "Test evidence"))
+                                 pending_scroll_action=("end", run.pages))
             self.assertEqual(run.run().status, "captured")
             self.assertFalse(list(run.raw.glob("page-*.json")))
             self.assertTrue(run.state["groups"][run.group]["capture_complete"])

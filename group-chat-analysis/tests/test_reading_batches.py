@@ -82,7 +82,8 @@ class ReadingBatchTests(unittest.TestCase):
         items = bundle / "messages/messages.jsonl"
         items.parent.mkdir(parents=True)
         items.write_text("{}\n")
-        write(bundle / "state/batch-state.json", {"batch_id": batch, "status": "analyzed", "pending_capture": None})
+        write(bundle / "state/batch-state.json", {"batch_id": batch, "status": "analyzed",
+                                                "pending_capture": None, "groups": {"wow-infinite-time": {}}})
         run = self.release(day, [], [qa(1)], capture_runtime=relative, batch_id=batch)
         with self.assertRaisesRegex(ReadingBatchError, "exact history-day lineage"):
             self.publish("unselected", [day], [run])
