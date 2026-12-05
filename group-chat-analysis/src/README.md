@@ -17,6 +17,7 @@ src/
 当前已有：
 
 - `app/run_capture.py`：采集 runner，推进页状态和 pending，编排截图、离线 OCR、组装与提交。执行参数见[单日采集](../docs/OPERATING-SOP.md#2-单日采集)。
+- `app/inspect_capture_pause.py`：只读汇总暂停凭证的图像位置和变化范围，作为[异常复核](../docs/OPERATING-SOP.md#异常时复核末尾)的输入。
 - `app/swift_sources.py`：所有正式 Swift target 与 Swift 纯测试共用的唯一 source manifest；生产编译和测试不得各自手写依赖列表。
 - `app/full_capture.py`：安排新日包开窗和日期定位、同批重进、桌面释放与批次完成。
 - `app/pending_scroll_recovery.py`：比对连续两张恢复探测图与已存页的正文重叠及纵向位置；仅有 OCR 的批次匹配 dHash 和同位置正文。PNG 由采集 Python 环境的 Pillow 在本机读取。

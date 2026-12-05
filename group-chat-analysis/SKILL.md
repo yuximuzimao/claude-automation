@@ -30,6 +30,7 @@
 | `schemas/analysis-result.schema.json` | immutable analysis release 的结果索引契约 | 改正式分析结果时 |
 | `src/README.md` | 代码模块职责与依赖方向 | 开始实现或调整模块时 |
 | `src/app/run_capture.py` | 唯一采集 runner。执行参数只读[单日采集 SOP](docs/OPERATING-SOP.md#2-单日采集) | 改采集/恢复 CLI 时 |
+| `src/app/inspect_capture_pause.py` | 从本地采集日志汇总断点图像变化 | 按[异常复核](docs/OPERATING-SOP.md#异常时复核末尾)查看暂停凭证时 |
 | `src/app/runtime_deadline.py` | 采集与发布共用的截止检查及限时进程组 | 改运行截止或取消边界时 |
 | `src/analysis/daily_semantic_delta.py` | 已审语义JSON的来源验证、备份journal与确定性应用 | 单日语义产物应用，不代替模型判断 |
 | `src/analysis/reading_batches.py` | 真实release新增QA阅读批、历史及独立已看完 | 本批新增视图与连续日包合批 |
